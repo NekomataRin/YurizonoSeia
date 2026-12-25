@@ -6,8 +6,37 @@ const EMOJI_STEP1 = '<:mikaeat:1254109782592327783>'
 const EMOJI_STEP2 = '<a:NagisaPeek:1254453086295167026>'
 const EMOJI_STEP3 = '<:seiaheh:1244128244664504392>'
 
-// Regex definitions
-const twitterRegex = /https?:\/\/(?:www\.|mobile\.)?x\.com\/[a-zA-Z0-9_]+\/status\/\d+(?:\?[^\s]*)?/gi
+/*
+Links fixed by swapping the domain for an embed service:
+  x.com                           -> fixupx.com
+  reddit.com (www/old/new/np/m)   -> www.vxreddit.com  (posts + share links /r/<sub>/s/<id>)
+  instagram.com                   -> vxinstagram.com   (posts, reels, share links, stories)
+                                     (ddinstagram / InstaFix is dead, instagramez.com redirects to ads: don't use them)
+  tiktok.com                      -> tnktok.com        (fxTikTok; vm. / vt. short links keep their subdomain, like its s/i/n trick)
+*/
+const Swaps = [
+    {
+        Name: 'Twitter',
+        Regex: /https?:\/\/(?:www\.|mobile\.)?x\.com\/[a-zA-Z0-9_]+\/status\/\d+(?:\?[^\s]*)?/gi,
+        Convert: (link) => link.replace(/^https?:\/\/(?:www\.|mobile\.)?x\.com/i, 'https://fixupx.com')
+    },
+    {
+        Name: 'Reddit',
+        Regex: /https?:\/\/(?:(?:www|old|new|np|m)\.)?reddit\.com\/(?:r|u|user)\/[\w-]+\/(?:comments|s)\/\w+(?:[/?][^\s]*)?/gi,
+        Convert: (link) => link.replace(/^https?:\/\/(?:(?:www|old|new|np|m)\.)?reddit\.com/i, 'https://www.vxreddit.com')
+    },
+    {
+        Name: 'Instagram',
+        Regex: /https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:(?:[\w.]+\/)?(?:p|reels?)\/[\w-]+|share\/(?:(?:p|reel)\/)?[\w-]+|stories\/[\w.]+\/\d+)(?:[/?][^\s]*)?/gi,
+        //instagram.com/reels/<id> (from the Reels tab) = /reel/<id>, the form vxinstagram documents
+        Convert: (link) => link.replace(/^https?:\/\/(?:www\.|m\.)?instagram\.com/i, 'https://vxinstagram.com').replace('/reels/', '/reel/')
+    },
+    {
+        Name: 'TikTok',
+        Regex: /https?:\/\/(?:(?:www\.|m\.)?tiktok\.com\/(?:@[\w.-]+\/(?:video|photo)\/\d+|t\/\w+)|(?:vm|vt)\.tiktok\.com\/\w+)(?:[/?][^\s]*)?/gi,
+        Convert: (link) => link.replace(/^https?:\/\/(?:www\.|m\.)?((?:vm|vt)\.)?tiktok\.com/i, 'https://$1tnktok.com')
+    }
+]
 
 // Redirect (unsupported types)
 const facebookRedirectRegex = /https?:\/\/(?:www\.|web\.|m\.)?facebook\.com\/share\/(?:v|r)\/[\w-]+(?:\/text)?\/?/gi
@@ -97,15 +126,15 @@ module.exports = async (client, message) => {
     const content = message.content || ''
 
     // Match links
-    const twitterLinks = [...content.matchAll(twitterRegex)]
+    const swapLinks = Swaps.flatMap(swap => [...content.matchAll(swap.Regex)].map(m => ({ swap, link: m[0] })))
     const facebookLinks = [...content.matchAll(facebookLinkRegex)]
     const redirectLinks = [...content.matchAll(facebookRedirectRegex)]
-    const totalLinks = twitterLinks.length + facebookLinks.length + redirectLinks.length
+    const totalLinks = swapLinks.length + facebookLinks.length + redirectLinks.length
     if (totalLinks === 0) return
 
     if (totalLinks > 1) {
         const errorMsg = await message.channel.send({
-            content: `${EMOJI_ERROR} ${message.author} Sensei! You can only use one link either **Twitter** or **Facebook** link for this!`,
+            content: `${EMOJI_ERROR} ${message.author} Sensei! You can only use one **Twitter**, **Facebook**, **Reddit**, **Instagram** or **TikTok** link for this!`,
         })
         setTimeout(() => errorMsg.delete().catch(() => {}), 10000)
         await message.delete().catch(() => {})
@@ -128,11 +157,10 @@ module.exports = async (client, message) => {
         return
     }
 
-    // --- Twitter Link ---
-    if (twitterLinks.length === 1) {
-        const link = twitterLinks[0][0]
-        const converted = link.replace(/https?:\/\/(?:www\.|mobile\.)?x\.com/, 'https://fixupx.com')
-        return SendConverted(message, converted, link)
+    // --- Twitter / Reddit / Instagram / TikTok: domain swap ---
+    if (swapLinks.length === 1) {
+        const { swap, link } = swapLinks[0]
+        return SendConverted(message, swap.Convert(link), link)
     }
 
     // --- Facebook formats (Facebed supported or video/reel/watch) ---
