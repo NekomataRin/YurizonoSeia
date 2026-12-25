@@ -294,7 +294,7 @@ collector.on('end', () => interaction.editReply(Render(false)).catch(() => {})) 
 - Token của lệnh hết hạn sau **15 phút**: game dài phải chuyển sang `message.edit(...)` thay vì `interaction.editReply(...)`.
 
 ### 6.3 Phân trang có sẵn
-Có sẵn mảng embed → `SendPages` lo nút ◀ ▶ (tự gửi dạng V2, tự bỏ nút khi hết giờ):
+Có sẵn mảng embed → `SendPages` lo nút ◀ ▶, hơn 5 trang thì tự thêm nút nhảy ◀ 5 / ▶ 5 (tự gửi dạng V2, tự bỏ nút khi hết giờ):
 ```js
 const { SendPages } = require('../../Utils/pages')
 await SendPages(interaction, Embeds, (i, n) => `| ${vi ? 'Trang' : 'Page'} ${i + 1}/${n} |`)
@@ -443,6 +443,8 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 ### 10.4 Ảnh thống kê / bảng xếp hạng (`Functions/Images/`)
 `/leaderboard`, bảng xếp hạng cuối ván `/quick-math` nhiều người, `/omikuji-stats` và `/howgay-stats` vẽ ảnh **cùng format với Iochi Mari** (`/gacha-stats`, bảng xếp hạng `/song-guess`) cho đồng bộ:
 - **Nền đen trơn**, không vẽ gì phía sau. Chỉ `/leaderboard` mới lót **nền rank card** của từng người sau hàng của họ.
+- **Tin nhắn welcome / goodbye**: khai báo kênh ở `Channels.MemberLog` trong `Utils/config.js` theo guild ID (ID kênh, hoặc tên kênh như `'tay-roi'`). Nền là rank card, đổi ở `card` trong `Kinds` của `Functions/Images/member-card.js` (welcome `hifumi`, welcome back `noa`, goodbye `hoshino`); chọn card có mặt ở giữa hoặc bên phải vì avatar che bên trái.
+- **Font**: luôn viết `` `700 30px ${FONT}` `` (lấy `FONT` từ `Functions/getFont.js`), đừng ghi mỗi `Ubuntu`: điện thoại không có font hệ thống, chữ nào font không có sẽ thành ô vuông. Tên người dùng / server thì đưa qua `PlainName` (bỏ emoji, ký tự tàng hình) và chọn bằng `NameOf`. Thử trên Windows thì đặt biến môi trường `DISABLE_SYSTEM_FONTS_LOAD=1` cho giống điện thoại.
 - Khung cắt 2 góc, chữ có viền, số dùng font **Oxanium** (`Assets/Font/Oxanium`), dòng cuối `<tên ảnh>  ·  Yurizono Seia` + `Tạo lúc: <ngày giờ>`.
 - Mảnh dùng chung ở `Functions/Images/panels.js`: `panel`, `text` (chữ dài tự thu nhỏ rồi mới cắt), `number`, `bar`, `drawAvatar`, `Bright` (làm sáng màu quá tối trong config để đọc được trên nền đen).
 - Chữ trong ảnh theo ngôn ngữ người dùng, nhưng **kích thước ảnh không đổi theo ngôn ngữ** (chiều ngang cố định, chiều cao chỉ theo dữ liệu: số hàng, số case).

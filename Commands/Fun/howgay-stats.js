@@ -9,6 +9,7 @@ const SpecialCases = require('../../Assets/Howgay/special-cases')
 const { SpecialDbKey } = require('../../Functions/Fun/howgay')
 const { HowgayUser, HowgayGuild } = require('../../Database/Fun/howgay')
 const { HowgayStatsImage } = require('../../Functions/Images/howgay-stats')
+const { NameOf } = require('../../Functions/Images/panels')
 const { V2 } = require('../../Utils/container')
 
 const AvatarSize = { extension: 'png', forceStatic: true, size: 256 }
@@ -94,7 +95,7 @@ module.exports = {
             const Head = vi ? `### Người Dùng: <@${targetid}>` : `### User: <@${targetid}>`
             const Shown = await Picture(UserTitle, Head, {
                 data: UserObj,
-                name: member?.displayName ?? user?.globalName ?? user?.username ?? targetid,
+                name: NameOf(member, user, targetid),
                 avatarUrl: (member ?? user)?.displayAvatarURL(AvatarSize),
                 guildName: interaction.guild.name
             })

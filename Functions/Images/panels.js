@@ -1,14 +1,12 @@
-const { GetCanvas } = require('../getFont')
+const { GetCanvas, FONT, PlainName } = require('../getFont')
 const Clock = require('../../Utils/clock')
 
 /*
 Pieces shared by the pictures drawn in the format of Iochi Mari's (/gacha-stats, /song-guess ranking), so both bots look the same:
 plain black ground (owner's choice: nothing fancy behind), panels with their top right + bottom left corners cut, outlined text,
 Oxanium for numbers, "<title>  ·  Yurizono Seia" + "Generated: <date>" at the bottom.
-Only /leaderboard puts a picture in its panels (each player's rank card background).
-Used by /leaderboard, the /quick-math multiplayer ranking, /omikuji-stats and /howgay-stats.
+Only /leaderboard (each player's rank card) and the welcome / goodbye card (Hifumi, Noa, Hoshino) put a picture in their panels. Used by /leaderboard, the /quick-math multiplayer ranking, /omikuji-stats, /howgay-stats and member-card.js.
 */
-const FONT = 'Ubuntu, BIZ UDGothic, Noto Sans, Arial, Segoe UI Symbol'
 const NUM_FONT = 'Oxanium, Ubuntu'
 // Panels are a bit lighter than the black ground so they stand out
 const GROUND = '#0b0b0e', PANEL = '#1b1d27', DARK = '#14151c'
@@ -19,8 +17,10 @@ const FOOTER_H = 70
 const Num = (n) => Math.round(n).toLocaleString('en-US')
 // "25 Dec 2026 | 18:20" (Discord's clock, the phone's time zone)
 const DateTime = (d) => `${String(d.getDate()).padStart(2, '0')} ${d.toDateString().split(' ')[1]} ${d.getFullYear()} | ${d.toTimeString().slice(0, 5)}`
-// The fonts have no emojis (a name can hold some): they are left out instead of drawn as empty boxes
-const PlainName = (name) => String(name ?? '').replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s+/g, ' ').trim() || '?'
+// Name of someone in a picture: server nickname, display name, username, the first one that can be drawn
+// (a nickname can be only emojis or invisible characters)
+const NameOf = (member, user, id) => [member?.displayName, user?.globalName, user?.username].find(n => n && PlainName(n) !== '?') ?? id
+
 // A colour that can be read on the dark panels: a too dark one ('#1f1e33', '#003870') is mixed with white until it can
 function Bright(hex, min = 0.28) {
     let [r, g, b] = [1, 3, 5].map(i => parseInt(String(hex).slice(i, i + 2), 16))
@@ -92,9 +92,10 @@ function outlinedText(ctx, value, x, y, font, color, width = 4, stroke = '#0b0a1
 // Cuts a text with an ellipsis until it fits maxW
 function fitText(ctx, value, maxW) {
     if (ctx.measureText(value).width <= maxW) return value
-    let t = value
-    while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1)
-    return t.trimEnd() + '…'
+    // Whole characters: rare Han and 𝓝𝓮𝓴𝓸 take 2 JavaScript units, half of one would be drawn as a box
+    const t = [...value]
+    while (t.length > 1 && ctx.measureText(t.join('') + '…').width > maxW) t.pop()
+    return t.join('').trimEnd() + '…'
 }
 
 // Text that shrinks until it fits maxW (then it gets cut). Returns its width
@@ -130,7 +131,7 @@ function drawAvatar(ctx, x, y, s, avatar, name, color) {
     if (avatar) {
         const side = Math.min(avatar.width, avatar.height)
         ctx.drawImage(avatar, (avatar.width - side) / 2, (avatar.height - side) / 2, side, side, x, y, s, s)
-    } else text(ctx, [...PlainName(name)][0]?.toUpperCase() ?? '?', x + s / 2, y + s / 2 + 22 * k, { size: Math.round(64 * k), align: 'center' })
+    } else text(ctx, (PlainName(name).match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase(), x + s / 2, y + s / 2 + 22 * k, { size: Math.round(64 * k), align: 'center' })
     ctx.restore()
     shape(2.5, c - 1.5)
     ctx.strokeStyle = color
@@ -215,6 +216,6 @@ const Encode = (canvas) => canvas.encode('jpeg', 90)
 
 module.exports = {
     FONT, NUM_FONT, GROUND, GREY, TRACK, PANEL, DARK, GOLD, SILVER, FOOTER_H,
-    Num, DateTime, PlainName, Bright, EmojiURL, polygon, cover, panel, outlinedText, fitText, text, number, bar,
+    Num, DateTime, PlainName, NameOf, Bright, EmojiURL, polygon, cover, panel, outlinedText, fitText, text, number, bar,
     drawAvatar, LoadImage, LoadCached, NewPicture, drawSection, drawFooter, Encode
 }

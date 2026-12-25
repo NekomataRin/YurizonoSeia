@@ -10,6 +10,7 @@ const QM = require('../../Assets/QuickMath/config')
 const { CreateEqt, IsCorrect } = require('./quick-math')
 const { GameEmbed, Capital } = require('./quick-math-setup')
 const { RankingImage } = require('../Images/ranking')
+const { NameOf } = require('../Images/panels')
 
 /*
 /quick-math mode:Multiplayer, the same rules as Iochi Mari's /song-guess multiplayer:
@@ -92,7 +93,7 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
         if (!players.has(m.author.id)) players.set(m.author.id, { id: m.author.id, correct: 0, guesses: 0, points: 0, seconds: 0 })
         //Server nickname + avatar first, then the user's own
         return Object.assign(players.get(m.author.id), {
-            name: m.member?.displayName ?? m.author.globalName ?? m.author.username,
+            name: NameOf(m.member, m.author, m.author.id),
             avatarUrl: (m.member ?? m.author).displayAvatarURL(AvatarSize)
         })
     }

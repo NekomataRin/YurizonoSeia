@@ -37,6 +37,16 @@ const Changelog = {
 -# Phần "toàn bộ" bắt đầu từ 100 lần gần nhất em còn giữ, từ giờ trở đi thì lần nào cũng được tính`
         },
         {
+            Name: '<:CastoriceMelon:1384990166619394089> Ảnh welcome / goodbye mới',
+            Value: `▸ Ảnh chào thành viên được vẽ lại theo format mới: Hifumi đón người mới, Noa đón người quay lại, Hoshino tiễn người rời đi
+▸ **All Factor** giờ cũng có tin nhắn khi có người vào hoặc rời server`
+        },
+        {
+            Name: '<a:ShirokoSparkle:1230151011205648504> Tên hiển thị & chuyển trang',
+            Value: `▸ Tên trong mọi ảnh hiện đúng chữ Hán (Nhật, Trung, Đài), chữ Hàn, chữ Thái, chữ kiểu 𝓝𝓮𝓴𝓸 và ký hiệu như ★ ♪, không còn ô vuông
+▸ Bảng dài hơn 5 trang có thêm 2 nút nhảy nhanh 5 trang`
+        },
+        {
             Name: '<:NoaNoted:1247028261847040050> Mod / Owner & những thứ khác',
             Value: `▸ Lệnh mới \`/omikuji-stats-reset\` và \`/howgay-stats-reset\`: xoá thống kê của cả server hoặc của một người, có lưu backup trước khi xoá
 ▸ \`/announcement\`: chủ bot cũng dùng được, đăng được cả vào thread và chat của kênh voice
@@ -69,6 +79,16 @@ const Changelog = {
                 Value: `▸ **User:** 4 charts for single and average checks, the last 100 and all time
 ▸ **Server:** how often each range came out, and every special case
 -# "All time" starts from the last 100 results I still had, every check counts from now on`
+            },
+            {
+                Name: '<:CastoriceMelon:1384990166619394089> New welcome / goodbye pictures',
+                Value: `▸ Drawn again in the new format: Hifumi greets new members, Noa the ones who come back, and Hoshino says goodbye
+▸ **All Factor** now gets a message when someone joins or leaves too`
+            },
+            {
+                Name: '<a:ShirokoSparkle:1230151011205648504> Names & pages',
+                Value: `▸ Names in every picture show Han characters (Japanese, Chinese), Korean, Thai, fancy letters like 𝓝𝓮𝓴𝓸 and symbols like ★ ♪ correctly, no more empty boxes
+▸ Boards with more than 5 pages have 2 more buttons that jump 5 pages`
             },
             {
                 Name: '<:NoaNoted:1247028261847040050> Mods / Owners & the rest',

@@ -81,7 +81,7 @@ async function PlayersOf(guild, ids, docs = null) {
         const member = members?.get(id)
         const user = member?.user ?? await guild.client.users.fetch(id).catch(() => null)
         out.set(id, {
-            name: member?.displayName ?? user?.globalName ?? user?.username ?? id,
+            name: P.NameOf(member, user, id),
             avatarUrl: (member ?? user)?.displayAvatarURL(AvatarSize) ?? null,
             card: CardOf(DocOf.get(id)),
             doc: DocOf.get(id) ?? null

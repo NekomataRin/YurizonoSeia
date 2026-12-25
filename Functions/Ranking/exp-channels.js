@@ -19,4 +19,4 @@ function GivesExp(channel, GuildConfig) {
     return Boolean(category) && CategoryMatches(category, GuildConfig.ExpCategories)
 }
 
-module.exports = { GivesExp, CategoryMatches }
+module.exports = { GivesExp, CategoryMatches, NormalizeName: Normalize }

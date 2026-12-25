@@ -6,6 +6,7 @@ const Log = require('../../Utils/logger')
 const OmikujiConfig = require('../../Assets/Omikuji/config')
 const { OmikujiUser, OmikujiGuild } = require('../../Database/Fun/omikuji')
 const { OmikujiStatsImage } = require('../../Functions/Images/omikuji-stats')
+const { NameOf } = require('../../Functions/Images/panels')
 const { V2 } = require('../../Utils/container')
 
 const AvatarSize = { extension: 'png', forceStatic: true, size: 256 }
@@ -113,7 +114,7 @@ module.exports = {
             const user = confirm.users.get(targetid)
             const member = await interaction.guild.members.fetch(targetid).catch(() => null)
             return Show(UserTitle, vi ? `### Người Dùng: <@${targetid}>` : `### User: <@${targetid}>`, UserObj.Counts, {
-                name: member?.displayName ?? user?.globalName ?? user?.username ?? targetid,
+                name: NameOf(member, user, targetid),
                 avatarUrl: (member ?? user)?.displayAvatarURL(AvatarSize),
                 guildName: interaction.guild.name
             }, AvatarOf(member ?? user))

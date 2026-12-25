@@ -21,6 +21,9 @@ Nekorin727 - The TRUE Owner Of This Bot
 - `/omikuji-stats`: draws of every tier, real rate / set rate, average draws for one SS / EX, the special cards drawn
 - `/howgay-stats`: 4 charts for a user (single / average checks, last 100 / all time); ranges and special cases for the server
 - When a picture can't be drawn, the old text answer is shown instead
+- New welcome / welcome back / goodbye pictures in the same format, with the Hifumi / Noa / Hoshino rank cards behind and the server's icon; **All Factor** has them too
+- Names in every picture (`/rank` included) show Han characters, Korean, Thai, fancy letters and symbols correctly: Noto fonts are bundled now (SIL Open Font License)
+- Boards with more than 5 pages have ◀ 5 / ▶ 5 buttons
 
 ### Ranking
 - No more shared ranks: with the same total EXP, whoever reached it first ranks higher (`/leaderboard` and `/rank`)

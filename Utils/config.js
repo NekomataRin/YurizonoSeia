@@ -5,8 +5,22 @@ const Config = {
 
     Channels: {
         MessageLog: '1165537322943643678',
-        Welcome: '1383346586087719003',
-        Goodbye: '1383346672100315146',
+        // Join / leave messages by guild ID, no entry = none. Welcome / Goodbye = channel ID, or its name
+        // (case, accents, emojis and symbols don't matter). WelcomeNote / GoodbyeNote (optional) = line under the message
+        MemberLog: {
+            // Lazy Gang
+            '900742301373042809': {
+                Welcome: '1383346586087719003',
+                WelcomeNote: '\n▸ <:NagisaTea:1245235614274555914> Please enjoy your stay at the server! (Although it is already dead, hehe...)',
+                Goodbye: '1383346672100315146',
+                GoodbyeNote: '> Looks like they are not slacking anymore, or just got kicked by the server\'s owner lmao...'
+            },
+            // All Factor (both in #tay-roi). No notes: the server's owner hasn't agreed on any yet
+            '1466822964350812222': {
+                Welcome: '1466822965596258518',
+                Goodbye: '1466822965596258518'
+            }
+        },
         Omikuji: '1084370333622083624',
         QuickMath: ['1195982067780042863', '1466825591306326038', '1501585463163621486', '1472646633945563300'],
         // Image-only channel + where to send people who chat in it

@@ -1,4 +1,4 @@
-const { GetCanvas } = require('../getFont')
+const { GetCanvas, FONT, PlainName } = require('../getFont')
 
 // Color of the "#rank" text
 function RankColor(rank) {
@@ -83,15 +83,15 @@ async function RankCard({ user, avatarURL, Card, Data, Rank, ReqExp, RankingColo
     context.globalAlpha = 1.0
     context.fillStyle = RankingColor
     context.textAlign = 'left'
-    context.font = '700 23px Ubuntu'
+    context.font = `700 23px ${FONT}`
     context.fillText(`#${Rank}`, 68, 254)
 
     //Detail 5 - Username + Title
     context.fillStyle = Color
-    context.font = '700 30px Ubuntu'
-    context.fillText(user.username, 383, 55)
+    context.font = `700 30px ${FONT}`
+    context.fillText(PlainName(user.username), 383, 55)
 
-    context.font = '700 17.5px Ubuntu'
+    context.font = `700 17.5px ${FONT}`
     context.fillText(Title, 382, 85)
 
     //Detail 6: Hexagon Level Lol
@@ -110,7 +110,7 @@ async function RankCard({ user, avatarURL, Card, Data, Rank, ReqExp, RankingColo
     context.fill()
     context.textAlign = 'center'
     context.fillStyle = '#FFFFFF'
-    context.font = '700 30px Ubuntu'
+    context.font = `700 30px ${FONT}`
     context.fillText(`${Data.level}`, 384, 208)
 
     //Detail 7: Ranking Progress + Exp
@@ -132,11 +132,11 @@ async function RankCard({ user, avatarURL, Card, Data, Rank, ReqExp, RankingColo
 
     context.fillStyle = '#FFFFFF'
     context.textAlign = 'left'
-    context.font = '700 12px Ubuntu'
+    context.font = `700 12px ${FONT}`
     context.fillText(`Total PP • ${Data.total}`, 65, 213)
 
     context.textAlign = 'center'
-    context.font = '700 18px Ubuntu'
+    context.font = `700 18px ${FONT}`
     context.fillText(`[${(Data.exp / ReqExp * 100).toFixed(2)}%] ${Data.exp}/${ReqExp}`, 620, 164)
 
     //Detail 8 - Avatar
