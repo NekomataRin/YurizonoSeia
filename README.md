@@ -11,7 +11,7 @@ Nekorin727 - The TRUE Owner Of This Bot
 
 ### /quick-math
 - `mode` replaces `difficulty`: Single Player or Multiplayer, the difficulty is picked in a menu
-- **Multiplayer:** the host picks the difficulty (it never goes up), the time per question and the number of questions (up to 50); everyone in the channel types answers and the first right one takes the question
+- **Multiplayer:** the host picks the difficulty (it never goes up), the time per question (10 - 60 seconds) and the number of questions (10 - 50); everyone in the channel types answers and the first right one takes the question
 - Multiplayer score: faster answers give more points, the total is multiplied by the accuracy, a perfect game is `1000` points. The final ranking is a picture and isn't saved
 - Only the host can press Skip and Stop; the game also ends after 3 questions in a row without any answer
 - **Single player** works like before (same score, same `/quick-math-top` records)

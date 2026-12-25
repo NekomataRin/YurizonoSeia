@@ -16,7 +16,7 @@ const Changelog = {
         {
             Name: '<:MomoiNi:1260866228671479849> /quick-math - Nhiều người chơi',
             Value: `▸ Lệnh giờ hỏi \`mode\` thay cho \`difficulty\`: **[Chơi Đơn]** hoặc **[Nhiều Người]**, độ khó thì chọn trong menu
-▸ **Nhiều người:** chủ phòng chọn độ khó, thời gian mỗi câu và số câu (tối đa 50). Cả kênh cùng gõ đáp án, ai đúng trước thì ăn câu đó
+▸ **Nhiều người:** chủ phòng chọn độ khó, thời gian mỗi câu (10 - 60 giây) và số câu (10 - 50). Cả kênh cùng gõ đáp án, ai đúng trước thì ăn câu đó
 ▸ Trả lời càng nhanh càng nhiều điểm, rồi nhân với độ chính xác. Ván hoàn hảo là \`1000\` điểm
 ▸ Cuối ván có ảnh xếp hạng, kết quả không được lưu lại
 ▸ **Chơi đơn:** cách chơi, cách tính điểm và kỷ lục trong \`/quick-math-top\` vẫn như cũ`
@@ -60,7 +60,7 @@ const Changelog = {
             {
                 Name: '<:MomoiNi:1260866228671479849> /quick-math - Multiplayer',
                 Value: `▸ The command now asks for a \`mode\` instead of a \`difficulty\`: **[Single Player]** or **[Multiplayer]**, the difficulty is picked in a menu
-▸ **Multiplayer:** the host picks the difficulty, the time per question and the number of questions (up to 50). The whole channel types answers, the first right one takes the question
+▸ **Multiplayer:** the host picks the difficulty, the time per question (10 - 60 seconds) and the number of questions (10 - 50). The whole channel types answers, the first right one takes the question
 ▸ Faster answers give more points, then your score is multiplied by your accuracy. A perfect game is \`1000\` points
 ▸ The final ranking is a picture, the results aren't saved
 ▸ **Single player:** the game, the score and the \`/quick-math-top\` records work like before`

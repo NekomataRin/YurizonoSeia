@@ -68,9 +68,10 @@ const QuickMathConfig = {
 
     // ---------- Multiplayer (/quick-math mode:Multiplayer), same rules as Iochi Mari's /song-guess ----------
     // The host picks the difficulty (it never goes up: every question is level 1), the seconds per question
-    // (nothing picked = the Timer of the difficulty) and how many questions
-    Times: [10, 15, 20, 25, 30, 40, 50, 60],
-    Questions: [5, 10, 15, 20, 30, 40, 50],
+    // (nothing picked = the Timer of the difficulty) and how many questions.
+    // Owner's limits: 10 - 60 seconds, 10 - 50 questions (a menu holds 25 choices, "default" included)
+    Times: [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60],
+    Questions: [10, 15, 20, 25, 30, 35, 40, 45, 50],
     DefaultQuestions: 10,
     // Score of a perfect game (every question solved at once, no wrong answer), whatever the difficulty and the length.
     // A right answer = the single player score ((right answers + 1) + time left × (difficulty + 1) × MultiList),
