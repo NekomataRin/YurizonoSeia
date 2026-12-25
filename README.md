@@ -3,7 +3,33 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.4.3 (heh.)
+> v1.5.0 (heh.)
+
+## Changelog - v1.5.0
+
+`/quick-math` can be played with the whole channel, and the leaderboard and the stats are pictures now, in the same format as Iochi Mari's.
+
+### /quick-math
+- `mode` replaces `difficulty`: Single Player or Multiplayer, the difficulty is picked in a menu
+- **Multiplayer:** the host picks the difficulty (it never goes up), the time per question and the number of questions (up to 50); everyone in the channel types answers and the first right one takes the question
+- Multiplayer score: faster answers give more points, the total is multiplied by the accuracy, a perfect game is `1000` points. The final ranking is a picture and isn't saved
+- Only the host can press Skip and Stop; the game also ends after 3 questions in a row without any answer
+- **Single player** works like before (same score, same `/quick-math-top` records)
+
+### Pictures
+- `/leaderboard`: 10 players per picture, each row on that player's rank card background
+- `/omikuji-stats`: draws of every tier, real rate / set rate, average draws for one SS / EX, the special cards drawn
+- `/howgay-stats`: 4 charts for a user (single / average checks, last 100 / all time); ranges and special cases for the server
+- When a picture can't be drawn, the old text answer is shown instead
+
+### Ranking
+- No more shared ranks: with the same total EXP, whoever reached it first ranks higher (`/leaderboard` and `/rank`)
+
+### Commands
+- New `/omikuji-stats-reset` and `/howgay-stats-reset` (Mod / bot owners): the whole server or one user, a JSON backup is saved in `backups/` first
+- `/announcement`: bot owners can use it in every server, and it can post in threads and voice channel chats
+- `/howgay` keeps all-time results per user (started from the last 100 results of each kind)
+- Vietnamese names for the choices of `/quick-math-top`, `/game-2048`, `/game-2048-top` and `/minigames`
 
 ## Changelog - v1.4.3
 
