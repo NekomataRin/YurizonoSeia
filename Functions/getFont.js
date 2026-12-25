@@ -27,6 +27,11 @@ const Fonts = {
     BIZ_UDGothic: {
         name: "BIZ UDGothic",
         variants: ["BIZUDGothic-Regular", "BIZUDGothic-Bold"]
+    },
+    // Numbers (scores, counts, rates) of the pictures in Functions/Images, like Iochi Mari's (static TTFs: a variable font renders thin)
+    Oxanium: {
+        name: "Oxanium",
+        variants: ["Oxanium-Bold", "Oxanium-ExtraBold"]
     }
 }
 

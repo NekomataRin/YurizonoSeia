@@ -25,9 +25,11 @@ const OmikujiConfig = {
         "EX-Tier": [Img('t6-0.png')]
     },
 
-    // Tiers where /omikuji-stats also counts each card (same order as the texts)
+    // Card names (same order as the texts), shown under the pictures of /omikuji-stats.
+    // /omikuji also counts each card of these tiers ('SS-Tier_0'...); a tier with one card shows the tier's count
     Cards: {
-        "SS-Tier": ['Youko', 'Nakao', 'Rin']
+        "SS-Tier": ['Youko', 'Nakao', 'Rin'],
+        "EX-Tier": ['Rin (Kitsune)']
     },
 
     // Daily reset time (UTC hour)

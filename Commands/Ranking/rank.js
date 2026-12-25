@@ -8,9 +8,14 @@ const Level = require('../../Database/Ranking/Leveling')
 const { FindCard, RankCards } = require('../../Assets/RankCards')
 const { RankCard, RankColor } = require('../../Functions/Ranking/rank-card')
 
-// Position in the server leaderboard (sorted by total EXP, same EXP = same rank)
-async function GetRank(GuildID, total) {
-    return await Level.countDocuments({ GuildID, total: { $gt: total } }) + 1
+// Position in the server leaderboard, like /leaderboard: higher total EXP first, same total = whoever reached it first
+async function GetRank(GuildID, doc) {
+    const total = doc.total || 0
+    const [Ahead, Tied] = await Promise.all([
+        Level.countDocuments({ GuildID, total: { $gt: total } }),
+        Level.find({ GuildID, total }).sort({ ReachedAt: 1, _id: 1 }).select('-_id UserID').lean()
+    ])
+    return Ahead + Math.max(Tied.findIndex(d => d.UserID === doc.UserID), 0) + 1
 }
 
 // Users with an EXP penalty (/exp-penalty) get their own card colors
@@ -55,7 +60,7 @@ module.exports = {
         if (await OnCooldown(interaction, 'Rank', LangKey, cdtime)) return
 
         const Data = { level: FetchedLevel.level || 0, exp: FetchedLevel.exp || 0, total: FetchedLevel.total || 0 }
-        const CurrentRank = await GetRank(interaction.guild.id, Data.total)
+        const CurrentRank = await GetRank(interaction.guild.id, FetchedLevel)
         const Restrict = FetchedLevel.restrict || 'Code-0'
         const Style = RestrictStyle[Restrict]
 

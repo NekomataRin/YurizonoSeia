@@ -16,14 +16,11 @@ module.exports = {
             option.setName('difficulty')
                 .setDescription('The difficulty of the leaderboard - Default: Easy')
                 .setDescriptionLocalizations({ vi: 'Độ khó của bảng xếp hạng - Mặc định: Easy' })
-                .addChoices(
-                    { name: '[Easy]', value: 'Easy' },
-                    { name: '[Normal]', value: 'Normal' },
-                    { name: '[Hard]', value: 'Hard' },
-                    { name: '[Lunatic]', value: 'Lunatic' },
-                    { name: '[Extra]', value: 'Extra' },
-                    { name: '[Phantasm]', value: 'Phantasm' },
-                    { name: '[Asian]', value: 'Asian' })
+                //One choice per difficulty of Assets/QuickMath/config.js: "[Easy]", in Vietnamese "[Easy] Dễ" (value = GameKey)
+                .addChoices(...QM.Difficulties.map((d, i) => {
+                    const Key = d[0].toUpperCase() + d.slice(1)
+                    return { name: `[${Key}]`, value: Key, name_localizations: { vi: `[${Key}] ${QM.NamesVi[i]}` } }
+                }))
                 .setRequired(false)),
 
     async execute(interaction) {

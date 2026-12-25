@@ -3,6 +3,7 @@ const { SlashCommandBuilder } = require('discord.js')
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
 const { FromTotal } = require('../../Utils/Ranking/lvlcalc')
+const Clock = require('../../Utils/clock')
 const Level = require('../../Database/Ranking/Leveling')
 const BotOwner = require('../../Utils/owners')
 const { UpdateRankRoles } = require('../../Functions/Ranking/rank-roles')
@@ -47,7 +48,7 @@ module.exports = {
 
         const before = await Level.findOneAndUpdate(
             { GuildID: interaction.guild.id, UserID: user.id },
-            { $set: { exp, level, total: Total_Exp } },
+            { $set: { exp, level, total: Total_Exp, ReachedAt: Clock.Now() } },
             { upsert: true }
         ).lean()
 

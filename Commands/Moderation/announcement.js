@@ -13,13 +13,18 @@ const Box = (label, description, input) => new LabelBuilder().setLabel(label).se
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('announcement')
-        .setDescription('-Mod Only- Post an announcement in a channel (opens a form)')
-        .setDescriptionLocalizations({ vi: '-Mod Only- Đăng thông báo cho cả server vào một kênh (mở form để nhập)' })
+        .setDescription('-Mod/Owner Only- Post an announcement in a channel (opens a form)')
+        .setDescriptionLocalizations({ vi: '-Mod/Owner Only- Đăng thông báo cho cả server vào một kênh (mở form để nhập)' })
+        //Anywhere a message can be posted: text / announcement channels, threads, the chat of voice / stage channels
+        //(not forums: a forum needs a new post, not a message)
         .addChannelOption(option =>
             option.setName('channel')
-                .setDescription('Where to post the announcement')
-                .setDescriptionLocalizations({ vi: 'Kênh bạn muốn đăng thông báo' })
-                .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+                .setDescription('Where to post the announcement (channel, thread or voice chat)')
+                .setDescriptionLocalizations({ vi: 'Nơi bạn muốn đăng thông báo (kênh, thread hoặc chat của kênh voice)' })
+                .addChannelTypes(
+                    ChannelType.GuildText, ChannelType.GuildAnnouncement,
+                    ChannelType.PublicThread, ChannelType.PrivateThread, ChannelType.AnnouncementThread,
+                    ChannelType.GuildVoice, ChannelType.GuildStageVoice)
                 .setRequired(true)),
 
     async execute(interaction) {
@@ -29,7 +34,8 @@ module.exports = {
         if (Saved === null) return AskLanguage(interaction)
         const LangKey = Saved || LocaleLang(interaction)
         const vi = (LangKey === 'vi')
-        if (!await RequireMod(interaction, LangKey)) return
+        //Mods of this server, or a bot owner in any server (owners don't need a Mod role here, unlike the other Moderation commands)
+        if (!await RequireMod(interaction, LangKey, true)) return
 
         const channel = interaction.options.getChannel('channel')
         const Ping = Config.Roles[interaction.guild.id]?.AnnouncePing

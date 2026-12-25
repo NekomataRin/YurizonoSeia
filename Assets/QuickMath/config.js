@@ -15,6 +15,8 @@ so a difficulty never goes past its own max:
 */
 const QuickMathConfig = {
     Difficulties: ['easy', 'normal', 'hard', 'lunatic', 'extra', 'phantasm', 'asian'],
+    // Vietnamese after the name in the choices / menus: "[Easy] Dễ" (the name itself stays, it's the game term)
+    NamesVi: ['Dễ', 'Thường', 'Khó', 'Rất khó', 'Cực khó', 'Siêu khó', 'Khó nhất'],
     Timer: [25, 20, 18, 16, 14, 12, 10],
     StackAdd: [5, 4.5, 4, 3.5, 3, 2.5, 2],
     MultiList: [0.5, 1, 2, 2.5, 3, 5, 10],
@@ -59,7 +61,21 @@ const QuickMathConfig = {
     ParenLevel: 4,
     ParenChance: 0.3,
     NegativeChance: 0.35,
-    AsianDivisors: [0.25, 0.5, 0.75, 1.25, 1.5, 2.5, 7.5, 12.5]
+    AsianDivisors: [0.25, 0.5, 0.75, 1.25, 1.5, 2.5, 7.5, 12.5],
+
+    // Cooldown after a game (ms): the player, or the host of a multiplayer game
+    Cooldown: 20000,
+
+    // ---------- Multiplayer (/quick-math mode:Multiplayer), same rules as Iochi Mari's /song-guess ----------
+    // The host picks the difficulty (it never goes up: every question is level 1), the seconds per question
+    // (nothing picked = the Timer of the difficulty) and how many questions
+    Times: [10, 15, 20, 25, 30, 40, 50, 60],
+    Questions: [5, 10, 15, 20, 30, 40, 50],
+    DefaultQuestions: 10,
+    // Score of a perfect game (every question solved at once, no wrong answer), whatever the difficulty and the length.
+    // A right answer = the single player score ((right answers + 1) + time left × (difficulty + 1) × MultiList),
+    // scaled so that a perfect game gives MaxScore, then the total is multiplied by the accuracy
+    MaxScore: 1000
 }
 
 module.exports = (QuickMathConfig)

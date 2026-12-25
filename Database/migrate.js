@@ -10,6 +10,7 @@ const Game2048Best = require('./Fun/game-2048-best')
 const UserCards = require('./Ranking/usercards')
 const OmikujiConfig = require('../Assets/Omikuji/config')
 const RankingGuilds = require('../Utils/Ranking/guilds')
+const { Evaluate: HowgayEvaluate } = require('../Functions/Fun/howgay')
 
 /*
 One-time data clean ups. Each step runs on startup until it succeeds once
@@ -24,7 +25,9 @@ const Steps = [
     // /quick-math best scores are per server now: the old ones (no server) go to the main server
     { Key: 'v4-2026-11-quickmath-guilds', Run: MigrateV4 },
     // Unlocked rank cards are per server now: the old shared lists go to the main server
-    { Key: 'v5-2026-11-usercards-guilds', Run: MigrateV5 }
+    { Key: 'v5-2026-11-usercards-guilds', Run: MigrateV5 },
+    // /howgay all-time stats per user (count per range, sum, min, max): started from the 100 recent results of each kind
+    { Key: 'v6-2026-12-howgay-alltime', Run: MigrateV6 }
 ]
 
 async function RunMigrations() {
@@ -242,6 +245,33 @@ async function MigrateV5() {
         await UserCards.collection.deleteMany({ _id: { $in: list.map(doc => doc._id) } })
     }
     return { usercards: docs.length, users: byUser.size }
+}
+
+// /howgay all-time stats of each checked user, from what is kept: the 100 recent results of each kind (Single / Average).
+// Exact for users with 100 checks of a kind or fewer; older results of busier users are gone. Only documents
+// without all-time stats are written, so a check made before this ran is never counted twice
+async function MigrateV6() {
+    const docs = await HowgayUser.collection.find({ SingleCounts: { $exists: false }, AverageCounts: { $exists: false } }).toArray()
+    const ops = []
+    for (const doc of docs) {
+        const set = {}
+        for (const Kind of ['Single', 'Average']) {
+            const list = (doc[Kind] || []).map(Number).filter(Number.isFinite)
+            if (!list.length) continue
+            const counts = {}
+            for (const value of list) {
+                const { tier } = HowgayEvaluate(Math.round(value * 10000))
+                counts[tier] = (counts[tier] || 0) + 1
+            }
+            set[`${Kind}Counts`] = counts
+            set[`${Kind}SumTicks`] = list.reduce((n, value) => n + Math.round(value * 10000), 0)
+            set[`${Kind}Min`] = Math.min(...list)
+            set[`${Kind}Max`] = Math.max(...list)
+        }
+        if (Object.keys(set).length) ops.push({ updateOne: { filter: { _id: doc._id }, update: { $set: set } } })
+    }
+    if (ops.length) await HowgayUser.collection.bulkWrite(ops, { ordered: false })
+    return { howgayUsers: ops.length }
 }
 
 // createIndexes only adds missing indexes, it never drops anything

@@ -3,12 +3,15 @@ const { SlashCommandBuilder, ActionRowBuilder, UserSelectMenuBuilder, ButtonBuil
 const { SeiaEmbed, AvatarOf } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
 const { SendPages } = require('../../Utils/pages')
+const Log = require('../../Utils/logger')
 const HowgayConfig = require('../../Assets/Howgay/config')
 const SpecialCases = require('../../Assets/Howgay/special-cases')
 const { SpecialDbKey } = require('../../Functions/Fun/howgay')
 const { HowgayUser, HowgayGuild } = require('../../Database/Fun/howgay')
+const { HowgayStatsImage } = require('../../Functions/Images/howgay-stats')
 const { V2 } = require('../../Utils/container')
 
+const AvatarSize = { extension: 'png', forceStatic: true, size: 256 }
 const Percent = (list, fn) => (list?.length) ? `${Number(fn(...list)).toFixed(4)}` : '--'
 
 module.exports = {
@@ -59,6 +62,17 @@ module.exports = {
         }
         await confirm.deferUpdate()
 
+        // The stats picture under a short line; null when it can't be drawn (the caller shows the old text then)
+        const Picture = async (Title, Head, Args) => {
+            try {
+                const [File, Ref] = await HowgayStatsImage({ vi, ...Args })
+                return await interaction.editReply(V2({ embeds: [SeiaEmbed(interaction).setTitle(Title).setDescription(Head).setImage(Ref)], files: [File] }))
+            } catch (err) {
+                Log.Error('/howgay-stats: picture failed, text instead:', err)
+                return null
+            }
+        }
+
         //User stats
         if (confirm.customId === 'user-selector') {
             const targetid = confirm.values[0]
@@ -67,34 +81,45 @@ module.exports = {
             }))
 
             const UserObj = await HowgayUser.findOne({ GuildID: interaction.guild.id, UserID: targetid }).lean()
-            let desc
             if (!UserObj) {
-                desc = vi ? `<a:SeiaMuted:1336385867136241705> Chà, người dùng này <@${targetid}> hiện không có thống kê (có lẽ người này nằm trong danh sách miễn hoặc chưa từng bị check, lmao)` : `<a:SeiaMuted:1336385867136241705> Well, <@${targetid}> doesn't have any stats for this (maybe they are in the rejection list or have never tested before, lmao)`
-            } else {
-                const Total = UserObj.Total || 0, Special = UserObj.Special || 0
-                const Single = UserObj.Single, Average = UserObj.Average
-                desc = vi
-                    ? `### Người Dùng: <@${targetid}>\n▸ **Tổng Số Lần Kiểm Tra:** \`${Total}\`\n• **Bình Thường:** \`${Total - Special}\`\n• **Đặc Biệt:** \`${Special}\`\n\n▸ **Max/Min Trong ${HowgayConfig.KeepRecent} Lệnh:**\n• **Check Đơn:** (Max: \`${Percent(Single, Math.max)}%\` -- Min: \`${Percent(Single, Math.min)}%\`)\n• **Trung Bình:** (Max: \`${Percent(Average, Math.max)}%\` -- Min: \`${Percent(Average, Math.min)}%\`)`
-                    : `### User: <@${targetid}>\n▸ **Total Checking Usage:** \`${Total}\`\n• **Normal Cases:** \`${Total - Special}\`\n• **Special Cases:** \`${Special}\`\n\n▸ **Max/Min of The ${HowgayConfig.KeepRecent} Recent Usages:**\n• **Non-Average:** (Max: \`${Percent(Single, Math.max)}%\` -- Min: \`${Percent(Single, Math.min)}%\`)\n• **Average:** (Max: \`${Percent(Average, Math.max)}%\` -- Min: \`${Percent(Average, Math.min)}%\`)`
+                return interaction.editReply(V2({
+                    embeds: [SeiaEmbed(interaction).setTitle(UserTitle)
+                        .setDescription(vi ? `<a:SeiaMuted:1336385867136241705> Chà, người dùng này <@${targetid}> hiện không có thống kê (có lẽ người này nằm trong danh sách miễn hoặc chưa từng bị check, lmao)` : `<a:SeiaMuted:1336385867136241705> Well, <@${targetid}> doesn't have any stats for this (maybe they are in the rejection list or have never tested before, lmao)`)]
+                }))
             }
 
+            //Server avatar + nickname first, then the user's own
+            const user = confirm.users.get(targetid)
+            const member = await interaction.guild.members.fetch(targetid).catch(() => null)
+            const Head = vi ? `### Người Dùng: <@${targetid}>` : `### User: <@${targetid}>`
+            const Shown = await Picture(UserTitle, Head, {
+                data: UserObj,
+                name: member?.displayName ?? user?.globalName ?? user?.username ?? targetid,
+                avatarUrl: (member ?? user)?.displayAvatarURL(AvatarSize),
+                guildName: interaction.guild.name
+            })
+            if (Shown) return
+
+            const Total = UserObj.Total || 0, Special = UserObj.Special || 0
+            const Single = UserObj.Single, Average = UserObj.Average
             return interaction.editReply(V2({
                 embeds: [SeiaEmbed(interaction)
                     .setTitle(UserTitle)
-                    .setDescription(desc)
-                    .setThumbnail(AvatarOf(confirm.members?.get(targetid) || confirm.users.get(targetid)))]
+                    .setThumbnail(AvatarOf(member ?? user))
+                    .setDescription(vi
+                        ? `${Head}\n▸ **Tổng Số Lần Kiểm Tra:** \`${Total}\`\n• **Bình Thường:** \`${Total - Special}\`\n• **Đặc Biệt:** \`${Special}\`\n\n▸ **Max/Min Trong ${HowgayConfig.KeepRecent} Lệnh:**\n• **Check Đơn:** (Max: \`${Percent(Single, Math.max)}%\` -- Min: \`${Percent(Single, Math.min)}%\`)\n• **Trung Bình:** (Max: \`${Percent(Average, Math.max)}%\` -- Min: \`${Percent(Average, Math.min)}%\`)`
+                        : `${Head}\n▸ **Total Checking Usage:** \`${Total}\`\n• **Normal Cases:** \`${Total - Special}\`\n• **Special Cases:** \`${Special}\`\n\n▸ **Max/Min of The ${HowgayConfig.KeepRecent} Recent Usages:**\n• **Non-Average:** (Max: \`${Percent(Single, Math.max)}%\` -- Min: \`${Percent(Single, Math.min)}%\`)\n• **Average:** (Max: \`${Percent(Average, Math.max)}%\` -- Min: \`${Percent(Average, Math.min)}%\`)`)]
             }))
         }
 
-        //Server stats: page 1 = normal ranges, page 2 = special cases
+        //Server stats
+        const HowgayData = await HowgayGuild.findOne({ GuildID: interaction.guild.id }).lean()
+        const Normal = HowgayData?.Normal || {}, Special = HowgayData?.Special || {}
+        const STotal = Object.values(Normal).reduce((a, b) => a + b, 0)
         const PageEmbed = (desc) => SeiaEmbed(interaction)
             .setTitle(ServerTitle)
             .setThumbnail(interaction.guild.iconURL({ size: 512 }))
             .setDescription(desc)
-
-        const HowgayData = await HowgayGuild.findOne({ GuildID: interaction.guild.id }).lean()
-        const Normal = HowgayData?.Normal || {}, Special = HowgayData?.Special || {}
-        const STotal = Object.values(Normal).reduce((a, b) => a + b, 0)
 
         if (STotal === 0) {
             return interaction.editReply(V2({
@@ -102,9 +127,17 @@ module.exports = {
             }))
         }
 
-        const Head = `## Server: ${interaction.guild.name}\n`
+        const Players = await HowgayUser.countDocuments({ GuildID: interaction.guild.id }).catch(() => 0)
+        const Shown = await Picture(ServerTitle, `### Server: \`${interaction.guild.name}\``, {
+            data: HowgayData,
+            name: interaction.guild.name,
+            avatarUrl: interaction.guild.iconURL(AvatarSize),
+            players: Players
+        })
+        if (Shown) return
 
-        //Page 1: normal ranges
+        //No picture: the text pages (1 = normal ranges, 2+ = special cases)
+        const Head = `## Server: ${interaction.guild.name}\n`
         let NormalDesc = Head + (vi ? `## **Tổng Số:** \`[${STotal}]\`\n### **Bình Thường:**\n` : `## **Total Usages:** \`[${STotal}]\`\n### **Normal Cases:**\n`)
         HowgayConfig.NormalCases.forEach((Case, i) => {
             const min = (i === 0) ? 0 : HowgayConfig.NormalCases[i - 1].Max
@@ -112,7 +145,7 @@ module.exports = {
             NormalDesc += `▸ ${Case.Emoji} \`Type-${i}\` **(${min.toFixed(1)}% - ${max.toFixed(1)}%)**: **\`[${Normal[i] || 0}]\`**\n`
         })
 
-        //Page 2: every special case of special-cases.js (the total only counts those, so it matches the list)
+        //Every special case of special-cases.js (the total only counts those, so it matches the list)
         const SpecialLines = Object.entries(SpecialCases).map(([key, Case]) => {
             const count = Special[SpecialDbKey(key)] || 0
             return { count, line: `▸ ${Case.emoji} \`${Case.name}\` **(${key}%)**: **\`[${count}]\`**\n` }
@@ -132,8 +165,6 @@ module.exports = {
             { name: vi ? 'Bình Thường' : 'Normal', desc: NormalDesc },
             ...SpecialPages.map(desc => ({ name: vi ? 'Đặc Biệt' : 'Special', desc }))
         ]
-
-        //◀ ▶ buttons for 2 minutes
         await SendPages(interaction, Pages.map(p => PageEmbed(p.desc)), (i, n) => `| ${vi ? 'Trang' : 'Page'} ${i + 1}/${n} • ${Pages[i].name} |`)
     }
 }

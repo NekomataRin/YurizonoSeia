@@ -2,18 +2,23 @@ const { SlashCommandBuilder, ActionRowBuilder, UserSelectMenuBuilder, ButtonBuil
 
 const { SeiaEmbed, AvatarOf } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const Log = require('../../Utils/logger')
 const OmikujiConfig = require('../../Assets/Omikuji/config')
 const { OmikujiUser, OmikujiGuild } = require('../../Database/Fun/omikuji')
+const { OmikujiStatsImage } = require('../../Functions/Images/omikuji-stats')
 const { V2 } = require('../../Utils/container')
 
-// Counts -> "• **C-Tier:** `n`" lines (+ one line per card for SS)
+const AvatarSize = { extension: 'png', forceStatic: true, size: 256 }
+
+// Counts -> "• **C-Tier:** `n`" lines (+ one line per card of a tier with several cards). Shown when the picture can't be drawn
 function StatsLines(Counts = {}) {
     let total = 0, lines = ''
     for (const Tier of OmikujiConfig.Key) {
         const count = Counts[Tier] || 0
         total += count
-        lines += `\n• **${Tier}:** ${(OmikujiConfig.Cards[Tier]) ? '' : `\`${count}\``}`
-        OmikujiConfig.Cards[Tier]?.forEach((name, i) => lines += `\n> ▸ **${name}:** \`${Counts[`${Tier}_${i}`] || 0}\``)
+        const Several = (OmikujiConfig.Cards[Tier]?.length > 1)
+        lines += `\n• **${Tier}:** ${(Several) ? '' : `\`${count}\``}`
+        if (Several) OmikujiConfig.Cards[Tier].forEach((name, i) => lines += `\n> ▸ **${name}:** \`${Counts[`${Tier}_${i}`] || 0}\``)
     }
     return { total, lines }
 }
@@ -74,6 +79,21 @@ module.exports = {
         }
         await confirm.deferUpdate()
 
+        // The stats picture under a short line; the old text list when the picture can't be drawn
+        const Show = async (Title, Head, Counts, Picture, Thumbnail) => {
+            try {
+                const [File, Ref] = await OmikujiStatsImage({ counts: Counts, vi, ...Picture })
+                return interaction.editReply(V2({ embeds: [SeiaEmbed(interaction).setTitle(Title).setDescription(Head).setImage(Ref)], files: [File] }))
+            } catch (err) {
+                Log.Error('/omikuji-stats: picture failed, text instead:', err)
+                const { total, lines } = StatsLines(Counts)
+                return interaction.editReply(V2({
+                    embeds: [SeiaEmbed(interaction).setTitle(Title).setThumbnail(Thumbnail)
+                        .setDescription(`${Head}\n▸ **${vi ? 'Tổng số lần dùng' : 'Total Checking Usage'}:** \`${total}\`${lines}`)]
+                }))
+            }
+        }
+
         //User stats
         if (confirm.customId === 'user-selector') {
             const targetid = confirm.values[0]
@@ -82,34 +102,37 @@ module.exports = {
             }))
 
             const UserObj = await OmikujiUser.findOne({ GuildID: interaction.guild.id, UserID: targetid }).lean()
-            const { total, lines } = StatsLines(UserObj?.Counts)
-            const desc = (!UserObj || total === 0)
-                ? (vi ? `<a:SeiaMuted:1336385867136241705> Chà, <@${targetid}> không hề có thống kê luôn á, đồng nghĩa họ chưa bao giờ test nhân phẩm mỗi ngày cả... ` : `<a:SeiaMuted:1336385867136241705> Well, <@${targetid}> doesn't have any stats for this, which means they have never test their daily luck, after all...`)
-                : (vi ? `### Người Dùng: <@${targetid}>\n▸ **Tổng số lần dùng:** \`${total}\`${lines}` : `### User: <@${targetid}>\n▸ **Total Checking Usage:** \`${total}\`${lines}`)
+            if (!UserObj || StatsLines(UserObj.Counts).total === 0) {
+                return interaction.editReply(V2({
+                    embeds: [SeiaEmbed(interaction).setTitle(UserTitle)
+                        .setDescription(vi ? `<a:SeiaMuted:1336385867136241705> Chà, <@${targetid}> không hề có thống kê luôn á, đồng nghĩa họ chưa bao giờ test nhân phẩm mỗi ngày cả... ` : `<a:SeiaMuted:1336385867136241705> Well, <@${targetid}> doesn't have any stats for this, which means they have never test their daily luck, after all...`)]
+                }))
+            }
 
-            return interaction.editReply(V2({
-                embeds: [SeiaEmbed(interaction)
-                    .setTitle(UserTitle)
-                    .setDescription(desc)
-                    .setThumbnail(AvatarOf(confirm.members?.get(targetid) || confirm.users.get(targetid)))]
-            }))
+            //Server avatar + nickname first, then the user's own
+            const user = confirm.users.get(targetid)
+            const member = await interaction.guild.members.fetch(targetid).catch(() => null)
+            return Show(UserTitle, vi ? `### Người Dùng: <@${targetid}>` : `### User: <@${targetid}>`, UserObj.Counts, {
+                name: member?.displayName ?? user?.globalName ?? user?.username ?? targetid,
+                avatarUrl: (member ?? user)?.displayAvatarURL(AvatarSize),
+                guildName: interaction.guild.name
+            }, AvatarOf(member ?? user))
         }
 
         //Server stats
-        const ServerEmbed = SeiaEmbed(interaction)
-            .setTitle(ServerTitle)
-            .setThumbnail(interaction.guild.iconURL({ size: 512 }))
-
         const OmikujiData = await OmikujiGuild.findOne({ GuildID: interaction.guild.id }).lean()
-        const { total, lines } = StatsLines(OmikujiData?.Counts)
-        if (total === 0) {
+        if (StatsLines(OmikujiData?.Counts).total === 0) {
             return interaction.editReply(V2({
-                embeds: [ServerEmbed.setDescription(vi ? `<a:SeiaMuted:1336385867136241705> Chà, server **${interaction.guild.name}** chưa có dữ liệu thống kê... xin hãy thử lại sau.` : `<a:SeiaMuted:1336385867136241705> Well, server **${interaction.guild.name}** doesn't have actual data for this... please try again later.`)]
+                embeds: [SeiaEmbed(interaction).setTitle(ServerTitle)
+                    .setDescription(vi ? `<a:SeiaMuted:1336385867136241705> Chà, server **${interaction.guild.name}** chưa có dữ liệu thống kê... xin hãy thử lại sau.` : `<a:SeiaMuted:1336385867136241705> Well, server **${interaction.guild.name}** doesn't have actual data for this... please try again later.`)]
             }))
         }
 
-        await interaction.editReply(V2({
-            embeds: [ServerEmbed.setDescription(vi ? `### Server: \`${interaction.guild.name}\`\n▸ **Tổng Lượt Dùng Lệnh:** \`${total}\`${lines}` : `### Server: \`${interaction.guild.name}\`\n▸ **Total Checking Usage:** \`${total}\`${lines}`)]
-        }))
+        const Players = await OmikujiUser.countDocuments({ GuildID: interaction.guild.id }).catch(() => 0)
+        await Show(ServerTitle, `### Server: \`${interaction.guild.name}\``, OmikujiData.Counts, {
+            name: interaction.guild.name,
+            avatarUrl: interaction.guild.iconURL(AvatarSize),
+            players: Players
+        }, interaction.guild.iconURL({ size: 512 }))
     }
 }

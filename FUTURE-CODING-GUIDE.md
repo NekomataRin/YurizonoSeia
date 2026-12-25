@@ -220,8 +220,8 @@ if (!await RequireOwner(interaction, LangKey)) return       // chỉ owner
 Cả hai tự trả lời "Không đủ thẩm quyền" và chạy được cả trước lẫn sau `deferReply`.
 
 ### 5.2 Cách phân quyền
-- Lệnh quản lí (ban, kick, warn... trong `Commands/Moderation`) mặc định **chỉ Mod**. Ngoại lệ nào thì ghi nhãn khác trong mô tả.
-- Lệnh can thiệp ranking / bảng điểm (reset bảng, trao card, chuyển dữ liệu...) thường là **Mod hoặc owner**.
+- Lệnh quản lí (ban, kick, warn... trong `Commands/Moderation`) mặc định **chỉ Mod**. Ngoại lệ nào thì ghi nhãn khác trong mô tả: `/mod-afk` và `/announcement` là **Mod hoặc owner** (owner đăng thông báo được ở mọi server, vào kênh chat, kênh thông báo, thread hoặc chat của kênh voice).
+- Lệnh can thiệp ranking / bảng điểm / thống kê (reset bảng, xoá thống kê, trao card, chuyển dữ liệu...) thường là **Mod hoặc owner**.
 - Việc chỉ chủ bot quyết (vd cấm dùng lệnh, phạt EXP) là **chỉ owner**.
 - Muốn biết lệnh nào đang thuộc loại nào: mở `/help` (mỗi nhóm chia sẵn theo quyền), hoặc đọc nhãn đầu mô tả trong file lệnh.
 - **Đổi quyền một lệnh = sửa cả 2 chỗ**: nhãn trong mô tả (tiếng Anh + tiếng Việt) và hàm kiểm tra trong `execute`.
@@ -299,7 +299,14 @@ Có sẵn mảng embed → `SendPages` lo nút ◀ ▶ (tự gửi dạng V2, t�
 const { SendPages } = require('../../Utils/pages')
 await SendPages(interaction, Embeds, (i, n) => `| ${vi ? 'Trang' : 'Page'} ${i + 1}/${n} |`)
 ```
-Bảng xếp hạng (10 người / trang, huy chương top 3, hạng của người xem) dùng `LeaderboardPages` trong `Functions/Fun/leaderboard.js`, xem `/leaderboard` làm mẫu.
+Bảng xếp hạng chữ (10 người / trang, rank osu! cho top 3, hạng của người xem) dùng `LeaderboardPages` trong `Functions/Fun/leaderboard.js`, xem `/quick-math-top` làm mẫu.
+
+Trang là **ảnh** (vẽ mất vài giây) thì dùng `SendRenderedPages`: chỉ vẽ trang nào được mở, vẽ xong thì giữ lại. Xem `/leaderboard` làm mẫu:
+```js
+const { SendRenderedPages } = require('../../Utils/pages')
+// Render(i) trả về { embeds, files } của trang i
+await SendRenderedPages(interaction, SoTrang, async (i) => ({ embeds: [Embed.setImage(Ref)], files: [File] }), (i, n) => `| Trang ${i + 1}/${n} |`)
+```
 
 ### 6.4 Modal (form nhập)
 Xem `Commands/Moderation/announcement.js`. Điểm chính: **không `deferReply`**, gọi `GetLanguage` và kiểm tra quyền trước, rồi `interaction.showModal(modal)` và `interaction.awaitModalSubmit({ time, filter })`.
@@ -407,6 +414,7 @@ Thêm một server = thêm 1 mục:
 - `Exp.Event.End` = thời điểm hết event x EXP (unix **giây**). Muốn mở event mới: đặt `End` mới.
 - `Restrictions` = hệ số EXP của `/exp-penalty`.
 - Công thức level ở `Utils/Ranking/lvlcalc.js` (`ReqExp`, `FromTotal`). **Đừng đổi công thức**: level của mọi người tính theo nó.
+- **Thứ hạng** (`/leaderboard`, `/rank`): tổng EXP cao hơn đứng trên; **bằng EXP thì ai đạt tới trước đứng trên** (không có 2 người chung hạng). "Đạt tới lúc nào" lưu ở `ReachedAt` của `Database/Ranking/Leveling.js`: chat (`msgexp.js`) và `/exp-set` ghi, `/leaderboard-reset` xoá. Code mới nào đổi `total` cũng phải ghi `ReachedAt` (giờ Discord: `message.createdTimestamp` hoặc `Clock.Now()`).
 
 ---
 
@@ -432,6 +440,17 @@ Card **mở khoá theo từng server**. Mod / owner dùng `/background-manage` (
 
 Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN] Rank card ...`, bot vẫn chạy.
 
+### 10.4 Ảnh thống kê / bảng xếp hạng (`Functions/Images/`)
+`/leaderboard`, bảng xếp hạng cuối ván `/quick-math` nhiều người, `/omikuji-stats` và `/howgay-stats` vẽ ảnh **cùng format với Iochi Mari** (`/gacha-stats`, bảng xếp hạng `/song-guess`) cho đồng bộ:
+- **Nền đen trơn**, không vẽ gì phía sau. Chỉ `/leaderboard` mới lót **nền rank card** của từng người sau hàng của họ.
+- Khung cắt 2 góc, chữ có viền, số dùng font **Oxanium** (`Assets/Font/Oxanium`), dòng cuối `<tên ảnh>  ·  Yurizono Seia` + `Tạo lúc: <ngày giờ>`.
+- Mảnh dùng chung ở `Functions/Images/panels.js`: `panel`, `text` (chữ dài tự thu nhỏ rồi mới cắt), `number`, `bar`, `drawAvatar`, `Bright` (làm sáng màu quá tối trong config để đọc được trên nền đen).
+- Chữ trong ảnh theo ngôn ngữ người dùng, nhưng **kích thước ảnh không đổi theo ngôn ngữ** (chiều ngang cố định, chiều cao chỉ theo dữ liệu: số hàng, số case).
+- Ảnh lỗi (canvas hỏng...) thì lệnh tự trả lời bằng chữ như cũ, có dòng `[ERROR]` trong log.
+- Case đặc biệt `/howgay` hiện thành **hàng** như các Type (2 cột): thêm case mới chỉ là thêm 1 hàng, ảnh tự dài ra.
+- `/howgay-stats` của 1 người: **4 biểu đồ** = check đơn / check trung bình × 100 lần gần nhất / toàn bộ (trung bình, min, max + 1 hàng mỗi Type). Dữ liệu toàn bộ lưu ở `HowgayUser` (`SingleCounts`, `SingleSumTicks`, `SingleMin`, `SingleMax`, tương tự `Average...`); migration `v6` khởi tạo nó từ 100 lần gần nhất của mỗi người.
+- Sửa ảnh xong: vẽ thử bằng dữ liệu giả (các hàm `Render...` không cần Discord / database), **cả tiếng Việt lẫn tiếng Anh**, mở ảnh ra xem.
+
 ---
 
 ## 11. Dữ liệu game: howgay, omikuji, quick-math, 2048
@@ -442,8 +461,12 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 | Thêm người không check được `/howgay` | `Assets/Howgay/rejected.js`: ID người dùng + ảnh trong `CaseImg/Rejected/` + câu `en-US` / `vi`. Comment phía trên = tên hiển thị (@username) |
 | Câu nhận xét `/howgay` theo khoảng % | `Assets/Howgay/Texts/allcases.js` (tiếng Anh) + `allcases-vn.js` (tiếng Việt) |
 | Câu `/omikuji` | `Assets/Omikuji/Texts/cases.js` + `cases-vn.js`, cấu hình ở `Assets/Omikuji/config.js` |
+| Xoá thống kê omikuji / howgay | `/omikuji-stats-reset`, `/howgay-stats-reset` (Mod / owner): cả server, hoặc 1 người (`user`, tổng của server giữ nguyên). Luôn lưu backup JSON vào `backups/` trước khi xoá, backup lỗi thì không xoá. Logic chung ở `Functions/Fun/stats-reset.js` |
+| Thêm thẻ có ảnh `/omikuji` (SS, EX) | Ảnh vào `Image` + tên thẻ vào `Cards` trong `Assets/Omikuji/config.js` (cùng thứ tự với câu chữ). Ảnh `/omikuji-stats` tự hiện thẻ mới |
 | Độ khó / thời gian / hệ số điểm `/quick-math` | `Assets/QuickMath/config.js` (`Profiles`, `Timer`, `MultiList`...) |
-| Thêm chế độ 2048 | `Functions/Fun/Game-2048/2048-Modes.js` (+ `desc` / `descVi`) **và** thêm lựa chọn vào `addChoices` trong `Commands/Fun/game-2048.js` + `game-2048-top.js`. Chế độ có luật mới thì sửa engine `Game-2048.js` |
+| `/quick-math` nhiều người | `Assets/QuickMath/config.js`: `Times` (thời gian mỗi câu chủ phòng chọn được), `Questions` (số câu), `DefaultQuestions`, `MaxScore` (điểm ván hoàn hảo = 1000), `Cooldown`. Cách tính điểm giống `/song-guess` của Mari: công thức chơi đơn, quy đổi để ván hoàn hảo = `MaxScore`, rồi nhân độ chính xác |
+| Thêm chế độ 2048 | `Functions/Fun/Game-2048/2048-Modes.js` (+ `nameVi`, `desc` / `descVi`): lựa chọn của `/game-2048` + `/game-2048-top` tự có thêm. Chế độ có luật mới thì sửa engine `Game-2048.js` |
+| Tên tiếng Việt của độ khó `/quick-math` | `NamesVi` trong `Assets/QuickMath/config.js` (hiện thành `[Easy] Dễ` trong lựa chọn `/quick-math-top` và menu chọn độ khó) |
 
 ---
 
@@ -554,6 +577,7 @@ node -e "console.log(require('./Assets/RankCards').RankCards.length,'cards')"
 - [ ] Có nút / menu → gửi bằng `V2(...)`, và mọi lần sửa sau của tin đó cũng `V2(...)` (cả lúc hết giờ)
 - [ ] Cooldown: field trong `Database/cooldown.js` + dòng trong `/check-cooldown`
 - [ ] Thời gian lưu / so sánh dùng `Clock.Now()`
+- [ ] Có vẽ ảnh → format `Functions/Images` (10.4), vẽ thử cả vi + en, kích thước ảnh giống nhau
 - [ ] `node --check` + lệnh nạp thử ở phần 15
 
 **Ra bản mới**

@@ -16,11 +16,8 @@ module.exports = {
         .addStringOption(option => option.setName('game-key')
             .setDescription('The game mode of the leaderboard - Default: default')
             .setDescriptionLocalizations({ vi: 'Chế độ game của bảng xếp hạng - Mặc định: default' })
-            .addChoices(
-                { name: '[Default]', value: 'default' },
-                { name: '[Hidden]', value: 'hidden' },
-                { name: '[Swap]', value: 'swap' },
-                { name: '[Anomaly]', value: 'anomaly' })
+            //One choice per mode of 2048-Modes.js: "[Hidden]", in Vietnamese "[Hidden] Bàn cờ ẩn"
+            .addChoices(...Object.entries(Game2048_Modes).map(([value, m]) => ({ name: `[${m.name}]`, value, name_localizations: { vi: `[${m.name}] ${m.nameVi}` } })))
             .setRequired(false)),
 
     async execute(interaction) {

@@ -44,7 +44,8 @@ module.exports = async (client, message) => {
             level: 0,
             total: xpToGive,
             background: 'none',
-            restrict: 'Code-0'
+            restrict: 'Code-0',
+            ReachedAt: message.createdTimestamp
         })
         return
     }
@@ -54,6 +55,8 @@ module.exports = async (client, message) => {
 
     data.exp += xpToGive
     data.total += xpToGive
+    //Same total on the leaderboard: whoever reached it first ranks higher (Discord's time of the message)
+    data.ReachedAt = message.createdTimestamp
 
     const oldLevel = data.level
     while (data.exp >= ReqExp(data.level)) {

@@ -28,7 +28,10 @@ const Leveling = new Schema({
     restrict: {
         type: String,
         default: 'Code-0'
-    }
+    },
+    // When `total` last changed (ms, Discord's clock). Same total: whoever got there first ranks higher.
+    // Missing = not changed since before this field existed, so earlier than any dated one
+    ReachedAt: Number
 })
 
 // One document per user per server + fast leaderboard sorting
