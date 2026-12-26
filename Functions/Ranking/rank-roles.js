@@ -100,7 +100,7 @@ async function ClearLevelRoles(guild) {
             for (const id of owned) await member.roles.remove(id, 'Ranking reset')
             cleared++
         } catch (err) {
-            Log.Error(`Cannot remove ranking roles from ${member.user.username}:`, err.message)
+            Log.Error(`Cannot remove ranking roles from ${member.user.username}:`, err)
         }
     }
     return cleared

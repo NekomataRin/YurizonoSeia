@@ -37,7 +37,7 @@ async function SendMemberLog(member, Which) {
     //Left members can be partial, get the full user first
     const user = (member.user.partial) ? await member.user.fetch() : member.user
     //Someone who leaves is remembered too: members from before Seia's list also get "Welcome back" when they return
-    const seen = await SeenBefore(guild, user).catch((err) => { Log.Error('Member list:', err.message); return false })
+    const seen = await SeenBefore(guild, user).catch((err) => { Log.Error('Member list:', err); return false })
     const kind = (Which === 'Welcome' && seen) ? 'WelcomeBack' : Which
 
     const [title, desc] = Texts[kind](user, guild)

@@ -56,7 +56,7 @@ async function Revoke(member, Setting, RoleID) {
     try {
         await member.roles.remove(RoleID, `${Setting.Name} is only for the bot owners`)
     } catch (err) {
-        Log.Error(`${Setting.Name}: cannot remove it from ${member.user.username}:`, err.message)
+        Log.Error(`${Setting.Name}: cannot remove it from ${member.user.username}:`, err)
         return false
     }
     Log.Info(`${Setting.Name}: removed from ${member.user.username} (${member.id}), not an owner`)
@@ -99,7 +99,7 @@ async function SetupOwnerRole(client, Setting) {
         if (IsOwner(member.id) && !has) {
             await member.roles.add(role.id, 'Owner-only role')
                 .then(() => given++)
-                .catch(err => Log.Error(`${Setting.Name}: cannot give it to ${member.user.username}:`, err.message))
+                .catch(err => Log.Error(`${Setting.Name}: cannot give it to ${member.user.username}:`, err))
         } else if (!IsOwner(member.id) && has) {
             if (await Revoke(member, Setting, role.id)) removed++
         }
@@ -111,7 +111,7 @@ async function SetupOwnerRole(client, Setting) {
 
 async function SetupOwnerRoles(client) {
     for (const Setting of OwnerRoleList()) {
-        await SetupOwnerRole(client, Setting).catch(err => Log.Error(`Owner role ${Setting.Name}:`, err.message))
+        await SetupOwnerRole(client, Setting).catch(err => Log.Error(`Owner role ${Setting.Name}:`, err))
     }
 }
 

@@ -79,7 +79,7 @@ module.exports = {
         if (GameData?.gameStats?.board?.current?.length) {
             const { mode, scores, board, moveCount, timestamp } = GameData.gameStats
             await SaveBest(DbFilter, { mode, score: scores?.current, tile: Math.max(...board.current.flat()), moves: moveCount, date: Number(timestamp) })
-                .catch(err => Log.Error('Game 2048 - cannot save best:', err.message))
+                .catch(err => Log.Error('Game 2048 - cannot save best:', err))
         }
         const SavedTime = (Saved) ? `<t:${Math.floor(Saved.timestamp / 1000)}> | <t:${Math.floor(Saved.timestamp / 1000)}:R>` : ''
 
@@ -147,7 +147,7 @@ module.exports = {
                 //Saved in the background: a refused edit doesn't lose the move, a slow database doesn't make the buttons wait
                 Saver.Save(Game.Save())
                 const Board = V2({ embeds: [BoardEmbed()], components: createGameButtons(Game.undoUsed) })
-                await i.update(Board).catch(() => InputMessage.edit(Board)).catch(err => Log.Error('Game 2048: edit refused:', err.message))
+                await i.update(Board).catch(() => InputMessage.edit(Board)).catch(err => Log.Error('Game 2048: edit refused:', err))
                 if (Game.lost) collector.stop('lose')
             }).catch(err => Log.Error('Game 2048:', err))
         })

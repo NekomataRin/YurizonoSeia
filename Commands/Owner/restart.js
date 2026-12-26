@@ -56,7 +56,7 @@ module.exports = {
             const problem = await SelfCheck()
             if (problem) {
                 Log.Error('/restart: the code on the disk doesn\'t start:', problem)
-                const undone = await result.Undo?.().then(() => true).catch(err => void Log.Error('/restart: cannot go back:', err.message))
+                const undone = await result.Undo?.().then(() => true).catch(err => void Log.Error('/restart: cannot go back:', err))
                 return Show('Red', vi ? 'Em chưa khởi động lại' : 'I didn\'t restart', `${Line} ${(result.state === 'updated')
                     ? (vi ? `Bản mới \`v${result.to}\` bị lỗi nên không chạy được. Em vẫn đang chạy bản cũ${(undone) ? `, và đã trả code về \`v${result.from}\`` : ', nhưng code trên máy đang là bản lỗi, Sensei sửa giúp em trước khi tắt em nhé'}.` : `The new version \`v${result.to}\` is broken and can't start. I'm still running the old one${(undone) ? `, and the code is back to \`v${result.from}\`` : ', but the code on the disk is the broken one, please fix it before closing me'}.`)
                     : (vi ? 'Code trên máy đang bị lỗi, khởi động lại là em không dậy nổi đâu. Em vẫn đang chạy bình thường.' : 'The code on the disk is broken, I couldn\'t start again with it. I\'m still running normally.')}${libraries}\n\`\`\`\n${Cut(problem.replace(/```/g, ''), 900)}\n\`\`\``)

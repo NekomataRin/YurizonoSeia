@@ -564,7 +564,7 @@ node -e "console.log(require('./Assets/RankCards').RankCards.length,'cards')"
 ```
 - Thử lệnh mới ở kênh test trước (`ChangelogTest` trong config là kênh test sẵn có).
 - `DEBUG=true` trong `.env` để xem log chi tiết.
-- **Báo lỗi** (`Utils/report.js`, giống hệt bản của Mari): mọi `Log.Error` tự gửi vào kênh log (`Channels.ErrorLog`) kèm mã lỗi và dòng code, lỗi từ lệnh / nút thì thêm một dòng nhỏ trong kênh chat. Vì vậy: không phải bug thì dùng `Log.Warn`, và truyền cả `err` (đừng chỉ `err.message`) để có dòng code.
+- **Báo lỗi** (`Utils/report.js`, giống hệt bản của Mari): mọi `Log.Error` tự gửi vào kênh log (`Channels.ErrorLog`) kèm mã lỗi chuẩn (`50013`, `InteractionAlreadyReplied`, `TypeError`...) và dòng code, lỗi từ lệnh / nút thì thêm một dòng nhỏ trong kênh chat. Vì vậy: không phải bug thì dùng `Log.Warn`, và truyền cả `err` (đừng chỉ `err.message`) để có dòng code.
 - `node Handlers/self-check.js`: nạp thử toàn bộ bot như lúc khởi động (không cần Discord / database), lỗi thì báo và thoát mã 1. `/restart` cũng chạy bước này trước khi tắt.
 - Cập nhật bot trên điện thoại: push lên GitHub rồi dùng `/restart` (2 acc đầu trong `owners.js`). Máy có sửa đổi riêng trùng file thì bot không ghi đè, chỉ báo lý do. Thư viện mới hoặc còn thiếu thì `/restart` tự `npm install`.
 - Điện thoại chạy bằng **pm2**: `pm2 restart` chỉ chờ 1,6 giây rồi giết bot, nên mở bằng `pm2 start index.js --name seia --kill-timeout 8000` để kịp chốt ván minigame. Không dùng `--watch`: `/restart` tải code về là pm2 sẽ khởi động lại ngay giữa chừng.

@@ -32,6 +32,6 @@ module.exports = async (client) => {
         //Members already past a milestone get its role now (in the background, the bot doesn't wait for it)
         SyncAllRankRoles(guild)
             .then(count => Log.Info(`Ranking roles (${guild.name}) synced: ${count} member(s) got their missing role`))
-            .catch(err => Log.Error(`Ranking role sync (${guild.name}) failed:`, err.message))
+            .catch(err => Log.Error(`Ranking role sync (${guild.name}) failed:`, err))
     }
 }

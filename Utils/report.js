@@ -1,12 +1,13 @@
 const { AsyncLocalStorage } = require('node:async_hooks')
+const os = require('node:os')
 const path = require('node:path')
 const { EmbedBuilder, MessageFlags } = require('discord.js')
 
 /*
 Every bug is told where it happened and to the owner. The SAME file in Yurizono Seia (Utils/) and Iochi Mari (src/Utils/): change both
 or none, what differs comes in with WatchErrors.
-- in the chat (commands, buttons, menus): one small line, a code + the error in short, hidden when the answer was hidden
-- in the log channel: the same code, what was used, who, where, and the lines of the bot's own code. Pings nobody. Errors of normal
+- in the chat (commands, buttons, menus): one small line, the standard code of the error + what it says, hidden when the answer was hidden
+- in the log channel: the same, with what was used, who, where, when and the lines of the bot's own code. Pings nobody. Errors of normal
   messages (EXP...) and of background work only go there, they must not interrupt a conversation
 It hears everything given to Log.Error, so errors that were caught count too, and the messages Discord refused because they were built
 wrong, which a .catch(() => {}) would hide forever. The channel is known even in buttons and collectors: every event runs in its own
@@ -39,7 +40,8 @@ function Hide(text) {
         .replace(/[\w.-]+\.mongodb\.net/g, '***')
         .replace(/(webhooks|interactions)\/\d+\/[\w-]+/g, '$1/***')
         .replace(/[\w-]{60,}/g, '***')
-    return (bot?.root) ? out.replaceAll(bot.root + path.sep, '').replaceAll(bot.root, '.') : out
+    if (bot?.root) out = out.replaceAll(bot.root + path.sep, '').replaceAll(bot.root, '.')
+    return out.replaceAll(os.homedir(), '~')
 }
 // One line, without what would break the `code` it is shown in
 function Line(text, max) {
@@ -47,25 +49,45 @@ function Line(text, max) {
     return (line.length > max) ? `${line.slice(0, max - 1)}…` : line
 }
 
-// The arguments of a Log.Error -> { what: 'Command /rank', short: 'TypeError: ...', stack: lines of the bot's own code }
+// The standard code of an error, the one to look up: Discord's number (50013), the name discord.js gives it (InteractionAlreadyReplied),
+// the one of Node (ECONNRESET, also inside "fetch failed") or of MongoDB (11000). Errors of JavaScript itself only have a type (TypeError)
+function CodeOf(err) {
+    if (err instanceof DOMException) return err.name       // its numbers mean nothing (TimeoutError = 23)
+    const code = err.code ?? err.cause?.code
+    if (/^Mongo/.test(err.name)) return (code) ? `${err.name} ${code}` : err.name
+    if (code) return String(code)
+    if (err.status) return `HTTP ${err.status}`
+    return (err.name === 'Error') ? err.constructor?.name ?? err.name : err.name
+}
+// "Received one or more errors" (the builders of discord.js) or several connections that failed: the last one inside says what is wrong
+function Inner(err) {
+    const last = [err.errors?.at?.(-1)].flat().at(-1)
+    return (last instanceof Error) ? Inner(last) : err
+}
+
+// The arguments of a Log.Error -> { what: 'Command /rank', code: 'TypeError' (null = only a text was logged), short: what the error says,
+// full: with its name, stack: lines of the bot's own code }
 function Describe(args) {
     const err = args.find(arg => arg instanceof Error), text = args.filter(arg => !(arg instanceof Error)).map(String).join(' ').trim()
     const Own = (stack) => String(stack ?? '').split('\n').map(line => line.trim())
         .filter(line => line.startsWith('at ') && line.includes(bot?.root ?? '\u0000') && !/node_modules|Utils[\\/](report|logger)\.js/.test(line)).map(Hide)
-    // Discord explains what is wrong on the next lines, other errors say it on the first one
-    const message = String(err?.message ?? ''), said = (/^DiscordAPIError/.test(err?.name)) ? message : message.split('\n')[0]
+    // Discord explains what is wrong on the next lines, other errors say it on the first one. expected = the rule of a builder that was broken
+    const inner = (err) ? Inner(err) : null, message = String(inner?.message ?? '')
+    const said = ((/^DiscordAPIError/.test(inner?.name)) ? message : message.split('\n')[0]) + ((typeof inner?.expected === 'string') ? ` (${inner.expected})` : '')
     // Only a text was logged: the place where that was done
     const stack = Own((err ?? new Error()).stack).slice(0, 5)
     return {
         what: (err) ? Line(text.replace(/:$/, ''), 200) : '',
-        short: (err) ? Line((said) ? `${err.name}: ${said}` : err.name, 150) : Line(text, 150),
+        code: (err) ? Line(CodeOf(inner), 60) : null,
+        short: Line((err) ? said || inner.name : text, 150),
+        full: Line((err) ? `${inner.name}: ${said}` : text, 600),
         stack: (stack.length || !err) ? stack : String(err.stack).split('\n').filter(line => /^\s*at /.test(line)).slice(0, 3).map(line => Hide(line.trim()))
     }
 }
 
-const NewCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('')
 // The small line under an answer. bug = what Report returned
-const ErrorLine = (vi, { code, short }) => `-# ${vi ? 'Lỗi' : 'Error'} \`${code}\`: \`${short}\``
+const ErrorLine = (vi, { code, short }) => `-# ${vi ? 'Lỗi' : 'Error'}${(code) ? ` \`${code}\`` : ''}: \`${short}\``
+const DISCORD_CODES = 'https://discord.com/developers/docs/topics/opcodes-and-status-codes#json'
 
 // ---------- the log channel ----------
 
@@ -76,17 +98,19 @@ function Used(context) {
     return (context.customId) ? `nút / menu ${context.customId}` : 'tin nhắn trong kênh'
 }
 
-function Payload({ code, what, short, stack, context, count, at }) {
-    const user = context?.user ?? context?.author
+function Payload({ code, what, full, stack, context, count, at }) {
+    const user = context?.user ?? context?.author, url = context?.url ?? context?.message?.url
     const lines = [
         `▸ **Dùng:** ${(context) ? `\`${Line(Used(context), 200)}\`` : 'chạy nền, không từ lệnh nào'}`,
         user && `▸ **Ai:** <@${user.id}> \`${Line(user.username, 40)}\``,
-        context?.channelId && `▸ **Ở đâu:** <#${context.channelId}> • ${Line(context.guild?.name ?? '', 60)}${(context.url) ? ` • [tới tin nhắn](${context.url})` : ''}`,
+        context?.channelId && `▸ **Ở đâu:** <#${context.channelId}> • ${Line(context.guild?.name ?? '', 60)}${(url) ? ` • [tới tin nhắn](${url})` : ''}`,
         what && `▸ **Lúc:** \`${what}\``,
-        `\`\`\`js\n${[short, ...stack.map(line => `  ${line}`)].join('\n').replace(/```/g, '\'\'\'').slice(0, 1500)}\n\`\`\``,
+        /^\d{5,6}$/.test(code) && `▸ **Mã của Discord:** \`${code}\` • [tra nghĩa](${DISCORD_CODES})`,
+        `\`\`\`js\n${[full, ...stack.map(line => `  ${line}`)].join('\n').replace(/```/g, '\'\'\'').slice(0, 1500)}\n\`\`\``,
         count > 1 && `▸ **Lặp lại:** \`${count}\` lần`
     ]
-    const embed = new EmbedBuilder().setColor('Red').setTitle(`${bot.icon} • Lỗi ${code}`.trim()).setDescription(lines.filter(Boolean).join('\n'))
+    const icon = (typeof bot.icon === 'function') ? bot.icon() : bot.icon
+    const embed = new EmbedBuilder().setColor('Red').setTitle(`${(icon) ? `${icon} • ` : ''}Lỗi ${code ?? ''}`.trim()).setDescription(lines.filter(Boolean).join('\n'))
         .setFooter({ text: `${bot.name} v${bot.version}` }).setTimestamp(at)
     return { embeds: [embed], allowedMentions: { parse: [] } }
 }
@@ -120,15 +144,17 @@ async function ToChat(context, entry) {
     if (entry.told.has(context.channelId) || recent.length >= MAX_CHAT) return
     entry.told.add(context.channelId)
     InChat.set(context.channelId, [...recent, now])
-    const payload = { content: ErrorLine(bot.isVi(context), entry), allowedMentions: { parse: [] } }, hidden = !!context.ephemeral
-    // An interaction only takes answers for 15 minutes, a long game goes on in the channel. What was hidden stays hidden
+    // What was hidden stays hidden. A button or menu of a hidden message: the message is hidden, not the press
+    const hidden = !!context.ephemeral || !!context.message?.flags?.has(MessageFlags.Ephemeral)
+    const payload = { content: ErrorLine(bot.isVi(context), entry), allowedMentions: { parse: [] }, ...((hidden) ? { flags: MessageFlags.Ephemeral } : {}) }
+    // An interaction only takes answers for 15 minutes, a long game goes on in the channel
     if (context.deferred || context.replied) {
-        return context.followUp((hidden) ? { ...payload, flags: MessageFlags.Ephemeral } : payload).catch(err => {
+        return context.followUp(payload).catch(err => {
             if (hidden) throw err
             return context.channel.send(payload)
         })
     }
-    return context.channel.send(payload)
+    return (hidden) ? context.reply(payload) : context.channel.send(payload)
 }
 
 // ---------- in and out ----------
@@ -139,15 +165,14 @@ const Quietly = (promise) => promise.catch(err => bot.Log.Print('Error report no
 // args = what Log.Error was given. chat: false = the caller shows ErrorLine itself. -> { code, short }
 function Report(args, { chat = true, context = Current.getStore() } = {}) {
     const about = Describe(args)
-    if (!bot) return { ...about, code: '----' }
+    if (!bot) return about
     Remember(args)
-    const now = Date.now(), key = `${about.what} ${about.short} ${about.stack[0] ?? ''}`.replace(/\d+/g, '#')
+    const now = Date.now(), key = `${about.what} ${about.full} ${about.stack[0] ?? ''}`.replace(/\d+/g, '#')
     for (const [k, entry] of Seen) if (now - entry.at > EVERY) Seen.delete(k)
     let entry = Seen.get(key)
     if (entry) Again(entry)
     else {
-        entry = { ...about, code: NewCode(), context, at: now, count: 1, told: new Set(), message: null, editing: null }
-        bot.Log.Print(`(${entry.code})`)
+        entry = { ...about, context, at: now, count: 1, told: new Set(), message: null, editing: null }
         if (Seen.size < MAX_LOG) {
             Seen.set(key, entry)
             Quietly(ToLog(entry))
@@ -193,10 +218,10 @@ const About = { interactionCreate: 0, messageCreate: 0, messageUpdate: 1, messag
 
 /*
 Called once, before the commands and events are loaded. Log needs Print (only the console) and calls Log.OnError(args) in Log.Error.
-options: { Log, name + version (of the bot), root (its folder), channelId (null = no log channel), icon (emoji), isVi(interaction) }
+options: { Log, name + version (of the bot), root (its folder), channelId (null = no log channel), icon (emoji, or a function that gives it), isVi(interaction) }
 */
 function WatchErrors(client, options) {
-    bot = { icon: '', isVi: () => true, ...options, client }
+    bot = { icon: '', isVi: () => true, ...options, root: path.resolve(options.root), client }
     const emit = client.emit.bind(client)
     client.emit = (event, ...args) => {
         const context = args[About[event]]

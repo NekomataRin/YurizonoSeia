@@ -40,7 +40,7 @@ const client = new Client({
 })
 
 client.on('error', (err) => Log.Error('Client Error:', err))
-client.on('shardError', (err) => Log.Error('Websocket Error:', err.message))
+client.on('shardError', (err) => Log.Warn('Websocket Error:', err.message))
 
 // Bugs are told in the chat and in the log channel
 WatchErrors(client, {
@@ -57,7 +57,7 @@ async function Login() {
             return await client.login(process.env.TOKEN)
         } catch (err) {
             if (['TokenInvalid', 'DisallowedIntents'].includes(err.code)) throw err
-            Log.Error(`Login failed (attempt ${attempt}): ${err.message}. Retrying in 15s...`)
+            Log.Warn(`Login failed (attempt ${attempt}): ${err.message}. Retrying in 15s...`)
             await wait(15000)
         }
     }
@@ -84,7 +84,7 @@ async function Shutdown(signal, code = 0, ms = GAMES_MS) {
     closing = true
     setTimeout(() => process.exit(code), 10000)
     Log.Info(`${signal} shutting down...`)
-    await StopGames(ms).catch(err => Log.Error('Games not settled:', err.message))
+    await StopGames(ms).catch(err => Log.Error('Games not settled:', err))
     await client.destroy()
     await CloseDatabase()
     process.exit(code)

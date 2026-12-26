@@ -127,7 +127,7 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
     const quiet = { allowedMentions: { parse: [] } }        //names are shown, nobody gets pinged
     const Send = Sender(interaction)
     // -> the message, undefined when it was refused
-    const Edit = (message, payload) => message.edit(payload).catch((err) => void Log.Error('/quick-math multiplayer: edit refused:', err.message))
+    const Edit = (message, payload) => message.edit(payload).catch((err) => void Log.Error('/quick-math multiplayer: edit refused:', err))
     const Embed = (desc, color) => GameEmbed(interaction, difficulty, desc, color)
 
     const players = new Map()
@@ -235,12 +235,12 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
     //Nothing goes through (no internet): it's sent later, the copy of the game stays until then
     const Final = await FinalMessage(interaction, LangKey, { difficulty, questions, done, players: players.values(), ending })
     const shown = await Send({ ...Final, ...quiet }).catch(err => {
-        Log.Error('/quick-math multiplayer: ranking refused:', err.message)
+        Log.Error('/quick-math multiplayer: ranking refused:', err)
         return (message) ? Edit(message, V2({ ...Final, ...quiet })) : null
     })
     await Promise.all([
         game.End((shown) ? null : () => SendLate(interaction.channel, { ...Final, ...quiet })),
-        (broken) ? null : SetCooldown(interaction.user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err.message))
+        (broken) ? null : SetCooldown(interaction.user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err))
     ])
 }
 

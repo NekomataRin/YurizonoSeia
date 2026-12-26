@@ -77,7 +77,7 @@ module.exports = {
                 embeds: [Err(vi
                     ? `${user} Em xin lỗi Sensei... ván này em không chơi tiếp được nữa. Ván này không tính là thua đâu, Sensei cứ mở ván mới khi sẵn sàng nhé!`
                     : `${user} I'm so sorry, Sensei... I couldn't go on with this game. It doesn't count as a game over, so start a new one whenever you're ready!`)]
-            }).catch(e => Log.Error('/quick-math: could not tell the player:', e.message))
+            }).catch(e => Log.Error('/quick-math: could not tell the player:', e))
         } finally {
             Playing.delete(user.id)
             if (room) Rooms.delete(channel.id)

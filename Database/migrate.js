@@ -295,7 +295,7 @@ async function BuildIndexes() {
         try {
             await Model.createIndexes()
         } catch (err) {
-            Log.Error(`Cannot build indexes for ${Model.modelName}:`, err.message)
+            Log.Error(`Cannot build indexes for ${Model.modelName}:`, err)
         }
     }
 }

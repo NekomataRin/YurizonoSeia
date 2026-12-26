@@ -38,7 +38,7 @@ async function ConnectDatabase() {
 
     mongoose.connection.on('disconnected', () => Log.Warn('Database disconnected, waiting for it to come back...'))
     mongoose.connection.on('reconnected', () => Log.Info('Database reconnected!'))
-    mongoose.connection.on('error', (err) => Log.Error('Database error:', err.message))
+    mongoose.connection.on('error', (err) => Log.Error('Database error:', err))
 
     const { url, where } = await Choose()
     for (let attempt = 1; ; attempt++) {
@@ -47,7 +47,7 @@ async function ConnectDatabase() {
             Log.Info(`Database, Check! (${(where === 'local') ? 'on this machine' : 'cloud'})`)
             return true
         } catch (err) {
-            Log.Error(`Database connection failed (attempt ${attempt}): ${err.message}. Retrying in 10s...`)
+            Log.Warn(`Database connection failed (attempt ${attempt}): ${err.message}. Retrying in 10s...`)
             await wait(10000)
         }
     }

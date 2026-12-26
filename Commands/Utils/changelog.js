@@ -160,7 +160,7 @@ module.exports = {
                 for (const message of BuildMessages(Data, 'vi')) await channel.send(message)
                 Results.push(`<a:LYG_Check:900783424908963881> <#${id}>`)
             } catch (err) {
-                Log.Error(`Changelog - cannot post in ${id}:`, err.message)
+                Log.Error(`Changelog - cannot post in ${id}:`, err)
                 Results.push(`<a:LYG_Declined:911168125289005166> <#${id}> - \`${err.message}\``)
             }
         }

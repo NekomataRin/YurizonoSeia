@@ -95,7 +95,7 @@ function StartBackups(client) {
     const Check = () => {
         const { at = 0, refusedAt = 0 } = State()
         if (Clock.Now() - Math.max(at, refusedAt ?? 0) < DAY) return
-        Backup(client).catch(err => Log.Error('Backup failed, trying again in an hour:', err.message))
+        Backup(client).catch(err => Log.Error('Backup failed, trying again in an hour:', err))
     }
     //clientReady can fire again after a reconnect, only keep one timer. The first check waits for the start to be over
     if (timer) return

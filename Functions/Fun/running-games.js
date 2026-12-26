@@ -25,7 +25,7 @@ async function Persist(What, Write) {
     try {
         return { value: await Write() }
     } catch (err) {
-        Log.Error(`${What}: not saved, trying again in the background:`, err.message)
+        Log.Error(`${What}: not saved, trying again in the background:`, err)
     }
     ;(async () => {
         for (let i = 0; i < RETRIES; i++) {

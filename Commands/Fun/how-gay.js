@@ -154,8 +154,8 @@ module.exports = {
         })
 
         //Roles (servers with Gay / GigaChad in Utils/config.js Roles)
-        if (Role?.add) await tuser.roles.add(Role.add).catch(err => Log.Error('Howgay - cannot add role:', err.message))
-        if (Role?.remove) await tuser.roles.remove(Role.remove).catch(err => Log.Error('Howgay - cannot remove role:', err.message))
+        if (Role?.add) await tuser.roles.add(Role.add).catch(err => Log.Error('Howgay - cannot add role:', err))
+        if (Role?.remove) await tuser.roles.remove(Role.remove).catch(err => Log.Error('Howgay - cannot remove role:', err))
 
         //Stats: 1 doc per checked user + 1 doc per server, no hard-coded keys
         //User: the last 100 results of each kind (Single / Average) + all time (count per range, sum, min, max)

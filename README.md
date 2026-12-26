@@ -3,11 +3,17 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.12.0 (heh.)
+> v1.12.1 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.12.1
+
+- The code of an error is the standard one, to look it up: Discord's number (`50013`), the name discord.js gives (`InteractionAlreadyReplied`), the one of the network (`ECONNRESET`) or of MongoDB (`11000`); errors of JavaScript itself show their type (`TypeError`). The log channel links Discord's list of codes
+- Errors of a button or menu in a hidden message are hidden too, folders outside the bot are hidden as well
+- Losing the connection for a moment isn't reported as a bug anymore, it is tried again by itself
 
 ## Changelog - v1.12.0
 

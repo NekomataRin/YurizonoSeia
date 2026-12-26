@@ -27,7 +27,7 @@ async function SettleGames(client) {
             await Settlers[doc.Kind]?.({ user, member }, doc, channel)
         } catch (err) {
             if (!NEVER.includes(err.code)) {
-                Log.Error(`Game ${doc.Key} (${doc.Kind}) not settled, next start tries again:`, err.message)
+                Log.Error(`Game ${doc.Key} (${doc.Kind}) not settled, next start tries again:`, err)
                 continue
             }
             Log.Warn(`Game ${doc.Key} (${doc.Kind}): Seia can't write in ${doc.ChannelID} anymore`)

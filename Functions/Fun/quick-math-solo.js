@@ -162,7 +162,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
                     const message = await ReplyMsg.edit(GameOver()).catch(() => Send(GameOver())).catch(() => null)
                     const [saved] = await Promise.all([
                         game.End(Finish(message, (NewBest) => GameOver((NewBest) ? BestLine(vi) : ''))),
-                        SetCooldown(interaction.user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err.message))
+                        SetCooldown(interaction.user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err))
                     ])
                     if (saved?.value) await message?.edit(GameOver(BestLine(vi))).catch(() => {})
                     if (!saved && score > 0) await message?.edit(GameOver(vi ? '\n> <:seiaehem:1244128370669650060> Em chưa lưu được điểm này, em sẽ tự thử lại sau nhé.' : '\n> <:seiaehem:1244128370669650060> I couldn\'t save this score yet, I\'ll try again by myself.')).catch(() => {})

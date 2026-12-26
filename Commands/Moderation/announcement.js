@@ -72,7 +72,7 @@ module.exports = {
         try {
             await channel.send({ content: Context || undefined, embeds: [Announce] })
         } catch (err) {
-            Log.Error(`Announcement (${interaction.guild.name}) - cannot post in #${channel.name}:`, err.message)
+            Log.Error(`Announcement (${interaction.guild.name}) - cannot post in #${channel.name}:`, err)
             return submit.editReply({ embeds: [SeiaEmbed(interaction, 'DarkButNotBlack')
                 .setTitle(`${ModE.Bruh} **${vi ? 'Không gửi được thông báo' : 'Could not post it'}**`)
                 .setDescription(vi ? `Uhh, em không gửi được vào ${channel}: \`${err.message}\`\n-# Kiểm tra lại quyền của em trong kênh đó nhé (xem kênh, gửi tin nhắn, nhúng link)` : `Uhh, I couldn't post in ${channel}: \`${err.message}\`\n-# Check my permissions there (view channel, send messages, embed links)`)] })

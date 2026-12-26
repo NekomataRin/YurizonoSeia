@@ -69,9 +69,9 @@ async function Update(Root = SEIA, Install = NpmInstall) {
         }
         return { state: 'updated', from, to: VersionOf(Root), commits, Undo }
     } catch (err) {
-        Log.Error('Update failed:', err.message)
+        Log.Error('Update failed:', err)
         //The new code is already there but something after it failed (a broken lock file...): 'skipped' means the code didn't change
-        await Undo?.().catch(e => Log.Error('Update: cannot go back:', e.message))
+        await Undo?.().catch(e => Log.Error('Update: cannot go back:', e))
         return Skipped((err.code === 'ENOENT') ? 'git isn\'t installed' : Why(err))
     }
 }

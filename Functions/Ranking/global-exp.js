@@ -17,7 +17,7 @@ async function AddGlobalExp(UserID, GuildID, amount, at) {
         await Add().catch(err => { if (err.code !== 11000) throw err; return Add() })
     } catch (err) {
         //The server's EXP is already saved, level ups must go on
-        Log.Error(`Global EXP of ${UserID} (+${amount}) not saved:`, err.message)
+        Log.Error(`Global EXP of ${UserID} (+${amount}) not saved:`, err)
     }
 }
 
