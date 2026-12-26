@@ -3,11 +3,17 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.12.1 (heh.)
+> v1.12.2 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.12.2
+
+- All Factor has its own log channel, `#seia-log`, in the same format as Lazy Gang's: deleted or edited messages, and the moderation commands (`/ban`, `/kick`, `/timeout`, `/warn`...). Each server's log stays in its own channel, one for everything (`Channels.MessageLog` in `Utils/config.js`, by guild ID; `Channels.ModLog` is gone)
+- Seia makes that channel herself at her first start, only the admins of the server see it. They can rename or move it; if they delete it, she doesn't make it again
+- The first message there is a note from the bot owner (`Assets/MessageLog/notices.js`), sent once: what the channel is for, and which commands work in All Factor (all of them but `/omikuji` and `/omikuji-stats`). Only that note is forwarded to Lazy Gang's log channel, so the owner sees it's done
 
 ## Changelog - v1.12.1
 

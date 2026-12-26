@@ -1,7 +1,7 @@
 const { MessageFlags } = require('discord.js')
 const { SeiaEmbed } = require('../../Utils/embed')
 const { IsMod } = require('../../Utils/mod')
-const Config = require('../../Utils/config')
+const { MessageLogChannel } = require('../Server/message-log')
 const BotOwner = require('../../Utils/owners')
 const Log = require('../../Utils/logger')
 
@@ -86,11 +86,9 @@ const LogText = (vi, Emoji, Action, Lines) => `${Emoji} **__${vi ? 'Hành độn
 // Reason saved in Discord's audit log (Seia is the one who does it, so the mod's name goes there)
 const AuditReason = (interaction, reason) => `${reason} - by ${interaction.user.username}`.slice(0, 512)
 
-// Posts in the moderation log channel of the server (Config.Channels.ModLog), nothing when there's none
+// Posts in the log channel of the server (Config.Channels.MessageLog, shared with the deleted / edited messages), nothing when there's none
 async function ModLog(interaction, Color, Desc) {
-    const id = Config.Channels.ModLog?.[interaction.guild.id]
-    if (!id) return
-    const channel = interaction.guild.channels.cache.get(id) || await interaction.guild.channels.fetch(id).catch(() => null)
+    const channel = MessageLogChannel(interaction.guild)
     await channel?.send({ embeds: [SeiaEmbed(interaction, Color).setTitle('Yurizono Seia - Logger').setDescription(Desc)], allowedMentions: { parse: [] } })
         .catch(err => Log.Warn(`Mod log (${interaction.guild.name}): ${err.message}`))
 }

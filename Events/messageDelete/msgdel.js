@@ -1,19 +1,18 @@
 const { EmbedBuilder } = require('discord.js')
 const { Footer, Cut } = require('../../Utils/embed')
-const Config = require('../../Utils/config')
+const { MessageLogChannel } = require('../../Functions/Server/message-log')
 const { WasDeletedByBot } = require('../../Utils/bot-deleted')
 
 module.exports = async (client, message) => {
     //Not cached = nothing to show
     if (message.partial || !message.inGuild()) return
     if (message.author.bot) return
-    if (message.guild.id !== process.env.GUILD_ID) return
     if (WasDeletedByBot(message.id)) return
 
     const AttachedFiles = message.attachments.map(att => att.url)
     if (!message.content && AttachedFiles.length === 0) return
 
-    const Channel = client.channels.cache.get(Config.Channels.MessageLog)
+    const Channel = MessageLogChannel(message.guild)
     if (!Channel) return
 
     const DelEmbed = new EmbedBuilder()

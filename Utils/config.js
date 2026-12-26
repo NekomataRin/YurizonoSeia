@@ -4,7 +4,20 @@ const Config = {
     BotID: '1244213929438089286',
 
     Channels: {
-        MessageLog: '1165537322943643678',
+        // Log channel by guild ID (deleted / edited messages + /ban, /kick, /timeout, /warn...), no entry = no log. A channel ID, or { Name, Category, Topic, ForwardNote }:
+        // Seia makes that channel on her first start there, only admins see it (Functions/Server/message-log.js).
+        // Its first message is the owner's note (Assets/MessageLog/notices.js), forwarded once to ForwardNote so the owner sees it's done
+        MessageLog: {
+            // Lazy Gang
+            '900742301373042809': '1165537322943643678',
+            // All Factor: it has no admin category, so next to #community-updates (the only channel just for admins)
+            '1466822964350812222': {
+                Name: 'seia-log',
+                Category: '1481130591364710552', // Information
+                Topic: 'Log của Seia cho admin: tin nhắn bị xoá / sửa, /ban, /kick, /timeout, /warn...',
+                ForwardNote: '1165537322943643678' // Lazy Gang's log channel
+            }
+        },
         // Every bug, with the lines of code (Utils/report.js). null = only in the console
         ErrorLog: '1165537322943643678',
         // Join / leave messages by guild ID, no entry = none. Welcome / Goodbye = channel ID, or its name
@@ -44,12 +57,7 @@ const Config = {
             '1466822964350812222': '1466822965596258518'
         },
         // The whole database as a file, every day + /backup (Hoshino Assets, the owner's private server). null = no backups
-        Backup: '1586475726591234200',
-        // Moderation log (/ban, /kick, /timeout, /warn...) by guild ID, no entry = no log
-        ModLog: {
-            // Lazy Gang (same channel as the message log)
-            '900742301373042809': '1165537322943643678'
-        }
+        Backup: '1586475726591234200'
     },
 
     // Roles of every server, by guild ID

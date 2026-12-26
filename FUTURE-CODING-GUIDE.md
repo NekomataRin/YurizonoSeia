@@ -243,7 +243,7 @@ const member = await interaction.guild.members.fetch(target.id).catch(() => null
 const problem = TargetProblem(interaction, target, member, LangKey, 'bannable')   // 'kickable' / 'moderatable' / bỏ trống
 if (problem) return interaction.editReply({ embeds: [Embed('Green', `${ModE.Doi} | ${problem}`)] })
 ```
-Ghi log hành động vào kênh ModLog của server: `ModLog(interaction, 'Red', LogText(vi, Emoji, 'Ban', [dòng 1, dòng 2...]))`. Lý do ghi vào audit log của Discord: `AuditReason(interaction, reason)`.
+Ghi log hành động vào kênh log của server (`Channels.MessageLog`, chung với log tin nhắn): `ModLog(interaction, 'Red', LogText(vi, Emoji, 'Ban', [dòng 1, dòng 2...]))`. Lý do ghi vào audit log của Discord: `AuditReason(interaction, reason)`.
 
 ---
 
@@ -398,8 +398,9 @@ Seia vẫn chạy khi MongoDB rớt. Code kiểm tra trước khi Discord hết 
 ### 9.1 `Utils/config.js`
 - `Channels`: ID kênh (log, welcome, omikuji, quick-math, changelog...). Thứ gì khác nhau giữa server thì để theo **guild ID**:
   ```js
-  ModLog: { '900742301373042809': '1165537322943643678' }   // không có server nào = không ghi log ở đó
+  Announcements: { '900742301373042809': '900752742228844564' }   // không có server nào = không đăng ở đó
   ```
+- `Channels.MessageLog[guildId]` = kênh log chung của server (tin nhắn bị xoá / sửa + `/ban`, `/kick`, `/warn`...), không khai báo = không ghi log: ID kênh có sẵn, hoặc `{ Name, Category, Topic }` để Seia tự tạo kênh một lần lúc khởi động, chỉ admin thấy (`#seia-log` ở All Factor, code ở `Functions/Server/message-log.js`). Admin đổi tên hay dời kênh đều được; admin xoá kênh thì Seia không tạo lại. Lời nhắn đầu tiên trong kênh nằm ở `Assets/MessageLog/notices.js` (cấu trúc như changelog), chỉ gửi một lần rồi forward sang `ForwardNote` để chủ bot biết là đã xong.
 - `Roles[guildId]`: `Mod` (danh sách role Mod), `Gay` / `GigaChad` (cho `/how-gay`)...
 - `OwnerRoles[guildId]`: role chỉ owner được có (Typhoeus ở All Factor). **Seia không bao giờ tạo role ở Lazy Gang.**
 - Ghi chú tên role/kênh bằng comment bên cạnh ID để sau này đọc còn hiểu.
