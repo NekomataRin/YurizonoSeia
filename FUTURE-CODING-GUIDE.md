@@ -531,7 +531,13 @@ Một lần cập nhật có cả hai loại thì lấy loại lớn hơn. Sau `
 2. **README.md**: thêm mục `## Changelog - vX.Y.Z` (tiếng Anh) lên đầu danh sách changelog, sửa dòng `> vX.Y.Z (heh.)`.
 3. **Version**: sửa `"version"` trong `package.json` **và 2 chỗ** trong `package-lock.json` (dòng 3 và dòng 9, phần `"yurizono-seia"`). `/help` và `/changelog` đọc version từ đây, và lúc khởi động Seia tự thay số phiên bản trong bio (About Me) của bot theo số này (`Functions/Server/bio.js`, chữ khác trong bio giữ nguyên).
 4. Khởi động bot → `/changelog send-to:test` (đăng thử ở kênh test) → xem ổn thì `/changelog send-to:publish` (đăng ở kênh thông báo của mọi server, có nút xác nhận).
-5. **Commit**: `YYYYMMDD-HHMM vX.Y.Z - tóm tắt` (ngày giờ lúc commit), vd `YYYYMMDD-HHMM vX.Y.Z - New /hello command`.
+5. **Commit**: tên dạng `YYYYMMDD-HHMM vX.Y.Z - tóm tắt`, để máy tự điền ngày giờ (chạy trong PowerShell):
+   ```powershell
+   git add -A
+   git commit -m "$(Get-Date -Format 'yyyyMMdd-HHmm') vX.Y.Z - New /hello command"
+   git push
+   ```
+   Nháy ngoài phải là nháy kép thì `$(...)` mới được thay. Trong phần tóm tắt đừng dùng nháy kép, dấu `$` hay dấu nháy ngược. Lỡ push tên sai giờ thì để nguyên, đừng sửa lịch sử: `/restart` chỉ nhận bản nối thẳng.
 6. Ảnh footer embed lấy từ GitHub nhánh `droid_ver`, nên ảnh mới chỉ hiện sau khi **push**.
 
 ---
@@ -618,4 +624,4 @@ node -e "console.log(require('./Assets/RankCards').RankCards.length,'cards')"
 - [ ] README
 - [ ] `package.json` + 2 chỗ trong `package-lock.json`
 - [ ] `/changelog send-to:test` → `publish`
-- [ ] Commit `YYYYMMDD-HHMM vX.Y.Z - ...` → push
+- [ ] Commit bằng lệnh ở mục 13 (máy tự điền giờ) → push
