@@ -8,9 +8,8 @@ const wait = require('node:timers/promises').setTimeout
 require('dotenv').config({ path: path.join(__dirname, '.env') })
 
 const { Client, GatewayIntentBits, Partials } = require('discord.js')
-const mongoose = require('mongoose')
 const Log = require('./Utils/logger')
-const { ConnectDatabase } = require('./Database/connect')
+const { ConnectDatabase, CloseDatabase } = require('./Database/connect')
 const { RunMigrations } = require('./Database/migrate')
 const { LoadCommands, RegisterCommands } = require('./Handlers/commandHandler')
 const eventHandler = require('./Handlers/eventHandler')
@@ -79,7 +78,7 @@ async function Shutdown(signal, code = 0, ms = GAMES_MS) {
     Log.Info(`${signal} shutting down...`)
     await StopGames(ms).catch(err => Log.Error('Games not settled:', err.message))
     await client.destroy()
-    await mongoose.disconnect().catch(() => {})
+    await CloseDatabase()
     process.exit(code)
 }
 client.Shutdown = Shutdown
