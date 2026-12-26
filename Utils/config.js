@@ -38,9 +38,11 @@ const Config = {
         },
         Omikuji: '1084370333622083624',
         QuickMath: ['1195982067780042863', '1466825591306326038', '1501585463163621486', '1472646633945563300'],
-        // Image-only channel + where to send people who chat in it
-        Gallery: '1207402690464841728',
-        GalleryChat: '900755787142545438',
+        // Art channels: Seia adds the two vote reactions (Emojis below) to every message with pictures (Functions/Server/vote-art.js)
+        Gallery: [
+            '1489674969582669904', // All Factor - #art-dumping
+            '1207402690464841728'  // Lazy Gang - "Cute Not Lewd", a post of #lyg-forum
+        ],
         // Channels where invite links to other servers are allowed
         InviteAllowed: [
             '900752742228844564',
@@ -116,6 +118,9 @@ const Config = {
             }
         }
     },
+
+    // Servers whose emojis Seia only uses on that server itself, when someone types :name: in a form (Utils/emoji.js)
+    LocalEmojis: ['1466822964350812222'], // All Factor
 
     Emojis: {
         GalleryUpvote: '1207387176673873991',

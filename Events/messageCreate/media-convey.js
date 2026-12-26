@@ -1,4 +1,5 @@
 const { MarkDeleted } = require('../../Utils/bot-deleted')
+const { VoteRepost } = require('../../Functions/Server/vote-art')
 
 // Emoji IDs
 const EMOJI_ERROR = '<a:SeiaMuted:1336385867136241705>'
@@ -111,17 +112,21 @@ function BuildMessage(converted, message, link) {
 }
 
 async function SendConverted(message, converted, link) {
-    await message.channel.send({
+    const sent = await message.channel.send({
         content: BuildMessage(converted, message, link),
         //Never ping anyone that was mentioned in the context
         allowedMentions: { parse: [] }
     })
     MarkDeleted(message.id)
     await message.delete().catch(() => {})
+    //In an art channel the converted link gets the vote reactions
+    await VoteRepost(sent)
 }
 
 module.exports = async (client, message) => {
     if (message.author.bot || !message.inGuild()) return
+    //The message is deleted once its link is posted again: uploaded files would be lost with it (art + its source link)
+    if (message.attachments.size) return
 
     const content = message.content || ''
 

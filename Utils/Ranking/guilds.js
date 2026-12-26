@@ -102,10 +102,10 @@ const Guilds = {
 }
 
 // EXP per message and the per-user cooldown (seconds), both are [min, max)
-// Event: bonus EXP until End (unix seconds) - set a new End to start another event
+// Event: used between the dates set with /exp-event (Functions/Ranking/exp-event.js)
 const Exp = {
     Normal: { Exp: [1, 5], Cooldown: [5, 15] },
-    Event: { End: 1794329999, Exp: [5, 25], Cooldown: [10, 25] }
+    Event: { Exp: [5, 25], Cooldown: [10, 25] }
 }
 
 // Penalty codes from /exp-penalty -> EXP multiplier

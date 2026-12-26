@@ -2,11 +2,11 @@ const { Footer } = require('../../Utils/embed')
 const { EmbedBuilder } = require('discord.js')
 const Level = require('../../Database/Ranking/Leveling')
 const { ReqExp } = require('../../Utils/Ranking/lvlcalc')
-const { Guilds, Exp, Restrictions } = require('../../Utils/Ranking/guilds')
+const { Guilds, Restrictions } = require('../../Utils/Ranking/guilds')
 const { GivesExp } = require('../../Functions/Ranking/exp-channels')
+const { ExpRates } = require('../../Functions/Ranking/exp-event')
 const { UpdateRankRoles } = require('../../Functions/Ranking/rank-roles')
 const { AddGlobalExp } = require('../../Functions/Ranking/global-exp')
-const Clock = require('../../Utils/clock')
 
 // guildId-userId of people who just got EXP (each message can't give EXP before this runs out)
 const cd = new Set()
@@ -27,8 +27,8 @@ module.exports = async (client, message) => {
     const cdKey = `${message.guild.id}-${message.author.id}`
     if (cd.has(cdKey)) return
 
-    //Event EXP lol
-    const Rates = (Clock.Now() < Exp.Event.End * 1000) ? Exp.Event : Exp.Normal
+    //Event EXP lol (/exp-event)
+    const Rates = ExpRates()
     let xpToGive = Random(...Rates.Exp)
     const expCD = Random(...Rates.Cooldown) * 1000
 

@@ -3,11 +3,31 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.12.2 (heh.)
+> v1.13.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.13.0
+
+**The EXP event is set with a command**: `/exp-event` (bot owners)
+- `end` and `start`: `YYYYMMDD-HHMM` like the commit messages (`20261231-2359`, always UTC+7), or epoch time. No `start` = now, a later one plans the event ahead
+- `end:off` stops it, nothing typed shows the current one. One event for every server that gives EXP
+- The dates are in the database: the event goes on after a restart, no more editing the code (`Exp.Event.End` is gone)
+
+**`/announcement`**
+- Pictures and files are uploaded in the form (10 at most) instead of an image link: pictures are shown as a grid in the announcement, any other file is a download under them
+- The post is one Components V2 box, so files stay inside it. The text holds 3300 characters
+- `:emoji_name:` becomes the real emoji: the server's first, then the ones of Seia's other servers. Names she doesn't know stay as typed, and she says which
+- Only the "message above it" box can ping, a mention inside the text doesn't
+- When it can't be posted (file too big, missing permission), nothing is posted and the text comes back as a file
+
+**Art channels** (`Channels.Gallery` in `Utils/config.js`)
+- All Factor's `#art-dumping` gets the vote reactions of Lazy Gang's "Cute Not Lewd", which keeps them too
+- Chatting, commenting and several pictures in one message are fine now: Seia only reacts to messages with pictures and doesn't delete anything
+- Uploaded or forwarded pictures and links that show one count (pixiv, direct links, X links Seia converted...), videos don't
+- Fixed: uploading a picture together with an X / Reddit / Instagram / TikTok / Facebook link lost the picture, because the message was replaced by the converted link. Messages with files are left alone now, on every server
 
 ## Changelog - v1.12.2
 

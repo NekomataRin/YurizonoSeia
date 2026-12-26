@@ -316,6 +316,8 @@ await SendRenderedPages(interaction, SoTrang, async (i) => ({ embeds: [Embed.set
 ```
 
 ### 6.4 Modal (form nhập)
+Form nhận được cả file (`FileUploadBuilder`, đọc bằng `submit.fields.getUploadedFiles(id)`, tối đa 5 ô mỗi form); tải về và gửi lại bằng `Utils/uploads.js`, chữ `:tên:` đổi thành emoji bằng `TypedEmojis` (`Utils/emoji.js`). Tin V2 thì mọi `@` trong chữ đều ping, nhớ đặt `allowedMentions`.
+
 Xem `Commands/Moderation/announcement.js`. Điểm chính: **không `deferReply`**, gọi `GetLanguage` và kiểm tra quyền trước, rồi `interaction.showModal(modal)` và `interaction.awaitModalSubmit({ time, filter })`.
 
 ---
@@ -419,7 +421,8 @@ Thêm một server = thêm 1 mục:
 }
 ```
 - Role rank phải **tạo sẵn** trên Discord và nằm **dưới role của Seia**. Lúc khởi động, log sẽ báo role nào Seia không quản lý được.
-- `Exp.Event.End` = thời điểm hết event x EXP (unix **giây**). Muốn mở event mới: đặt `End` mới.
+- `Exp.Normal` / `Exp.Event` = EXP mỗi tin nhắn lúc thường / lúc có event. Mở event bằng lệnh `/exp-event end:20261231-2359` (chủ bot), không sửa code nữa.
+- Lệnh nào cho nhập ngày giờ thì dùng `ParseDate` / `FormatDate` (`Utils/date.js`): `YYYYMMDD-HHMM` theo giờ VN, hoặc epoch.
 - `Restrictions` = hệ số EXP của `/exp-penalty`.
 - Công thức level ở `Utils/Ranking/lvlcalc.js` (`ReqExp`, `FromTotal`). **Đừng đổi công thức**: level của mọi người tính theo nó.
 - **EXP toàn cầu** (`/leaderboard scope:[Global]`) là **số riêng**, lưu ở `Database/Ranking/global-exp.js`, không phải cộng từ EXP server lúc hiện. Chat thì cộng vào cả hai; `/leaderboard-reset` và `/exp-set` (server) không đụng tới nó, muốn sửa thì `/exp-set scope:[Global]`, muốn xoá của mọi người thì `/leaderboard-reset scope:[Global]` (chỉ chủ bot, lưu backup bằng `SaveBackup` trong `Utils/backup.js` trước). Code nào muốn đổi EXP toàn cầu thì gọi hàm trong `Functions/Ranking/global-exp.js`, đừng tự ghi database. Level có công thức riêng `GlobalReqExp` trong `lvlcalc.js` (lên level kế cần `1000 + 25 × level + 5 × level²`), chỉ lưu EXP nên công thức này đổi được.
