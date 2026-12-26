@@ -8,6 +8,7 @@ const Config = require('../../Utils/config')
 const BotOwner = require('../../Utils/owners')
 const Log = require('../../Utils/logger')
 const { Changelogs, Versions } = require('../../Assets/Changelog')
+const Artists = require('../../Assets/Changelog/artists')
 const { version: CurrentVersion } = require('../../package.json')
 const { V2 } = require('../../Utils/container')
 
@@ -15,10 +16,16 @@ const { V2 } = require('../../Utils/container')
 const MAX_EMBED = 5800
 
 // One changelog -> messages to send ({ embeds, files }). Too long = continues in another message,
-// the image goes under the last one. English readers get Data.En when the file has it
+// the image goes under the last one, with its artist (Assets/Changelog/artists.js). English readers get Data.En when the file has it
 function BuildMessages(Data, LangKey = 'vi') {
     const en = (LangKey !== 'vi' && Data.En)
     const Text = (en) ? { ...Data, ...Data.En } : Data
+    const file = (Data.Image) ? path.join(__dirname, '..', '..', 'Assets', 'Misc', Data.Image) : null
+    const artist = Artists[Data.Image], image = (file && artist && fs.existsSync(file)) ? file : null
+    if (file && !image) Log.Warn(`Changelog v${Data.Version}: ${Data.Image} ${(artist) ? 'not found in Assets/Misc' : 'has no artist in Assets/Changelog/artists.js'}, sent without it`)
+    const Sections = (image)
+        ? [...Text.Sections, { Name: `<:SerikaPray:1242841678214205451> ${(en) ? 'Artwork' : 'Tranh minh hoạ'}`, Value: `-# ${(en) ? 'Artist' : 'Hoạ sĩ'}: [${artist.Name}](${artist.Link})` }]
+        : Text.Sections
     const embeds = []
     let embed, size
     const NewEmbed = (first) => {
@@ -36,18 +43,15 @@ function BuildMessages(Data, LangKey = 'vi') {
     }
 
     NewEmbed(true)
-    for (const Section of Text.Sections) {
+    for (const Section of Sections) {
         const add = Section.Name.length + Section.Value.length
         if (size + add > MAX_EMBED || (embed.data.fields?.length ?? 0) >= 25) NewEmbed(false)
         embed.addFields({ name: Section.Name, value: Section.Value })
         size += add
     }
 
-    const image = (Data.Image) ? path.join(__dirname, '..', '..', 'Assets', 'Misc', Data.Image) : null
-    if (image && !fs.existsSync(image)) Log.Warn(`Changelog v${Data.Version}: image not found (Assets/Misc/${Data.Image}), sent without it`)
-
     return embeds.map((e, i) => {
-        if (i < embeds.length - 1 || !image || !fs.existsSync(image)) return { embeds: [e] }
+        if (i < embeds.length - 1 || !image) return { embeds: [e] }
         e.setImage(`attachment://${path.basename(image)}`)
         return { embeds: [e], files: [new AttachmentBuilder(image)] }
     })
@@ -156,5 +160,7 @@ module.exports = {
                 .setTitle(`<:seiaheh:1244128244664504392> • Changelog v${version} - ${(Publish) ? 'Published' : 'Test'}`)
                 .setDescription(Results.join('\n'))]
         }))
-    }
+    },
+
+    BuildMessages
 }

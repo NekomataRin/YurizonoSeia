@@ -515,6 +515,8 @@ Một lần cập nhật có cả hai loại thì lấy loại lớn hơn. Sau `
    }
    module.exports = (Changelog)
    ```
+   Ảnh changelog: ghi hoạ sĩ + link gốc trong `Assets/Changelog/artists.js` và mục `## Artwork` của README, credit tự hiện dưới mọi changelog. Ảnh thiếu hoạ sĩ thì bot không gửi. Chưa tìm ra nguồn thì đừng đoán, và xem hoạ sĩ có cho đăng lại không.
+
    Trong chuỗi `` `...` `` muốn hiện dấu `` ` `` thì viết `` \` ``.
 2. **README.md**: thêm mục `## Changelog - vX.Y.Z` (tiếng Anh) lên đầu danh sách changelog, sửa dòng `> vX.Y.Z (heh.)`.
 3. **Version**: sửa `"version"` trong `package.json` **và 2 chỗ** trong `package-lock.json` (dòng 3 và dòng 9, phần `"yurizono-seia"`). `/help` và `/changelog` đọc version từ đây, và lúc khởi động Seia tự thay số phiên bản trong bio (About Me) của bot theo số này (`Functions/Server/bio.js`, chữ khác trong bio giữ nguyên).
