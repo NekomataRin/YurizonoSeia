@@ -63,7 +63,7 @@ module.exports = {
             .addLabelComponents(
                 Box(vi ? 'Tiêu đề' : 'Title', vi ? 'Tiêu đề của thông báo' : 'Title of the announcement',
                     new TextInputBuilder().setCustomId('title').setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(MaxTitle).setRequired(true)),
-                Box(vi ? 'Nội dung' : 'Announcement', vi ? 'Gõ :tên_emoji: là em tự đổi thành emoji thật (tiêu đề cũng vậy)' : 'Type :emoji_name: and I turn it into the real emoji (in the title too)',
+                Box(vi ? 'Nội dung' : 'Announcement', vi ? 'Gõ :tên_emoji: là em đổi thành emoji thật (cả tiêu đề), trừ emoji của server mà em không có join' : 'Type :emoji_name: to get the real emoji (title too), except from servers I haven\'t joined',
                     new TextInputBuilder().setCustomId('desc').setStyle(TextInputStyle.Paragraph).setMinLength(1).setMaxLength(MaxDesc).setRequired(true)),
                 Box(vi ? 'Tin nhắn đi kèm' : 'Message above it',
                     (Ping) ? (vi ? 'Không bắt buộc, để trống = ping role thông báo của server' : 'Optional, empty = pings the announcement role') : (vi ? 'Không bắt buộc, vd: @everyone' : 'Optional, e.g. @everyone'),
