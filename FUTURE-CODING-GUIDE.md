@@ -414,7 +414,7 @@ Thêm một server = thêm 1 mục:
 - `Exp.Event.End` = thời điểm hết event x EXP (unix **giây**). Muốn mở event mới: đặt `End` mới.
 - `Restrictions` = hệ số EXP của `/exp-penalty`.
 - Công thức level ở `Utils/Ranking/lvlcalc.js` (`ReqExp`, `FromTotal`). **Đừng đổi công thức**: level của mọi người tính theo nó.
-- **EXP toàn cầu** (`/leaderboard scope:[Global]`): cộng EXP của một người ở mọi server trong `guilds.js` (`Functions/Ranking/global-exp.js`), level có công thức riêng `GlobalReqExp` trong `lvlcalc.js` (lên level kế cần `1000 + 25 × level + 5 × level²`). Tính lúc hiện, không lưu, nên công thức này đổi lúc nào cũng được.
+- **EXP toàn cầu** (`/leaderboard scope:[Global]`) là **số riêng**, lưu ở `Database/Ranking/global-exp.js`, không phải cộng từ EXP server lúc hiện. Chat thì cộng vào cả hai; `/leaderboard-reset` và `/exp-set` (server) không đụng tới nó, muốn sửa thì `/exp-set scope:[Global]`, muốn xoá của mọi người thì `/leaderboard-reset scope:[Global]` (chỉ chủ bot, lưu backup bằng `SaveBackup` trong `Utils/backup.js` trước). Code nào muốn đổi EXP toàn cầu thì gọi hàm trong `Functions/Ranking/global-exp.js`, đừng tự ghi database. Level có công thức riêng `GlobalReqExp` trong `lvlcalc.js` (lên level kế cần `1000 + 25 × level + 5 × level²`), chỉ lưu EXP nên công thức này đổi được.
 - **Thứ hạng** (`/leaderboard`, `/rank`): tổng EXP cao hơn đứng trên; **bằng EXP thì ai đạt tới trước đứng trên** (không có 2 người chung hạng). "Đạt tới lúc nào" lưu ở `ReachedAt` của `Database/Ranking/Leveling.js`: chat (`msgexp.js`) và `/exp-set` ghi, `/leaderboard-reset` xoá. Code mới nào đổi `total` cũng phải ghi `ReachedAt` (giờ Discord: `message.createdTimestamp` hoặc `Clock.Now()`).
 
 ---
@@ -486,7 +486,15 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 
 ## 13. Ra phiên bản mới
 
-Chọn số version `X.Y.Z`: sửa lỗi / thêm vài thứ nhỏ → tăng **Z**; thay đổi lớn (nhiều lệnh mới, đổi cách hoạt động) → tăng **Y**, Z về 0.
+**Mỗi lần cập nhật đều tăng version** `X.Y.Z` (cùng luật với Iochi Mari), không dồn nhiều lần cập nhật vào một số đã commit:
+
+| Loại | Tăng | Ví dụ |
+|---|---|---|
+| Cập nhật nhỏ: sửa lỗi, đổi giới hạn / câu chữ, thêm vài thứ nhỏ | **Z** | 1.6.0 → 1.6.1 |
+| Phiên bản mới: lệnh / tính năng mới, đổi cách hoạt động | **Y**, Z về 0 | 1.6.1 → 1.7.0 |
+| Phiên bản lớn: làm lại nhiều phần của bot | **X**, Y và Z về 0 | 1.7.0 → 2.0.0 |
+
+Một lần cập nhật có cả hai loại thì lấy loại lớn hơn. Sau `1.9` là `1.10`, không phải `2.0`.
 
 1. **Changelog**: tạo `Assets/Changelog/vX.Y.Z.js`, copy cấu trúc từ file changelog mới nhất:
    ```js

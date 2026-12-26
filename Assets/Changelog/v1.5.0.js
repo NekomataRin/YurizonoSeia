@@ -24,7 +24,6 @@ const Changelog = {
         {
             Name: '<a:LYG_Star:1084085189174632538> /leaderboard bằng ảnh',
             Value: `▸ Mỗi trang là một ảnh 10 người, hàng của ai thì lót nền rank card của người đó
-▸ **Bảng toàn cầu:** chọn \`scope: [Global]\` để xem EXP của mỗi người ở mọi server gộp lại, level toàn cầu có công thức riêng (khó hơn level server)
 ▸ Không còn chung hạng nữa: nếu bằng EXP thì ai đạt tới trước sẽ đứng trên (\`/rank\` cũng tính như vậy)`
         },
         {
@@ -69,7 +68,6 @@ const Changelog = {
             {
                 Name: '<a:LYG_Star:1084085189174632538> /leaderboard as a picture',
                 Value: `▸ Each page is a picture of 10 players, each row on that player's own rank card background
-▸ **Global board:** \`scope: [Global]\` adds up everyone's EXP of all servers, global levels have their own (harder) formula
 ▸ No more shared ranks: with the same EXP, whoever reached it first ranks higher (\`/rank\` counts the same way)`
             },
             {

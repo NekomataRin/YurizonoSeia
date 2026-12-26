@@ -8,9 +8,11 @@ const QuickMathDb = require('./Fun/quickmath')
 const Game2048Db = require('./Fun/game-2048')
 const Game2048Best = require('./Fun/game-2048-best')
 const UserCards = require('./Ranking/usercards')
+const GlobalExp = require('./Ranking/global-exp')
 const OmikujiConfig = require('../Assets/Omikuji/config')
 const RankingGuilds = require('../Utils/Ranking/guilds')
 const { Evaluate: HowgayEvaluate } = require('../Functions/Fun/howgay')
+const { MergeServers } = require('../Functions/Ranking/global-exp')
 
 /*
 One-time data clean ups. Each step runs on startup until it succeeds once
@@ -27,7 +29,9 @@ const Steps = [
     // Unlocked rank cards are per server now: the old shared lists go to the main server
     { Key: 'v5-2026-11-usercards-guilds', Run: MigrateV5 },
     // /howgay all-time stats per user (count per range, sum, min, max): started from the 100 recent results of each kind
-    { Key: 'v6-2026-12-howgay-alltime', Run: MigrateV6 }
+    { Key: 'v6-2026-12-howgay-alltime', Run: MigrateV6 },
+    // Global EXP is saved on its own now: it starts from the EXP every user has on the ranking servers
+    { Key: 'v7-2026-12-global-exp', Run: MigrateV7 }
 ]
 
 async function RunMigrations() {
@@ -272,6 +276,17 @@ async function MigrateV6() {
     }
     if (ops.length) await HowgayUser.collection.bulkWrite(ops, { ordered: false })
     return { howgayUsers: ops.length }
+}
+
+// First global EXP of every user = their EXP of all the ranking servers together (every point ever earned that is still saved).
+// Set, not added: if a try failed and people chatted since, their server EXP already has those points too
+async function MigrateV7() {
+    const docs = await Level.collection.find({ GuildID: { $in: Object.keys(RankingGuilds.Guilds) } }).toArray()
+    const done = new Set((await GlobalExp.collection.find({ Seeded: true }).toArray()).map(doc => doc.UserID))
+    const ops = MergeServers(docs).filter(u => !done.has(u.UserID))
+        .map(({ UserID, ...global }) => ({ updateOne: { filter: { UserID }, update: { $set: { ...global, Seeded: true } }, upsert: true } }))
+    if (ops.length) await GlobalExp.collection.bulkWrite(ops, { ordered: false })
+    return { globalUsers: ops.length }
 }
 
 // createIndexes only adds missing indexes, it never drops anything

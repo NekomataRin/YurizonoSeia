@@ -1,36 +1,88 @@
 const Level = require('../../Database/Ranking/Leveling')
+const GlobalExp = require('../../Database/Ranking/global-exp')
+const Clock = require('../../Utils/clock')
+const Log = require('../../Utils/logger')
+const { SaveBackup } = require('../../Utils/backup')
 const { Guilds } = require('../../Utils/Ranking/guilds')
 const { GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 
-/*
-Global EXP of every user = their EXP of all the ranking servers (Utils/Ranking/guilds.js) together, level on its own curve.
-Always computed from the servers' documents, never saved: /exp-set, /leaderboard-reset, /data-transfer count right away.
-Same order as a server board: higher total first, same total = whoever reached it first.
-background / restrict = the ones of the server where the user has the most EXP, Servers = [{ GuildID, total }] best first
-*/
+// Every write of the global EXP goes through this file, so `Servers` always adds up to `total`
+
+// EXP from a message: `amount` earned on a server, at = Discord's time of the message
+async function AddGlobalExp(UserID, GuildID, amount, at) {
+    const Add = () => GlobalExp.updateOne({ UserID }, { $inc: { total: amount, [`Servers.${GuildID}`]: amount }, $set: { ReachedAt: at } }, { upsert: true })
+    try {
+        //First EXP ever on 2 servers at the same moment: one of them finds the document already made, once more is enough
+        await Add().catch(err => { if (err.code !== 11000) throw err; return Add() })
+    } catch (err) {
+        //The server's EXP is already saved, level ups must go on
+        Log.Error(`Global EXP of ${UserID} (+${amount}) not saved:`, err.message)
+    }
+}
+
+// Shares a new total between the servers like the old one was ({ guildId: exp }), nothing earned yet = all on `GuildID`
+function ShareOut(Servers, total, GuildID) {
+    const parts = Object.entries(Servers || {}).filter(([, exp]) => exp > 0).sort((a, b) => b[1] - a[1])
+    const sum = parts.reduce((n, [, exp]) => n + exp, 0)
+    if (!sum) return { [GuildID]: total }
+    const shared = parts.map(([id, exp]) => [id, Math.floor(exp / sum * total)])
+    shared[0][1] += total - shared.reduce((n, [, exp]) => n + exp, 0)
+    return Object.fromEntries(shared.filter(([, exp]) => exp > 0))
+}
+
+// /exp-set scope:Global. Returns the total before (null = no global EXP yet)
+async function SetGlobalExp(UserID, GuildID, total) {
+    const before = await GlobalExp.findOne({ UserID }).lean()
+    await GlobalExp.updateOne({ UserID }, { $set: { total, Servers: ShareOut(before?.Servers, total, GuildID), ReachedAt: Clock.Now() } }, { upsert: true })
+    return before?.total ?? null
+}
+
+// /data-transfer: what the old account earned on this server goes to the new one (the other servers' part stays). Returns how much
+async function MoveGlobalExp(OldID, NewID, GuildID) {
+    const old = await GlobalExp.findOne({ UserID: OldID }).lean()
+    const amount = old?.Servers?.[GuildID] || 0
+    if (amount <= 0) return 0
+    await GlobalExp.updateOne({ UserID: OldID }, { $inc: { total: -amount }, $unset: { [`Servers.${GuildID}`]: '' } })
+    await GlobalExp.updateOne({ UserID: NewID }, { $inc: { total: amount, [`Servers.${GuildID}`]: amount }, $set: { ReachedAt: Clock.Now() } }, { upsert: true })
+    return amount
+}
+
+// /leaderboard-reset scope:Global: everyone back to 0 on every server, after a backup (throws = nothing deleted)
+async function ResetGlobalExp(By) {
+    const Users = await GlobalExp.find().lean()
+    const file = SaveBackup('global-exp', { By, Users })
+    const { deletedCount } = await GlobalExp.deleteMany({})
+    return { file, deletedCount }
+}
+
+// The global board, same order as a server board: higher total first, same total = whoever reached it first.
+// background / restrict = the ones of the server where the user earned the most, Servers = [{ GuildID, total }] best first
+async function GlobalRanking() {
+    const [Users, Docs] = await Promise.all([
+        GlobalExp.find({ total: { $gt: 0 } }).sort({ total: -1, ReachedAt: 1, _id: 1 }).lean(),
+        Level.find({ GuildID: { $in: Object.keys(Guilds) } }).select('GuildID UserID background restrict').lean()
+    ])
+    const DocOf = new Map(Docs.map(d => [`${d.GuildID}-${d.UserID}`, d]))
+    return Users.map(u => {
+        const Servers = Object.entries(u.Servers || {}).filter(([, total]) => total > 0).sort((a, b) => b[1] - a[1]).map(([GuildID, total]) => ({ GuildID, total }))
+        const Best = Servers.map(s => DocOf.get(`${s.GuildID}-${u.UserID}`)).find(Boolean)
+        return { UserID: u.UserID, total: u.total, ...GlobalFromTotal(u.total), background: Best?.background, restrict: Best?.restrict, Servers }
+    })
+}
+
+// Migration v7: ranking documents of every server -> the first global EXP of each user { UserID, total, Servers, ReachedAt? }
 function MergeServers(docs) {
     const Users = new Map()
     for (const doc of docs) {
         if (!(doc.total > 0)) continue
-        const u = Users.get(doc.UserID) ?? { UserID: doc.UserID, total: 0, ReachedAt: 0, Servers: [] }
+        const u = Users.get(doc.UserID) ?? { UserID: doc.UserID, total: 0, Servers: {} }
         u.total += doc.total
-        //The total was reached when the last of its parts was (missing = before dates were saved)
-        u.ReachedAt = Math.max(u.ReachedAt, doc.ReachedAt ?? 0)
-        u.Servers.push(doc)
+        u.Servers[doc.GuildID] = (u.Servers[doc.GuildID] || 0) + doc.total
+        //Reached when the last of its parts was (missing = before dates were saved)
+        if (doc.ReachedAt) u.ReachedAt = Math.max(u.ReachedAt ?? 0, doc.ReachedAt)
         Users.set(doc.UserID, u)
     }
-    return [...Users.values()].map(u => {
-        const Servers = u.Servers.sort((a, b) => b.total - a.total)
-        return {
-            ...u, ...GlobalFromTotal(u.total),
-            background: Servers[0].background, restrict: Servers[0].restrict,
-            Servers: Servers.map(s => ({ GuildID: s.GuildID, total: s.total }))
-        }
-    }).sort((a, b) => b.total - a.total || a.ReachedAt - b.ReachedAt || a.UserID.localeCompare(b.UserID))
+    return [...Users.values()]
 }
 
-async function GlobalRanking() {
-    return MergeServers(await Level.find({ GuildID: { $in: Object.keys(Guilds) } }).lean())
-}
-
-module.exports = { GlobalRanking, MergeServers }
+module.exports = { AddGlobalExp, SetGlobalExp, MoveGlobalExp, ResetGlobalExp, GlobalRanking, MergeServers, ShareOut }

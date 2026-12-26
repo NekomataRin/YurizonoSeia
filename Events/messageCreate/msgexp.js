@@ -5,6 +5,7 @@ const { ReqExp } = require('../../Utils/Ranking/lvlcalc')
 const { Guilds, Exp, Restrictions } = require('../../Utils/Ranking/guilds')
 const { GivesExp } = require('../../Functions/Ranking/exp-channels')
 const { UpdateRankRoles } = require('../../Functions/Ranking/rank-roles')
+const { AddGlobalExp } = require('../../Functions/Ranking/global-exp')
 const Clock = require('../../Utils/clock')
 
 // guildId-userId of people who just got EXP (each message can't give EXP before this runs out)
@@ -47,7 +48,7 @@ module.exports = async (client, message) => {
             restrict: 'Code-0',
             ReachedAt: message.createdTimestamp
         })
-        return
+        return AddGlobalExp(message.author.id, message.guild.id, xpToGive, message.createdTimestamp)
     }
 
     xpToGive = Math.floor(xpToGive * (Restrictions[data.restrict] ?? 1))
@@ -64,6 +65,8 @@ module.exports = async (client, message) => {
         data.level += 1
     }
     await data.save()
+    //Global EXP: its own number, saved apart from the server's
+    await AddGlobalExp(message.author.id, message.guild.id, xpToGive, message.createdTimestamp)
 
     //Milestone roles (servers with RankRoles) -> "> Granted @user role - @role" lines
     const Granted = await UpdateRankRoles(message.member, data)

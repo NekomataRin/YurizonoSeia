@@ -43,13 +43,14 @@ async function RequireMod(interaction, LangKey, OwnerToo = false) {
 
 // Owner commands (/restrict, /unrestrict, "-Owner Only-"): the bot owners decide, a Mod role means nothing here.
 // true = allowed, false after telling them they can't
-async function RequireOwner(interaction, LangKey) {
+// Why = what to say to everyone else (default: the /restrict + /unrestrict line)
+async function RequireOwner(interaction, LangKey, Why = null) {
     if (BotOwner.includes(interaction.user.id)) return true
     const vi = (LangKey === 'vi')
     await Answer(interaction, {
         embeds: [SeiaEmbed(interaction, 'DarkAqua')
             .setTitle(`${ModE.Bruh} ${vi ? 'Không đủ thẩm quyền' : 'Not enough authority'}`)
-            .setDescription(`${ModE.Doi} | ${vi ? 'Cấm dùng lệnh là việc chỉ chủ bot mới được quyết, Mod cũng không ngoại lệ đâu nha!' : 'Only the bot owners decide who gets restricted, Mods included!'}`)]
+            .setDescription(`${ModE.Doi} | ${Why ?? (vi ? 'Cấm dùng lệnh là việc chỉ chủ bot mới được quyết, Mod cũng không ngoại lệ đâu nha!' : 'Only the bot owners decide who gets restricted, Mods included!')}`)]
     })
     return false
 }

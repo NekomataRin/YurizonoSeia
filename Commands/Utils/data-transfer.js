@@ -5,6 +5,7 @@ const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
 const Level = require('../../Database/Ranking/Leveling')
 const UserCards = require('../../Database/Ranking/usercards')
+const { MoveGlobalExp } = require('../../Functions/Ranking/global-exp')
 const { RequireMod } = require('../../Functions/Moderation/mod')
 const { Confirm } = require('../../Functions/Server/confirm')
 const { V2 } = require('../../Utils/container')
@@ -49,8 +50,8 @@ module.exports = {
 
         const choice = await Confirm(interaction, LangKey,
             Embed('Blurple', vi
-                ? `<:KayokoConfused:1262266983739691138> **Sensei có chắc muốn chuyển dữ liệu không?**\n${Users}\n> Rank (Level \`${Old.level}\`, tổng \`${Old.total}\` EXP, background) + card đã mở khoá của server này\n<:SeiaMenacing:1244890322090201162> **CẢNH BÁO:** Dữ liệu ranking của người dùng mới ở server này sẽ bị thay thế, một khi đã làm là không thể sửa!`
-                : `<:KayokoConfused:1262266983739691138> **Are you sure you want to move the data?**\n${Users}\n> Ranking of this server (Level \`${Old.level}\`, \`${Old.total}\` total EXP, background) + cards unlocked on this server\n<:SeiaMenacing:1244890322090201162> **WARNING:** The new account's ranking data on this server gets replaced, this can't be undone!`),
+                ? `<:KayokoConfused:1262266983739691138> **Sensei có chắc muốn chuyển dữ liệu không?**\n${Users}\n> Rank (Level \`${Old.level}\`, tổng \`${Old.total}\` EXP, background) + card đã mở khoá của server này + phần EXP toàn cầu kiếm được ở đây\n<:SeiaMenacing:1244890322090201162> **CẢNH BÁO:** Dữ liệu ranking của người dùng mới ở server này sẽ bị thay thế, một khi đã làm là không thể sửa!`
+                : `<:KayokoConfused:1262266983739691138> **Are you sure you want to move the data?**\n${Users}\n> Ranking of this server (Level \`${Old.level}\`, \`${Old.total}\` total EXP, background) + cards unlocked on this server + the global EXP earned here\n<:SeiaMenacing:1244890322090201162> **WARNING:** The new account's ranking data on this server gets replaced, this can't be undone!`),
             Embed('Blue', vi ? '<:KazusaThumbsup:1245237990108696667> **Đã huỷ bỏ chuyển dữ liệu rồi nhé!**' : '<:KazusaThumbsup:1245237990108696667> **Data transfer cancelled!**'))
         if (!choice) return
 
@@ -62,6 +63,8 @@ module.exports = {
         const GuildID = interaction.guild.id
         await Level.deleteOne({ GuildID, UserID: NUser.id })
         await Level.updateOne({ GuildID, UserID: OUser.id }, { $set: { UserID: NUser.id } })
+        //Global EXP: only the part earned on this server, added to the new account's
+        const Global = await MoveGlobalExp(OUser.id, NUser.id, GuildID)
         //Unlocked cards of this server: added to the new account
         const OldCards = await UserCards.findOne({ GuildID, UserID: OUser.id }).lean()
         if (OldCards?.Cards?.length) {
@@ -69,6 +72,6 @@ module.exports = {
             await UserCards.deleteOne({ GuildID, UserID: OUser.id })
         }
 
-        await interaction.editReply(V2({ embeds: [Embed('Green', `<:KikyouWink:1415972415204491405> **${vi ? 'Đã chuyển dữ liệu thành công!' : 'Data moved!'}**\n${Users}${(OldCards?.Cards?.length) ? `\n> ${vi ? 'Card đã chuyển' : 'Cards moved'}: \`${OldCards.Cards.length}\`` : ''}`)] }))
+        await interaction.editReply(V2({ embeds: [Embed('Green', `<:KikyouWink:1415972415204491405> **${vi ? 'Đã chuyển dữ liệu thành công!' : 'Data moved!'}**\n${Users}${(OldCards?.Cards?.length) ? `\n> ${vi ? 'Card đã chuyển' : 'Cards moved'}: \`${OldCards.Cards.length}\`` : ''}${(Global) ? `\n> ${vi ? 'EXP toàn cầu đã chuyển' : 'Global EXP moved'}: \`${Global}\`` : ''}`)] }))
     }
 }

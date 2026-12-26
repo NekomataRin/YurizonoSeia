@@ -19,15 +19,15 @@ const Penalties = ['Code-1', 'Code-2', 'Code-3']
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('leaderboard')
-        .setDescription('Show the EXP leaderboard of the server, or of every server together')
-        .setDescriptionLocalizations({ vi: 'Hiển thị bảng xếp hạng EXP của server, hoặc của mọi server gộp lại' })
+        .setDescription('Show the EXP leaderboard of the server, or the global one')
+        .setDescriptionLocalizations({ vi: 'Hiển thị bảng xếp hạng EXP của server, hoặc bảng toàn cầu' })
         .addStringOption(option =>
             option.setName('scope')
-                .setDescription('This server, or everyone\'s EXP of all servers together - Default: Server')
-                .setDescriptionLocalizations({ vi: 'Server này, hoặc EXP của mỗi người ở mọi server gộp lại - Mặc định: Server' })
+                .setDescription('The EXP of this server, or the global EXP earned on every server - Default: Server')
+                .setDescriptionLocalizations({ vi: 'EXP của server này, hoặc EXP toàn cầu kiếm được ở mọi server - Mặc định: Server' })
                 .addChoices(
                     { name: '[Server]', value: 'server', name_localizations: { vi: '[Server] Server này' } },
-                    { name: '[Global]', value: 'global', name_localizations: { vi: '[Global] Mọi server' } })
+                    { name: '[Global]', value: 'global', name_localizations: { vi: '[Global] Toàn cầu' } })
                 .setRequired(false)),
 
     async execute(interaction) {
@@ -49,7 +49,7 @@ module.exports = {
         const Name = (Global) ? (vi ? 'Bảng Xếp Hạng Toàn Cầu' : 'Global Leaderboard') : (vi ? 'Bảng Xếp Hạng Server' : 'Server Leaderboard')
         const Title = `<:seiaheh:1244128244664504392> **${Name}**${(Global) ? '' : ` - ${interaction.guild.name}`}`
         const About = (Global)
-            ? (vi ? 'Xếp hạng theo **Tổng PP** ở mọi server gộp lại, level toàn cầu có công thức riêng' : 'Ranked by the **Total PP** of every server together, global levels have their own formula')
+            ? (vi ? 'Xếp hạng theo **PP toàn cầu** kiếm được ở mọi server, level toàn cầu có công thức riêng' : 'Ranked by the **global PP** earned on every server, global levels have their own formula')
             : (vi ? 'Xếp hạng theo **Tổng PP** ở server này' : 'Ranked by **Total PP** on this server')
         const Me = Ranked.find(u => u.UserID === interaction.user.id)
         const MeLine = (Me)

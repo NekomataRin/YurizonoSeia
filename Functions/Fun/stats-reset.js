@@ -1,15 +1,11 @@
-const fs = require('fs')
-const path = require('path')
 const wait = require('node:timers/promises').setTimeout
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { V2 } = require('../../Utils/container')
-const Clock = require('../../Utils/clock')
+const { SaveBackup } = require('../../Utils/backup')
 const Log = require('../../Utils/logger')
 const { RequireMod } = require('../Moderation/mod')
 const { Confirm } = require('../Server/confirm')
-
-const BACKUP_DIR = path.join(__dirname, '..', '..', 'backups')        // gitignored
 
 /*
 /omikuji-stats-reset and /howgay-stats-reset (Mod / bot owners): delete the stats of this server (every user + the server
@@ -57,10 +53,7 @@ async function ResetStats(interaction, LangKey, Game) {
             Game.UserModel.find(Filter).lean(),
             (target) ? null : Game.GuildModel.findOne({ GuildID }).lean()
         ])
-        const stamp = new Date(Clock.Now()).toISOString().replace(/[:.]/g, '-')
-        fs.mkdirSync(BACKUP_DIR, { recursive: true })
-        file = path.join(BACKUP_DIR, `${Game.Name}-stats-${GuildID}${(target) ? `-${target.id}` : ''}-${stamp}.json`)
-        fs.writeFileSync(file, JSON.stringify({ Game: Game.Name, GuildID, UserID: target?.id ?? null, By: interaction.user.id, At: stamp, Users: users, Server: server }, null, 2))
+        file = SaveBackup(`${Game.Name}-stats-${GuildID}${(target) ? `-${target.id}` : ''}`, { Game: Game.Name, GuildID, UserID: target?.id ?? null, By: interaction.user.id, Users: users, Server: server })
     } catch (err) {
         Log.Error(`/${Game.Name}-stats-reset: backup failed, nothing deleted:`, err)
         return interaction.editReply(V2({
@@ -75,8 +68,8 @@ async function ResetStats(interaction, LangKey, Game) {
     Log.Warn(`${Game.Title} reset by ${interaction.user.username} (${interaction.user.id}) on ${GuildID} for ${(target) ? target.id : 'the whole server'}: ${deletedCount} user(s), backup ${file}`)
     await interaction.editReply(V2({
         embeds: [Embed('Red', vi
-            ? `**Đã xoá thống kê ${Game.Title} ${(target) ? `của ${target}` : 'của server'} rồi nhé!** (\`${deletedCount}\` người)\n> Backup: \`backups/${path.basename(file)}\``
-            : `**The ${Game.Title} ${(target) ? `of ${target}` : 'of this server'} were deleted!** (\`${deletedCount}\` users)\n> Backup: \`backups/${path.basename(file)}\``)]
+            ? `**Đã xoá thống kê ${Game.Title} ${(target) ? `của ${target}` : 'của server'} rồi nhé!** (\`${deletedCount}\` người)\n> Backup: \`backups/${file}\``
+            : `**The ${Game.Title} ${(target) ? `of ${target}` : 'of this server'} were deleted!** (\`${deletedCount}\` users)\n> Backup: \`backups/${file}\``)]
     }))
 }
 

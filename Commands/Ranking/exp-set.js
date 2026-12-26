@@ -2,11 +2,12 @@ const { SlashCommandBuilder } = require('discord.js')
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
-const { FromTotal } = require('../../Utils/Ranking/lvlcalc')
+const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 const Clock = require('../../Utils/clock')
 const Level = require('../../Database/Ranking/Leveling')
 const BotOwner = require('../../Utils/owners')
 const { UpdateRankRoles } = require('../../Functions/Ranking/rank-roles')
+const { SetGlobalExp } = require('../../Functions/Ranking/global-exp')
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -24,6 +25,14 @@ module.exports = {
             option.setName('user')
                 .setDescription('The user you want to set exp to')
                 .setDescriptionLocalizations({ vi: 'Người dùng bạn muốn đặt EXP' })
+                .setRequired(false))
+        .addStringOption(option =>
+            option.setName('scope')
+                .setDescription('The EXP of this server or the global EXP, one never changes the other - Default: Server')
+                .setDescriptionLocalizations({ vi: 'EXP của server này hay EXP toàn cầu, sửa cái này không đổi cái kia - Mặc định: Server' })
+                .addChoices(
+                    { name: '[Server]', value: 'server', name_localizations: { vi: '[Server] Server này' } },
+                    { name: '[Global]', value: 'global', name_localizations: { vi: '[Global] Toàn cầu' } })
                 .setRequired(false)),
 
     async execute(interaction) {
@@ -44,6 +53,18 @@ module.exports = {
 
         const user = interaction.options.getUser('user') || interaction.user
         const Total_Exp = interaction.options.getInteger('total-exp')
+
+        //Global EXP: its own number, the server's EXP and roles stay as they are
+        if (interaction.options.getString('scope') === 'global') {
+            const Old = await SetGlobalExp(user.id, interaction.guild.id, Total_Exp)
+            const { level, exp } = GlobalFromTotal(Total_Exp)
+            return interaction.editReply({
+                embeds: [SeiaEmbed(interaction, 'Blue')
+                    .setTitle(`<:seiaconcerned:1244128341540208793> • ${vi ? 'Đã sửa EXP toàn cầu' : 'Edited Global EXP'}`)
+                    .setDescription(`<:seiaehem:1244128370669650060> • ${vi ? 'Người dùng' : 'User'}: ${user} | ${vi ? 'Tổng EXP toàn cầu' : 'Total global Exp'}: ${Old ?? 0} >> ${Total_Exp} | Level: ${GlobalFromTotal(Old ?? 0).level} >> ${level} | Exp: ${exp}`)]
+            })
+        }
+
         const { level, exp } = FromTotal(Total_Exp)
 
         const before = await Level.findOneAndUpdate(

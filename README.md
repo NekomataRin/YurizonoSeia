@@ -3,7 +3,19 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.5.0 (heh.)
+> v1.6.0 (heh.)
+
+## Changelog - v1.6.0
+
+**Global EXP**: every user has one EXP for all servers, next to the EXP of each server.
+
+- `/leaderboard scope:[Global]` shows it, the default `[Server]` board is the same as before
+- It's saved on its own: chatting on any server that gives EXP adds to it, resetting a server's board or `/exp-set` on a server doesn't change it
+- It starts from the EXP everyone already has on the servers (one-time migration)
+- Global levels have their own formula: `1000 + 25 × level + 5 × level²` EXP to the next level
+- `/exp-set scope:[Global]` sets it for one user, `/leaderboard-reset scope:[Global]` (bot owners only) resets it for everyone after a JSON backup
+- `/data-transfer` also moves the global EXP earned on that server
+- EXP with 7 digits or more fits the `/leaderboard` picture at full size
 
 ## Changelog - v1.5.0
 
@@ -26,7 +38,6 @@ Nekorin727 - The TRUE Owner Of This Bot
 - Boards with more than 5 pages have ◀ 5 / ▶ 5 buttons
 
 ### Ranking
-- `/leaderboard scope:[Global]`: everyone's EXP of all servers together, with its own level formula (`1000 + 25 × level + 5 × level²` EXP to the next level); the default `[Server]` board is the same as before
 - No more shared ranks: with the same total EXP, whoever reached it first ranks higher (`/leaderboard` and `/rank`)
 
 ### Commands
