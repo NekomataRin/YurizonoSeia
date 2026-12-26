@@ -3,11 +3,19 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.9.2 (heh.)
+> v1.9.3 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.9.3
+
+- Commands about members' data refuse bots and save nothing for them: `/rank`, `/background-owned`, `/check-cooldown`, `/ship-rate`, `/exp-set`, `/exp-penalty`, `/background-manage`, `/data-transfer` (`/how-gay` already did). `/avatar` and `/user-info` still work on bots
+- Picking yourself is the same as leaving the user empty; the option texts of `/rank`, `/how-gay` and `/exp-set` now say so
+- Moderation commands are unchanged: never yourself, bots can only be banned / kicked
+- `/how-gay-stats` and `/omikuji-stats`: the menu only lists people who have stats on the server (no bots), with their counts, yourself first, 25 per page (Discord's own user menu can't be filtered)
+- `/how-gay-stats`: people exempt from `/how-gay` who are on the server are at the end of that menu, with their own line and picture instead of stats
 
 ## Changelog - v1.9.2
 

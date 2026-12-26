@@ -3,6 +3,7 @@ const path = require('path')
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const { PickedBot } = require('../../Utils/target')
 const { RankCards } = require('../../Assets/RankCards')
 const { UnlockedCards, UnlockedEverywhere } = require('../../Functions/Ranking/cards')
 const { GlobalCardOf } = require('../../Functions/Ranking/global-exp')
@@ -58,6 +59,7 @@ module.exports = {
         if (!LangKey) return
         const vi = (LangKey === 'vi')
         const user = interaction.options.getUser('user') || interaction.user
+        if (await PickedBot(interaction, LangKey, user)) return
         if (interaction.options.getString('scope') === 'global') return ShowGlobal(interaction, vi, user)
 
         //Cards unlocked on this server (each server has its own list)

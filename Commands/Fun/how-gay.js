@@ -49,8 +49,8 @@ module.exports = {
         })
         .addUserOption(option =>
             option.setName('user')
-                .setDescription('The user you want to check')
-                .setDescriptionLocalizations({ vi: 'Người dùng mà bạn muốn kiểm tra' })
+                .setDescription('Who you want to check - Default: you')
+                .setDescriptionLocalizations({ vi: 'Người bạn muốn kiểm tra - Mặc định: bạn' })
                 .setRequired(false)
         )
         .addBooleanOption(option =>

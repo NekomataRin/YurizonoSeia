@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js')
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const { PickedBot } = require('../../Utils/target')
 const Level = require('../../Database/Ranking/Leveling')
 const BotOwner = require('../../Utils/owners')
 
@@ -44,6 +45,7 @@ module.exports = {
         }
 
         const user = interaction.options.getUser('user')
+        if (await PickedBot(interaction, LangKey, user)) return
         const restrict_key = interaction.options.getString('code')
 
         const data = await Level.findOneAndUpdate(

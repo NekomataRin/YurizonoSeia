@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js')
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const { PickedBot } = require('../../Utils/target')
 const Level = require('../../Database/Ranking/Leveling')
 const UserCards = require('../../Database/Ranking/usercards')
 const { RankCards } = require('../../Assets/RankCards')
@@ -53,7 +54,8 @@ module.exports = {
         //Mod roles of this server (Utils/config.js Roles) or a bot owner
         if (!await RequireMod(interaction, LangKey, true)) return
 
-        const user = (interaction.options.getUser('user') || interaction.user).id
+        const target = interaction.options.getUser('user') || interaction.user, user = target.id
+        if (await PickedBot(interaction, LangKey, target)) return
         const GuildID = interaction.guild.id
         const key = (interaction.options.getString('keyword') || 'none').trim().toLowerCase()
         const MethodValue = interaction.options.getString('method') || 'set'

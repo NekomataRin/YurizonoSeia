@@ -229,6 +229,8 @@ Cả hai tự trả lời "Không đủ thẩm quyền" và chạy được cả
 - Role Mod của mỗi server khai báo trong `Utils/config.js` → `Roles[guildId].Mod`.
 
 ### 5.3 Lệnh xử lý một người khác (ban, warn...)
+Lệnh **thường** có ô chọn người dùng (rank, card, EXP...): gọi `if (await PickedBot(interaction, LangKey, user)) return` (`Utils/target.js`) ngay sau khi lấy `user`, để không nhận và không ghi dữ liệu cho bot. Chọn chính mình = để trống, mô tả ô ghi `- Default: yours` / `- Mặc định: của bạn`. Lệnh quản lí thì theo phần dưới.
+
 Dùng `TargetProblem` để từ chối các trường hợp không được xử lý (chính mình, Seia, bot, chủ server, Mod khác, người có role cao hơn Seia):
 ```js
 const { TargetProblem, ModE } = require('../../Functions/Moderation/mod')
@@ -465,7 +467,7 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 | Muốn | Sửa ở đâu |
 |---|---|
 | Thêm easter egg `/how-gay` | `Assets/Howgay/special-cases.js`: key = kết quả **cắt** còn 1 chữ số thập phân, không làm tròn (`"72.7"` = 72.7000% → 72.7999%), + ảnh trong `Assets/Howgay/CaseImg/Special/NumberCases/`. Không cần sửa database |
-| Thêm người không check được `/how-gay` | `Assets/Howgay/rejected.js`: ID người dùng + ảnh trong `CaseImg/Rejected/` + câu `en-US` / `vi`. Comment phía trên = tên hiển thị (@username) |
+| Thêm người không check được `/how-gay` | `Assets/Howgay/rejected.js`: ID người dùng + ảnh trong `CaseImg/Rejected/` + câu `en-US` / `vi`. Comment phía trên = tên hiển thị (@username). `/how-gay-stats` cũng tự dùng câu và ảnh này khi có người chọn họ |
 | Câu nhận xét `/how-gay` theo khoảng % | `Assets/Howgay/Texts/allcases.js` (tiếng Anh) + `allcases-vn.js` (tiếng Việt) |
 | Câu `/omikuji` | `Assets/Omikuji/Texts/cases.js` + `cases-vn.js`, cấu hình ở `Assets/Omikuji/config.js` |
 | Xoá thống kê omikuji / howgay | `/omikuji-stats-reset`, `/how-gay-stats-reset` (Mod / owner): cả server, hoặc 1 người (`user`, tổng của server giữ nguyên). Luôn lưu backup JSON vào `backups/` trước khi xoá, backup lỗi thì không xoá. Logic chung ở `Functions/Fun/stats-reset.js` |

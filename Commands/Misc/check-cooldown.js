@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js')
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const { PickedBot } = require('../../Utils/target')
 const cdSchema = require('../../Database/cooldown')
 const Clock = require('../../Utils/clock')
 const { ActiveRestriction, UntilText } = require('../../Functions/Moderation/restrict')
@@ -33,6 +34,7 @@ module.exports = {
         const vi = (LangKey === 'vi')
 
         const user = interaction.options.getUser('user') || interaction.user
+        if (await PickedBot(interaction, LangKey, user)) return
         const [data, Restricted] = await Promise.all([
             cdSchema.findOne({ UserID: user.id }).lean(),
             ActiveRestriction(interaction.guild.id, user.id)

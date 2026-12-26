@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js')
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const { PickedBot } = require('../../Utils/target')
 const { OnCooldown } = require('../../Utils/cooldown')
 const Log = require('../../Utils/logger')
 const { ReqExp, GlobalReqExp } = require('../../Utils/Ranking/lvlcalc')
@@ -34,8 +35,8 @@ module.exports = {
         .setDescriptionLocalizations({ vi: 'Kiểm tra xếp hạng của bạn hoặc của người dùng, trong server này hoặc toàn cầu' })
         .addUserOption(option =>
             option.setName('user')
-                .setDescription('User where you want to check the ranking')
-                .setDescriptionLocalizations({ vi: 'Người dùng bạn muốn xem xếp hạng của họ' })
+                .setDescription('Whose rank - Default: yours')
+                .setDescriptionLocalizations({ vi: 'Hạng của ai - Mặc định: của bạn' })
                 .setRequired(false)
         )
         .addStringOption(option =>
@@ -56,6 +57,7 @@ module.exports = {
         const vi = (LangKey === 'vi')
 
         const user = interaction.options.getUser('user') || interaction.user
+        if (await PickedBot(interaction, LangKey, user)) return
         const Global = (interaction.options.getString('scope') === 'global')
 
         const FetchedLevel = (Global) ? await GlobalRankOf(user.id) : await Level.findOne({ GuildID: interaction.guild.id, UserID: user.id }).lean()

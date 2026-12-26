@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js')
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const { PickedBot } = require('../../Utils/target')
 const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 const Clock = require('../../Utils/clock')
 const Level = require('../../Database/Ranking/Leveling')
@@ -23,8 +24,8 @@ module.exports = {
         )
         .addUserOption(option =>
             option.setName('user')
-                .setDescription('The user you want to set exp to')
-                .setDescriptionLocalizations({ vi: 'Người dùng bạn muốn đặt EXP' })
+                .setDescription('Whose EXP - Default: yours')
+                .setDescriptionLocalizations({ vi: 'EXP của ai - Mặc định: của bạn' })
                 .setRequired(false))
         .addStringOption(option =>
             option.setName('scope')
@@ -52,6 +53,7 @@ module.exports = {
         }
 
         const user = interaction.options.getUser('user') || interaction.user
+        if (await PickedBot(interaction, LangKey, user)) return
         const Total_Exp = interaction.options.getInteger('total-exp')
 
         //Global EXP: its own number, the server's EXP and roles stay as they are

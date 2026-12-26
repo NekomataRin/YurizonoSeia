@@ -3,6 +3,7 @@ const wait = require('node:timers/promises').setTimeout
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const { PickedBot } = require('../../Utils/target')
 const { OnCooldown } = require('../../Utils/cooldown')
 const { Tiers, Comments } = require('../../Assets/Shiprate/comments')
 const { V2 } = require('../../Utils/container')
@@ -38,6 +39,7 @@ module.exports = {
 
         const user1 = interaction.options.getUser('user-1')
         const user2 = interaction.options.getUser('user-2')
+        if (await PickedBot(interaction, LangKey, user1, user2)) return
         const Title = `<:KayokoThinking:1262268455499862036> **${vi ? 'Kiểm tra mối quan hệ của hai người dùng nào đó...' : 'Checking the relationship of two users...'}**`
         const Note = vi ? '**Lưu ý:** Lệnh chỉ để cho vui, không có ý tứ nào nhá' : '**Note:** Just for fun, no hidden meaning!'
         const Embed = (color, desc) => SeiaEmbed(interaction, color).setTitle(Title).setDescription(`${desc}\n\n${Note}`)

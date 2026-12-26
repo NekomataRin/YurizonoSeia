@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, ActionRowBuilder, UserSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
+const { SlashCommandBuilder } = require('discord.js')
 
 const { SeiaEmbed, AvatarOf } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
@@ -6,6 +6,7 @@ const Log = require('../../Utils/logger')
 const OmikujiConfig = require('../../Assets/Omikuji/config')
 const { OmikujiUser, OmikujiGuild } = require('../../Database/Fun/omikuji')
 const { OmikujiStatsImage } = require('../../Functions/Images/omikuji-stats')
+const { PickStatsUser } = require('../../Functions/Fun/stats-menu')
 const { NameOf } = require('../../Functions/Images/panels')
 const { V2 } = require('../../Utils/container')
 
@@ -47,38 +48,14 @@ module.exports = {
             })
         }
 
-        const UserRow = new ActionRowBuilder().addComponents(
-            new UserSelectMenuBuilder()
-                .setCustomId('user-selector')
-                .setPlaceholder(vi ? 'Hãy Chọn Người Dùng' : 'Please Choose A User')
-                .setMinValues(1)
-                .setMaxValues(1)
-        )
-        const SkipRow = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setCustomId('skip')
-                .setLabel('[Skip]')
-                .setEmoji('1356028568961941636')
-                .setStyle(ButtonStyle.Secondary)
-        )
-
-        //Components V2 box: the user menu + [Skip] sit inside it, every later edit of this message is V2 too
-        const InputEmbed = await interaction.editReply(V2({
-            embeds: [SeiaEmbed(interaction)
-                .setTitle(UserTitle)
-                .setDescription(vi ? `Hãy chọn người dùng để xem thông kê, hoặc bấm nút [<:HikariREE:1356028568961941636> Skip] để xem thống kê của server` : `Please choose the user you want to check the stats, or press [<:HikariREE:1356028568961941636> Skip] for the server's stats`)],
-            components: [UserRow, SkipRow]
-        }))
-
-        const confirm = await InputEmbed.awaitMessageComponent({ filter: i => i.user.id === interaction.user.id, time: 30000 }).catch(() => null)
-        if (!confirm) {
-            return interaction.editReply(V2({
-                embeds: [SeiaEmbed(interaction, 'Red')
-                    .setTitle(`Err - Timed Out`)
-                    .setDescription(vi ? `Sensei chưa chọn gì cả, chọn lại giúp em nhé!` : `Sensei, you didn't pick anything, please try again!`)]
-            }))
-        }
-        await confirm.deferUpdate()
+        //Whose stats? Only people with stats are in the menu (no bots), Skip = the server
+        const Users = await OmikujiUser.find({ GuildID: interaction.guild.id }).select('-_id UserID Counts').lean()
+        const Picked = await PickStatsUser(interaction, LangKey, {
+            Title: UserTitle,
+            Users: Users.map(u => ({ UserID: u.UserID, Count: StatsLines(u.Counts).total })).filter(u => u.Count > 0),
+            Unit: (n) => vi ? `${n} lần rút` : `${n} draw${(n === 1) ? '' : 's'}`
+        })
+        if (!Picked) return
 
         // The stats picture under a short line; the old text list when the picture can't be drawn
         const Show = async (Title, Head, Counts, Picture, Thumbnail) => {
@@ -96,8 +73,8 @@ module.exports = {
         }
 
         //User stats
-        if (confirm.customId === 'user-selector') {
-            const targetid = confirm.values[0]
+        if (Picked.UserID) {
+            const { UserID: targetid, user, member } = Picked
             await interaction.editReply(V2({
                 embeds: [SeiaEmbed(interaction).setTitle(UserTitle).setDescription(vi ? `Chờ em load thống kê của <@${targetid}> một chút nhé...` : `Please wait for the stats of <@${targetid}>...`)]
             }))
@@ -111,8 +88,6 @@ module.exports = {
             }
 
             //Server avatar + nickname first, then the user's own
-            const user = confirm.users.get(targetid)
-            const member = await interaction.guild.members.fetch(targetid).catch(() => null)
             return Show(UserTitle, vi ? `### Người Dùng: <@${targetid}>` : `### User: <@${targetid}>`, UserObj.Counts, {
                 name: NameOf(member, user, targetid),
                 avatarUrl: (member ?? user)?.displayAvatarURL(AvatarSize),

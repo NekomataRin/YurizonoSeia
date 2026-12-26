@@ -1,4 +1,5 @@
-const { SlashCommandBuilder, ActionRowBuilder, UserSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
+const { SlashCommandBuilder, AttachmentBuilder } = require('discord.js')
+const path = require('path')
 
 const { SeiaEmbed, AvatarOf } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
@@ -6,9 +7,11 @@ const { SendPages } = require('../../Utils/pages')
 const Log = require('../../Utils/logger')
 const HowgayConfig = require('../../Assets/Howgay/config')
 const SpecialCases = require('../../Assets/Howgay/special-cases')
+const Rejected = require('../../Assets/Howgay/rejected')
 const { SpecialDbKey } = require('../../Functions/Fun/howgay')
 const { HowgayUser, HowgayGuild } = require('../../Database/Fun/howgay')
 const { HowgayStatsImage } = require('../../Functions/Images/howgay-stats')
+const { PickStatsUser } = require('../../Functions/Fun/stats-menu')
 const { NameOf } = require('../../Functions/Images/panels')
 const { V2 } = require('../../Utils/container')
 
@@ -30,38 +33,15 @@ module.exports = {
         const UserTitle = vi ? `<:imgay:1356678016348197047> Thống Kê Chỉ Số Gay Của Người Dùng` : `<:imgay:1356678016348197047> Checking Gayness Stats Of A User`
         const ServerTitle = vi ? `<:imgay:1356678016348197047> Thống Kê Chỉ Số Gay Của Cả Server` : `<:imgay:1356678016348197047> Checking Gayness Stats Of Server`
 
-        const UserRow = new ActionRowBuilder().addComponents(
-            new UserSelectMenuBuilder()
-                .setCustomId('user-selector')
-                .setPlaceholder(vi ? 'Hãy Chọn Người Dùng' : 'Please Choose A User')
-                .setMinValues(1)
-                .setMaxValues(1)
-        )
-        const SkipRow = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setCustomId('skip')
-                .setLabel('[Skip]')
-                .setEmoji('1356028568961941636')
-                .setStyle(ButtonStyle.Secondary)
-        )
-
-        //Components V2 box: the user menu + [Skip] sit inside it, every later edit of this message is V2 too
-        const InputEmbed = await interaction.editReply(V2({
-            embeds: [SeiaEmbed(interaction)
-                .setTitle(UserTitle)
-                .setDescription(vi ? `Hãy chọn người dùng để xem thông kê, hoặc bấm nút [<:HikariREE:1356028568961941636> Skip] để xem thống kê của server` : `Please choose the user you want to check the stats, or press [<:HikariREE:1356028568961941636> Skip] for the server's stats`)],
-            components: [UserRow, SkipRow]
-        }))
-
-        const confirm = await InputEmbed.awaitMessageComponent({ filter: i => i.user.id === interaction.user.id, time: 30000 }).catch(() => null)
-        if (!confirm) {
-            return interaction.editReply(V2({
-                embeds: [SeiaEmbed(interaction, 'Red')
-                    .setTitle(`Err - Timed Out`)
-                    .setDescription(vi ? `Sensei chưa chọn gì cả, chọn lại giúp em nhé!` : `Sensei, you didn't pick anything, please try again!`)]
-            }))
-        }
-        await confirm.deferUpdate()
+        //Whose stats? Only people with stats are in the menu (no bots), Skip = the server
+        const Users = await HowgayUser.find({ GuildID: interaction.guild.id, Total: { $gt: 0 } }).select('-_id UserID Total').lean()
+        const Picked = await PickStatsUser(interaction, LangKey, {
+            Title: UserTitle,
+            Users: Users.map(u => ({ UserID: u.UserID, Count: u.Total })),
+            Unit: (n) => vi ? `${n} lần kiểm tra` : `${n} check${(n === 1) ? '' : 's'}`,
+            Exempt: { Ids: Object.keys(Rejected), Text: vi ? 'được miễn kiểm tra' : 'exempt from checks' }
+        })
+        if (!Picked) return
 
         // The stats picture under a short line; null when it can't be drawn (the caller shows the old text then)
         const Picture = async (Title, Head, Args) => {
@@ -75,8 +55,23 @@ module.exports = {
         }
 
         //User stats
-        if (confirm.customId === 'user-selector') {
-            const targetid = confirm.values[0]
+        if (Picked.UserID) {
+            const { UserID: targetid, user, member } = Picked
+
+            //People /how-gay refuses to check: their own line and picture instead of stats (even with old stats from before)
+            if (Rejected[targetid]) {
+                const file = HowgayConfig.Images.Rejected(Rejected[targetid].img)
+                return interaction.editReply(V2({
+                    embeds: [SeiaEmbed(interaction, HowgayConfig.Colors.Rejected)
+                        .setTitle(UserTitle)
+                        .setThumbnail(AvatarOf(member ?? user))
+                        .setDescription(vi
+                            ? `### Người Dùng: <@${targetid}>\n▸ **Tổng Số Lần Kiểm Tra:** \`Miễn kiểm tra\`\n▸ **Chỉ Số Gay:** \`??.????%\`\n\n${Rejected[targetid].desc.vi}`
+                            : `### User: <@${targetid}>\n▸ **Total Checking Usage:** \`Exempt from checks\`\n▸ **Gayness:** \`??.????%\`\n\n${Rejected[targetid].desc['en-US']}`)
+                        .setImage(`attachment://${path.basename(file)}`)],
+                    files: [new AttachmentBuilder(file)]
+                }))
+            }
             await interaction.editReply(V2({
                 embeds: [SeiaEmbed(interaction).setTitle(UserTitle).setDescription(vi ? `Chờ em load thống kê của <@${targetid}> một chút nhé...` : `Please wait for the stats of <@${targetid}>...`)]
             }))
@@ -90,8 +85,6 @@ module.exports = {
             }
 
             //Server avatar + nickname first, then the user's own
-            const user = confirm.users.get(targetid)
-            const member = await interaction.guild.members.fetch(targetid).catch(() => null)
             const Head = vi ? `### Người Dùng: <@${targetid}>` : `### User: <@${targetid}>`
             const Shown = await Picture(UserTitle, Head, {
                 data: UserObj,

@@ -3,6 +3,7 @@ const wait = require('node:timers/promises').setTimeout
 
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
+const { PickedBot } = require('../../Utils/target')
 const Level = require('../../Database/Ranking/Leveling')
 const UserCards = require('../../Database/Ranking/usercards')
 const { MoveGlobalExp } = require('../../Functions/Ranking/global-exp')
@@ -36,6 +37,7 @@ module.exports = {
 
         const OUser = interaction.options.getUser('old-user')
         const NUser = interaction.options.getUser('new-user')
+        if (await PickedBot(interaction, LangKey, OUser, NUser)) return
         const Title = `<:KayokoThinking:1262268455499862036> **${interaction.guild.name} - Data Transfer**`
         const Users = vi
             ? `> **Người dùng cũ:** ${OUser} \`(${OUser.id})\`\n> **Người dùng mới:** ${NUser} \`(${NUser.id})\``
