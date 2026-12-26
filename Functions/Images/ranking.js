@@ -19,8 +19,35 @@ const IsBig = (row) => row.rank <= 3
 const HeightOf = (row) => IsBig(row) ? 112 : 80
 const AvatarSize = { extension: 'png', forceStatic: true, size: 128 }
 
-function drawRow(ctx, y, row) {
-    const h = HeightOf(row), big = IsBig(row), color = Medals[row.rank - 1] ?? P.Bright(row.color ?? OTHER)
+// The score column fits the longest score of the picture (7 digits at full size, longer ones shrink):
+// the middle block and the names move / shrink to make room, the same for every row
+const SCORE_W = 170, SCORE_MAX = 236
+const ScoreSize = (row) => IsBig(row) ? 48 : 33
+function ScoreWidth(ctx, rows) {
+    const widths = rows.map(row => {
+        ctx.font = `800 ${ScoreSize(row)}px ${P.NUM_FONT}`
+        return ctx.measureText(row.score).width
+    })
+    return Math.min(Math.max(Math.ceil(Math.max(...widths)), SCORE_W), SCORE_MAX)
+}
+
+// Middle block: value on the right first, the label takes the rest, a bar under them
+function drawStat(ctx, bx, mid, stat, big, color) {
+    const bw = 240, ty = mid - (big ? 12 : 8)
+    const vw = P.number(ctx, stat.value, bx + bw, ty, { size: big ? 22 : 19, min: 14, color: big ? color : '#ffffff', align: 'right', maxW: bw * 0.62 })
+    P.text(ctx, stat.label, bx, ty, { size: big ? 20 : 17, min: 13, color: P.GREY, maxW: bw - vw - 14 })
+    P.bar(ctx, bx, mid + 6, bw, 12, stat.ratio, color)
+}
+
+// Big number on the right. Its size first, so the baseline keeps a shrunk one in the middle of the row
+function drawScore(ctx, mid, score, size, scoreW, color) {
+    ctx.font = `800 ${size}px ${P.NUM_FONT}`
+    while (size > 20 && ctx.measureText(score).width > scoreW) ctx.font = `800 ${--size}px ${P.NUM_FONT}`
+    P.number(ctx, score, W - M - 28, mid + Math.round(size / 3), { size, min: 20, color, align: 'right', maxW: scoreW, line: 6 })
+}
+
+function drawRow(ctx, y, row, scoreW = SCORE_W) {
+    const h = HeightOf(row), big = IsBig(row), color = Medals[row.rank - 1] ?? P.Bright(row.color ?? OTHER), shift = scoreW - SCORE_W
     const x = M, w = W - M * 2, mid = y + h / 2
     P.panel(ctx, x, y, w, h, big ? color : null, big ? 22 : 16, row.background)
     if (!big) {
@@ -29,27 +56,23 @@ function drawRow(ctx, y, row) {
     }
     P.number(ctx, `#${row.rank}`, x + 62, mid + (big ? 14 : 10), { size: big ? 40 : 28, color: big ? color : P.GREY, align: 'center', maxW: 92 })
 
-    const s = h - 24, ax = x + 122, nx = ax + s + 22, nameW = x + 630 - nx
+    const s = h - 24, ax = x + 122, nx = ax + s + 22, nameW = x + 630 - shift - nx
     P.drawAvatar(ctx, ax, y + 12, s, row.avatar, row.name, color)
     P.text(ctx, P.PlainName(row.name), nx, mid - (big ? 6 : 3), { size: big ? 32 : 25, min: 17, line: 5, maxW: nameW })
     if (row.sub) P.text(ctx, row.sub, nx, mid + (big ? 30 : 24), { size: big ? 21 : 18, color: row.subColor ?? P.GREY, maxW: nameW })
 
-    // Middle block: value on the right first, the label takes the rest
-    const bx = x + 650, bw = 240, ty = mid - (big ? 12 : 8)
-    const vw = P.number(ctx, row.stat.value, bx + bw, ty, { size: big ? 22 : 19, min: 14, color: big ? color : '#ffffff', align: 'right', maxW: bw * 0.62 })
-    P.text(ctx, row.stat.label, bx, ty, { size: big ? 20 : 17, min: 13, color: P.GREY, maxW: bw - vw - 14 })
-    P.bar(ctx, bx, mid + 6, bw, 12, row.stat.ratio, color)
-
-    P.number(ctx, row.score, x + w - 28, mid + (big ? 16 : 11), { size: big ? 48 : 33, min: 20, color: big ? color : '#ffffff', align: 'right', maxW: 170, line: 6 })
+    drawStat(ctx, x + 650 - shift, mid, row.stat, big, color)
+    drawScore(ctx, mid, row.score, ScoreSize(row), scoreW, big ? color : '#ffffff')
 }
 
 // Pure renderer (no Discord, no database): rows already loaded. more = players not shown, title = footer title
 async function RenderRanking({ rows, title, vi, more = 0 }) {
     const H = M + rows.reduce((n, row) => n + HeightOf(row) + GAP, 0) + (more ? 36 : 0) + 4 + P.FOOTER_H
     const { canvas, ctx } = await P.NewPicture(W, H)
+    const scoreW = ScoreWidth(ctx, rows)
     let y = M
     for (const row of rows) {
-        drawRow(ctx, y, row)
+        drawRow(ctx, y, row, scoreW)
         y += HeightOf(row) + GAP
     }
     if (more) {

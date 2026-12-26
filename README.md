@@ -26,6 +26,7 @@ Nekorin727 - The TRUE Owner Of This Bot
 - Boards with more than 5 pages have ◀ 5 / ▶ 5 buttons
 
 ### Ranking
+- `/leaderboard scope:[Global]`: everyone's EXP of all servers together, with its own level formula (`1000 + 25 × level + 5 × level²` EXP to the next level); the default `[Server]` board is the same as before
 - No more shared ranks: with the same total EXP, whoever reached it first ranks higher (`/leaderboard` and `/rank`)
 
 ### Commands

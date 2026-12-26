@@ -414,6 +414,7 @@ Thêm một server = thêm 1 mục:
 - `Exp.Event.End` = thời điểm hết event x EXP (unix **giây**). Muốn mở event mới: đặt `End` mới.
 - `Restrictions` = hệ số EXP của `/exp-penalty`.
 - Công thức level ở `Utils/Ranking/lvlcalc.js` (`ReqExp`, `FromTotal`). **Đừng đổi công thức**: level của mọi người tính theo nó.
+- **EXP toàn cầu** (`/leaderboard scope:[Global]`): cộng EXP của một người ở mọi server trong `guilds.js` (`Functions/Ranking/global-exp.js`), level có công thức riêng `GlobalReqExp` trong `lvlcalc.js` (lên level kế cần `1000 + 25 × level + 5 × level²`). Tính lúc hiện, không lưu, nên công thức này đổi lúc nào cũng được.
 - **Thứ hạng** (`/leaderboard`, `/rank`): tổng EXP cao hơn đứng trên; **bằng EXP thì ai đạt tới trước đứng trên** (không có 2 người chung hạng). "Đạt tới lúc nào" lưu ở `ReachedAt` của `Database/Ranking/Leveling.js`: chat (`msgexp.js`) và `/exp-set` ghi, `/leaderboard-reset` xoá. Code mới nào đổi `total` cũng phải ghi `ReachedAt` (giờ Discord: `message.createdTimestamp` hoặc `Clock.Now()`).
 
 ---
