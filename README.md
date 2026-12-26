@@ -3,7 +3,13 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.7.0 (heh.)
+> v1.7.1 (heh.)
+
+## Changelog - v1.7.1
+
+- The top 3 get 3-color gradients after the rarity colors of Arknights: Endfield: #1 orange red (6 stars), #2 gold (5 stars), #3 purple (4 stars), instead of plain gold / silver / bronze
+- Used by the rank number (`/rank`, `/leaderboard`) and the frame, avatar and score of the top 3 rows (`/leaderboard`, `/quick-math` multiplayer); #4 and below keep osu!'s tier colors
+- `/quick-math-top`: no more shared ranks, with the same score whoever reached it first ranks higher (like the EXP leaderboard)
 
 ## Changelog - v1.7.0
 

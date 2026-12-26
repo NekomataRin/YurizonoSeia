@@ -3,11 +3,11 @@ const { AttachmentBuilder } = require('discord.js')
 const P = require('./panels')
 const Level = require('../../Database/Ranking/Leveling')
 const { FindCard, RankCards } = require('../../Assets/RankCards')
-const { Medals } = require('../../Assets/RankCards/tiers')
+const { Top3 } = require('../../Assets/RankCards/tiers')
 
 /*
 Ranking picture in the format of Iochi Mari's /song-guess ranking (up to 10 rows), used by /leaderboard (one picture per page)
-and the /quick-math multiplayer ranking: the top 3 ranks are taller rows with a gold / silver / bronze frame, the others have
+and the /quick-math multiplayer ranking: the top 3 ranks are taller rows with a gradient frame (Top3 in tiers.js), the others have
 a coloured strip on the left. Only /leaderboard rows have a `card`: the player's rank card background (equipped on this
 server) is shown behind their row; the other rankings are plain panels.
 rows: [{ rank, rankColors?, name, sub?, subColor?, stat: { label, value, ratio }, score, avatar, background, color? }]
@@ -41,31 +41,34 @@ function drawStat(ctx, bx, mid, stat, big, color) {
     P.bar(ctx, bx, mid + 6, bw, 12, stat.ratio, color)
 }
 
-// Big number on the right. Its size first, so the baseline keeps a shrunk one in the middle of the row
-function drawScore(ctx, mid, score, size, scoreW, color) {
+// Big number on the right, in the rank's colours for the top 3. Its size first, so the baseline keeps a shrunk one in the middle of the row
+function drawScore(ctx, mid, score, size, scoreW, colors = null) {
     ctx.font = `800 ${size}px ${P.NUM_FONT}`
     while (size > 20 && ctx.measureText(score).width > scoreW) ctx.font = `800 ${--size}px ${P.NUM_FONT}`
-    P.number(ctx, score, W - M - 28, mid + Math.round(size / 3), { size, min: 20, color, align: 'right', maxW: scoreW, line: 6 })
+    const base = mid + Math.round(size / 3), color = (colors) ? P.Fade(ctx, base - size * 0.7, base, colors) : '#ffffff'
+    P.number(ctx, score, W - M - 28, base, { size, min: 20, color, align: 'right', maxW: scoreW, line: 6 })
 }
 
 function drawRow(ctx, y, row, scoreW = SCORE_W) {
-    const h = HeightOf(row), big = IsBig(row), color = Medals[row.rank - 1] ?? P.Bright(row.color ?? OTHER), shift = scoreW - SCORE_W
+    const h = HeightOf(row), big = IsBig(row), top = Top3[row.rank - 1], color = top?.[1] ?? P.Bright(row.color ?? OTHER), shift = scoreW - SCORE_W
     const x = M, w = W - M * 2, mid = y + h / 2
-    P.panel(ctx, x, y, w, h, big ? color : null, big ? 22 : 16, row.background)
+    // One gradient over the whole row for the frame of the panel and the avatar's
+    const frame = (big) ? P.Fade(ctx, y, y + h, top) : color
+    P.panel(ctx, x, y, w, h, big ? frame : null, big ? 22 : 16, row.background)
     if (!big) {
         ctx.fillStyle = color
         ctx.fillRect(x, y, 5, h - 16)
     }
-    const rankColor = (big) ? color : (row.rankColors) ? P.Fade(ctx, mid - 10, mid + 10, row.rankColors) : P.GREY
-    P.number(ctx, `#${row.rank}`, x + 62, mid + (big ? 14 : 10), { size: big ? 40 : 28, color: rankColor, align: 'center', maxW: 92 })
+    const half = (big) ? 14 : 10, rankColors = top ?? row.rankColors, rankColor = (rankColors) ? P.Fade(ctx, mid - half, mid + half, rankColors) : P.GREY
+    P.number(ctx, `#${row.rank}`, x + 62, mid + half, { size: big ? 40 : 28, color: rankColor, align: 'center', maxW: 92 })
 
     const s = h - 24, ax = x + 122, nx = ax + s + 22, nameW = x + 630 - shift - nx
-    P.drawAvatar(ctx, ax, y + 12, s, row.avatar, row.name, color)
+    P.drawAvatar(ctx, ax, y + 12, s, row.avatar, row.name, frame)
     P.text(ctx, P.PlainName(row.name), nx, (row.sub) ? mid - (big ? 6 : 3) : mid + (big ? 11 : 9), { size: big ? 32 : 25, min: 17, line: 5, maxW: nameW })
     if (row.sub) P.text(ctx, row.sub, nx, mid + (big ? 30 : 24), { size: big ? 21 : 18, color: row.subColor ?? P.GREY, maxW: nameW })
 
     drawStat(ctx, x + 650 - shift, mid, row.stat, big, color)
-    drawScore(ctx, mid, row.score, ScoreSize(row), scoreW, big ? color : '#ffffff')
+    drawScore(ctx, mid, row.score, ScoreSize(row), scoreW, top)
 }
 
 // Pure renderer (no Discord, no database): rows already loaded. more = players not shown, title = footer title

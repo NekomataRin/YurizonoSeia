@@ -70,7 +70,7 @@ function drawLevel(ctx, cx, cy, r, level) {
 }
 
 /*
-Rank in the top left corner of the card: small grey "#" + big digits on a ribbon of the same colours ([top, bottom]) that fades out to the right.
+Rank in the top left corner of the card: small grey "#" + big digits (colours from top to bottom) on a ribbon of the last two that fades out to the right.
 The ribbon has no border on purpose: it gets longer with more digits and would cross the other lines. Past `maxW` the digits shrink
 */
 const RANK_H = 68
@@ -86,10 +86,10 @@ function drawRank(ctx, rank, x, y, maxW, colors) {
         if (width <= maxW - pad || size <= 24) break
     }
     const cap = ctx.measureText('0').actualBoundingBoxAscent, base = y + (RANK_H + cap) / 2, w = Math.min(pad + width + 90, maxW + 40)
-    const ribbon = ctx.createLinearGradient(x, 0, x + w, 0)
-    ribbon.addColorStop(0, Shade(colors[0], 0.62, 0.95))
-    ribbon.addColorStop(0.45, Shade(colors[1], 0.42, 0.7))
-    ribbon.addColorStop(1, Shade(colors[1], 0.3, 0))
+    const ribbon = ctx.createLinearGradient(x, 0, x + w, 0), [from, to] = colors.slice(-2)
+    ribbon.addColorStop(0, Shade(from, 0.62, 0.95))
+    ribbon.addColorStop(0.45, Shade(to, 0.42, 0.7))
+    ribbon.addColorStop(1, Shade(to, 0.3, 0))
     ctx.fillStyle = ribbon
     ctx.fillRect(x, y, w, RANK_H)
     P.number(ctx, '#', x + pad, base, { size: Math.round(size * 0.6), color: '#d3d5e6', line: 5 })
@@ -119,7 +119,7 @@ function drawServer(ctx, right, bottom, { name, icon }, color) {
 Renderer without Discord.
 - Card: { Background (path), Color, Title ('' = none) } of the equipped card, icon / avatar: loaded images or null
 - server: { name, icon (loaded image or null) } of a server card, null = global card; title: name of the picture in the footer
-- Data: { level, exp, total }, ReqExp: EXP needed for the next level, RankingColor: colour of the "#rank" number with an EXP penalty (none = medal for the top 3, else its osu! tier)
+- Data: { level, exp, total }, ReqExp: EXP needed for the next level, RankingColor: colour of the "#rank" number with an EXP penalty (none = RankColors: the top 3's own, else its osu! tier)
 */
 async function RenderRankCard({ name, avatar = null, icon = null, server = null, title, Card, Data, Rank, ReqExp, RankingColor, vi = false }) {
     const { canvas, ctx } = await P.NewPicture(W, H)

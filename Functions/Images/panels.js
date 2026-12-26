@@ -30,11 +30,10 @@ function Bright(hex, min = 0.28) {
     return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`
 }
 
-// Vertical gradient of [top, bottom] colours for a text between two heights, light enough for the dark ground
-function Fade(ctx, y1, y2, [top, bottom], min = 0.45) {
+// Vertical gradient between two heights (texts, frames): 2 colours or more from top to bottom, light enough for the dark ground
+function Fade(ctx, y1, y2, colors, min = 0.45) {
     const fade = ctx.createLinearGradient(0, y1, 0, y2)
-    fade.addColorStop(0, Bright(top, min))
-    fade.addColorStop(1, Bright(bottom, min))
+    colors.forEach((c, i) => fade.addColorStop(i / (colors.length - 1), Bright(c, min)))
     return fade
 }
 

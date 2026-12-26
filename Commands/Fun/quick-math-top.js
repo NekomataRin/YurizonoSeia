@@ -34,8 +34,9 @@ module.exports = {
         const GameKey = interaction.options.getString('difficulty') || 'Easy'
         const idx = QM.Difficulties.indexOf(GameKey.toLowerCase())
 
-        //Best scores of this difficulty on this server
-        const Records = await QuickMathDb.find({ GuildID: interaction.guild.id, GameKey, Score: { $gt: 0 } }).sort({ Score: -1, Level: -1, Date: 1 }).lean()
+        //Best scores of this difficulty on this server. No shared ranks: same score = whoever reached it first (Date only changes on a new best,
+        //old records without one count as earlier), like the EXP ranking
+        const Records = await QuickMathDb.find({ GuildID: interaction.guild.id, GameKey, Score: { $gt: 0 } }).sort({ Score: -1, Date: 1, _id: 1 }).lean()
         const Entries = Records.map(r => ({
             UserID: r.UserID,
             Value: r.Score,
@@ -46,6 +47,7 @@ module.exports = {
             Title: `${QM.Emojis[idx]} **${vi ? 'Bảng Xếp Hạng' : 'Leaderboard'} - QuickMath** \`(${GameKey})\``,
             Color: QM.Colors[idx],
             Entries,
+            Unique: true,
             Empty: vi ? `<:seiaconcerned:1244128341540208793> Chưa ai có điểm ở độ khó \`${GameKey}\` cả... Thử \`/quick-math\` đi nào!` : `<:seiaconcerned:1244128341540208793> Nobody has a score in \`${GameKey}\` yet... Try \`/quick-math\`!`,
             You: (e) => vi ? `-# Hạng của Sensei: **#${e.Rank}** • Điểm \`${e.Value}\`` : `-# Your rank: **#${e.Rank}** • Score \`${e.Value}\``,
             NoYou: vi ? `-# Sensei chưa có điểm ở độ khó này` : `-# You don't have a score in this difficulty yet`

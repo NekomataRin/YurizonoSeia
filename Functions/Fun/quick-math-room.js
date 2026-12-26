@@ -39,7 +39,8 @@ function PointsOf(Difficulty, questions, correct, seconds, time) {
 }
 
 // Players { correct, guesses, points, seconds } -> sorted [{ ...player, accuracy, score, average }]
-// score = points × accuracy; same score: more right answers, then the faster one, then fewer answers
+// score = points × accuracy. Never a shared rank, same score: more right answers, then the faster one, then fewer answers,
+// then whoever answered first (the order of `players`, sort keeps it)
 function Ranking(players) {
     return [...players].map(p => {
         const accuracy = (p.guesses) ? p.correct / p.guesses : 0

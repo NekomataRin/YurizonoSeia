@@ -300,7 +300,7 @@ Có sẵn mảng embed → `SendPages` lo nút ◀ ▶, hơn 5 trang thì tự t
 const { SendPages } = require('../../Utils/pages')
 await SendPages(interaction, Embeds, (i, n) => `| ${vi ? 'Trang' : 'Page'} ${i + 1}/${n} |`)
 ```
-Bảng xếp hạng chữ (10 người / trang, rank osu! cho top 3, hạng của người xem) dùng `LeaderboardPages` trong `Functions/Fun/leaderboard.js`, xem `/quick-math-top` làm mẫu.
+Bảng xếp hạng chữ (10 người / trang, rank osu! cho top 3, hạng của người xem) dùng `LeaderboardPages` trong `Functions/Fun/leaderboard.js`, xem `/quick-math-top` làm mẫu. Không muốn đồng hạng thì thêm `Unique: true` và sort cùng điểm theo ngày đạt (ai đạt trước xếp trên), như `/quick-math-top` và `/leaderboard`.
 
 Trang là **ảnh** (vẽ mất vài giây) thì dùng `SendRenderedPages`: chỉ vẽ trang nào được mở, vẽ xong thì giữ lại. Xem `/leaderboard` làm mẫu:
 ```js
@@ -448,7 +448,7 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 - **Tin nhắn welcome / goodbye**: khai báo kênh ở `Channels.MemberLog` trong `Utils/config.js` theo guild ID (ID kênh, hoặc tên kênh như `'tay-roi'`). Nền là rank card, đổi ở `card` trong `Kinds` của `Functions/Images/member-card.js` (welcome `hifumi`, welcome back `noa`, goodbye `hoshino`); chọn card có mặt ở giữa hoặc bên phải vì avatar che bên trái.
 - **Font**: luôn viết `` `700 30px ${FONT}` `` (lấy `FONT` từ `Functions/getFont.js`), đừng ghi mỗi `Ubuntu`: điện thoại không có font hệ thống, chữ nào font không có sẽ thành ô vuông. Tên người dùng / server thì đưa qua `PlainName` (bỏ emoji, ký tự tàng hình) và chọn bằng `NameOf`. Thử trên Windows thì đặt biến môi trường `DISABLE_SYSTEM_FONTS_LOAD=1` cho giống điện thoại.
 - **Card `/rank`** (`Functions/Images/rank-card.js`): giữ thiết kế riêng (khối bên trái có cạnh xéo và avatar, khung tên, thanh EXP gắn lục giác level). Hạng ở góc trên bên trái trên dải màu mờ dần, nhiều chữ số thì dải dài ra; khối lấy màu của rank card. Không để viền nào đè hoặc cắt viền khác. Card server có icon server ở góc dưới bên phải avatar, card toàn cầu (`scope:[Global]`) thì không.
-- **Bậc kiểu osu!** (`Assets/RankCards/tiers.js`): màu viền lục giác theo level và màu số `#rank` theo hạng (`/rank`, `/leaderboard`), riêng top 3 là vàng / bạc / đồng. Đổi mốc hoặc màu thì sửa file này.
+- **Bậc kiểu osu!** (`Assets/RankCards/tiers.js`): màu viền lục giác theo level và màu số `#rank` theo hạng (`/rank`, `/leaderboard`), riêng top 3 (`Top3`) là gradient 3 màu theo độ hiếm của Arknights: Endfield: #1 cam đỏ (6 sao), #2 vàng (5 sao), #3 tím (4 sao). Đổi mốc hoặc màu thì sửa file này.
 - **Rank card trên ảnh toàn cầu** (`/rank`, `/leaderboard`): luôn lấy từ `GlobalCard` trong `Functions/Ranking/global-exp.js` (server nhiều EXP nhất mà có gắn card), không có card thì không hiện title.
 - Khung cắt 2 góc, chữ có viền, số dùng font **Oxanium** (`Assets/Font/Oxanium`), dòng cuối `<tên ảnh>  ·  Yurizono Seia` + `Tạo lúc: <ngày giờ>`.
 - Mảnh dùng chung ở `Functions/Images/panels.js`: `panel`, `text` (chữ dài tự thu nhỏ rồi mới cắt), `number`, `bar`, `drawAvatar`, `Bright` (làm sáng màu quá tối trong config để đọc được trên nền đen).

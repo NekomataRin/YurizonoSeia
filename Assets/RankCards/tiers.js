@@ -4,7 +4,7 @@ Names and colours are osu!'s own (osu.Game/Graphics/OsuColour.cs ForRankingTier)
 every 20 levels and gives Lustrous to its whole top 100, here nearly everyone would have the same colour.
 Lowest tier first:
 - Level: first level of the tier
-- Rank: last rank of the tier (the top 3 have their medal instead, see RankColors)
+- Rank: last rank of the tier (the top 3 have their own colours instead, see Top3)
 - Colors: [top, bottom]
 - Glow (optional): the hexagon shines in its colours
 */
@@ -19,13 +19,21 @@ const Tiers = [
     { Name: 'Lustrous', Level: 60, Rank: 10, Colors: ['#ffe600', '#ed82ff'], Glow: true }
 ]
 
-// Gold, silver, bronze of the top 3
-const Medals = ['#ffd84a', '#d5dce8', '#e0935a']
+/*
+The top 3 (owner's choice): rarity colours of Arknights: Endfield, 6 stars (orange red), 5 stars (gold), 4 stars (purple).
+[top, middle, bottom] of the "#rank", the score and the frames, the middle one alone for bars and small texts.
+Not gold / silver / bronze: those are the tiers of #101 - 1000 above. 3 colours, so they stand out more than the tiers' 2
+*/
+const Top3 = [
+    ['#ffe27a', '#ff7a14', '#ff2f4e'],
+    ['#fffbd1', '#ffc61f', '#ff9a1f'],
+    ['#f0d6ff', '#b07aff', '#6f6bff']
+]
 
 const LevelTier = (level) => Tiers.findLast(t => level >= t.Level) ?? Tiers[0]
 const RankTier = (rank) => Tiers.findLast(t => rank <= t.Rank) ?? Tiers[0]
 
-// [top, bottom] colours of a "#rank" number
-const RankColors = (rank) => (Medals[rank - 1]) ? [Medals[rank - 1], Medals[rank - 1]] : RankTier(rank).Colors
+// Colours of a "#rank" number, top to bottom (3 for the top 3, 2 for the tiers)
+const RankColors = (rank) => Top3[rank - 1] ?? RankTier(rank).Colors
 
-module.exports = { Tiers, Medals, LevelTier, RankTier, RankColors }
+module.exports = { Tiers, Top3, LevelTier, RankTier, RankColors }
