@@ -4,7 +4,7 @@ const { SetCooldown } = require('../../Utils/cooldown')
 const Clock = require('../../Utils/clock')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
-const { CreateEqt, IsCorrect, SetTime, AttemptsCalc } = require('./quick-math')
+const { CreateEqt, IsCorrect, SetTime, AnswerPoints } = require('./quick-math')
 const { GameEmbed, Capital } = require('./quick-math-setup')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 
@@ -12,7 +12,7 @@ const { Difficulties, Timer, Emojis: EmojiList, Colors: ColorList } = QM
 
 /*
 /quick-math mode:Single Player: question after question, harder and harder, until the time is up, 3 wrong answers or "stop".
-The score and the best score per server + starting difficulty (/quick-math-top) work like before the multiplayer mode.
+The score follows the starting difficulty (AnswerPoints), the best one per server + starting difficulty is saved (/quick-math-top).
 OriginalDiff = the difficulty picked in the setup card ('easy'...)
 */
 async function PlaySolo(interaction, LangKey, OriginalDiff) {
@@ -23,7 +23,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
 
     let Difficulty = OriginalDiff, DifficultyKey = OfficialKey
     let KeyTime = Timer[Difficulties.indexOf(Difficulty)], Color = OriginalColor, Emoji = OriginalEmoji
-    let level = 0, count = 0, MsgCount = 1, score = 0, eqtcount = 1, ReqLevel = 4, RunTime
+    let level = 0, count = 0, MsgCount = 1, score = 0, correct = 0, ReqLevel = 4, RunTime
 
     // Follow-ups stop working after 15 minutes, long games continue as normal messages
     const Send = async (payload) => interaction.followUp(payload).catch(() => interaction.channel.send(payload))
@@ -115,12 +115,12 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
             const Answer = collected.first()
             const content = Answer.content
             if (IsCorrect(content, Eqt)) {
-                eqtcount++
+                correct++
                 //Both times come from Discord (question posted -> answer sent), so a wrong phone clock
                 //can't make the time negative (= free points) or too long
                 const SentAt = Answer.createdTimestamp ?? Clock.Now()
                 const TimeScore = Math.max((SentAt - QstTime) / 1000, 0).toFixed(2)
-                const scoreadd = Math.max(Number(eqtcount + (1 - (TimeScore / RunTime)) * Number(Difficulties.indexOf(Difficulty) + 1) * AttemptsCalc(OriginalDiff, MsgCount)), 0).toFixed(1)
+                const scoreadd = AnswerPoints(OriginalDiff, correct, 1 - TimeScore / RunTime, MsgCount).toFixed(1)
                 score = Number((score + Number(scoreadd)).toFixed(1))
 
                 await ReplyMsg.edit({

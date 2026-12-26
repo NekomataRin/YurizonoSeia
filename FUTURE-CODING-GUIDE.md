@@ -470,8 +470,8 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 | Câu `/omikuji` | `Assets/Omikuji/Texts/cases.js` + `cases-vn.js`, cấu hình ở `Assets/Omikuji/config.js` |
 | Xoá thống kê omikuji / howgay | `/omikuji-stats-reset`, `/how-gay-stats-reset` (Mod / owner): cả server, hoặc 1 người (`user`, tổng của server giữ nguyên). Luôn lưu backup JSON vào `backups/` trước khi xoá, backup lỗi thì không xoá. Logic chung ở `Functions/Fun/stats-reset.js` |
 | Thêm thẻ có ảnh `/omikuji` (SS, EX) | Ảnh vào `Image` + tên thẻ vào `Cards` trong `Assets/Omikuji/config.js` (cùng thứ tự với câu chữ). Ảnh `/omikuji-stats` tự hiện thẻ mới |
-| Độ khó / thời gian / hệ số điểm `/quick-math` | `Assets/QuickMath/config.js` (`Profiles`, `Timer`, `MultiList`...) |
-| `/quick-math` nhiều người | `Assets/QuickMath/config.js`: `Times` (thời gian mỗi câu chủ phòng chọn được), `Questions` (số câu), `DefaultQuestions`, `MaxScore` (điểm ván hoàn hảo = 1000), `Cooldown`. Cách tính điểm giống `/song-guess` của Mari: công thức chơi đơn, quy đổi để ván hoàn hảo = `MaxScore`, rồi nhân độ chính xác |
+| Độ khó / thời gian / hệ số điểm `/quick-math` | `Assets/QuickMath/config.js` (`Profiles`, `Timer`, `MultiList`...). Hệ số nhân cho **toàn bộ** điểm ở cả 2 chế độ, dễ nhất 0.5, khó nhất 10: điểm mỗi câu đúng = (số câu đúng + 1 + thời gian còn lại) × hệ số (`AnswerPoints` trong `Functions/Fun/quick-math.js`) |
+| `/quick-math` nhiều người | `Assets/QuickMath/config.js`: `Times` (thời gian mỗi câu chủ phòng chọn được), `Questions` (số câu), `DefaultQuestions`, `MaxScore` (điểm ván hoàn hảo ở hệ số x1 = 1000, nhân với hệ số độ khó: Easy 500, Asian 10,000), `Cooldown`. Cách tính điểm giống `/song-guess` của Mari: công thức chơi đơn, quy đổi để ván hoàn hảo = `MaxScore` × hệ số, rồi nhân độ chính xác |
 | Thêm chế độ 2048 | `Functions/Fun/Game-2048/2048-Modes.js` (+ `nameVi`, `desc` / `descVi`): lựa chọn của `/game-2048` + `/game-2048-top` tự có thêm. Chế độ có luật mới thì sửa engine `Game-2048.js` |
 | Tên tiếng Việt của độ khó `/quick-math` | `NamesVi` trong `Assets/QuickMath/config.js` (hiện thành `[Easy] Dễ` trong lựa chọn `/quick-math-top` và menu chọn độ khó) |
 

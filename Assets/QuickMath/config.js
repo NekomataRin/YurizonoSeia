@@ -19,7 +19,8 @@ const QuickMathConfig = {
     NamesVi: ['Dễ', 'Thường', 'Khó', 'Rất khó', 'Cực khó', 'Siêu khó', 'Khó nhất'],
     Timer: [25, 20, 18, 16, 14, 12, 10],
     StackAdd: [5, 4.5, 4, 3.5, 3, 2.5, 2],
-    MultiList: [0.5, 1, 2, 2.5, 3, 5, 10],
+    // Score multiplier of the whole score, both modes (owner's scale: 0.5 for the easiest, 10 for the hardest)
+    MultiList: [0.5, 1, 2, 3.5, 5, 7.5, 10],
     Emojis: [
         '<:MomoiNi:1260866228671479849>',
         '<:mikaeat:1254109782592327783>',
@@ -73,9 +74,9 @@ const QuickMathConfig = {
     Times: [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60],
     Questions: [10, 15, 20, 25, 30, 35, 40, 45, 50],
     DefaultQuestions: 10,
-    // Score of a perfect game (every question solved at once, no wrong answer), whatever the difficulty and the length.
-    // A right answer = the single player score ((right answers + 1) + time left × (difficulty + 1) × MultiList),
-    // scaled so that a perfect game gives MaxScore, then the total is multiplied by the accuracy
+    // Score of a perfect game (every question solved at once, no wrong answer) at x1, whatever the length:
+    // × MultiList = 500 on Easy, 10,000 on Asian. A right answer = the single player points (AnswerPoints in quick-math.js)
+    // scaled to that, then the total is multiplied by the accuracy
     MaxScore: 1000
 }
 

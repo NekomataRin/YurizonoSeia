@@ -3,7 +3,19 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.7.1 (heh.)
+> v1.8.0 (heh.)
+
+## Changelog - v1.8.0
+
+`/quick-math` has a new score scale: the multiplier of the difficulty counts for the whole score, in both modes.
+
+| Easy | Normal | Hard | Lunatic | Extra | Phantasm | Asian |
+|---|---|---|---|---|---|---|
+| x0.5 | x1 | x2 | x3.5 | x5 | x7.5 | x10 |
+
+- A right answer = (right answers with this one + 1 + part of the time left, 0 to 1) × the multiplier. Before, the multiplier only counted for the time part, so it was really x0.5 to x70 there and nothing for the rest
+- **Multiplayer**: a perfect game is 1,000 × the multiplier (500 on Easy, 10,000 on Asian) instead of 1,000 for every difficulty
+- **Single player**: a 2nd / 3rd attempt still only lowers the time part. Best scores made before this version stay in `/quick-math-top` with the old formula, `/quick-math-reset` starts the board again
 
 ## Changelog - v1.7.1
 

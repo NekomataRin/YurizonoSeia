@@ -270,15 +270,16 @@ function SetTime(Difficulty, att, lvl) {
     }
 }
 
-// Score multiplier: the original difficulty, less for each wrong attempt
-function AttemptsCalc(OriginalDiff, n) {
-    const Multi = QM.MultiList[QM.Difficulties.indexOf(OriginalDiff)]
-    switch (n) {
-        case 1: return Multi
-        case 2: return Multi * 1 / 3
-        case 3: return Multi * 1 / 6
-        default: return Multi * 0.0001
-    }
+const MultiOf = (Difficulty) => QM.MultiList[QM.Difficulties.indexOf(Difficulty)]
+
+/*
+Points of a right answer, the same in both modes: (right answers with this one + 1 + time left) × multiplier of the difficulty
+- left: part of the time that was left (0 - 1)
+- attempt: the 2nd / 3rd one only gets 1/3 / 1/6 of the time part
+*/
+const TimePart = [1, 1 / 3, 1 / 6]
+function AnswerPoints(Difficulty, correct, left, attempt = 1) {
+    return (correct + 1 + Math.min(Math.max(left, 0), 1) * (TimePart[attempt - 1] ?? 0)) * MultiOf(Difficulty)
 }
 
-module.exports = { CreateEqt, IsCorrect, SetTime, AttemptsCalc, OperandCount, Profile }
+module.exports = { CreateEqt, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, Profile }

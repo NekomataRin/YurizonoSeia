@@ -7,7 +7,7 @@ const Clock = require('../../Utils/clock')
 const Log = require('../../Utils/logger')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
-const { CreateEqt, IsCorrect } = require('./quick-math')
+const { CreateEqt, IsCorrect, MultiOf, AnswerPoints } = require('./quick-math')
 const { GameEmbed, Capital } = require('./quick-math-setup')
 const { RankingImage } = require('../Images/ranking')
 const { NameOf } = require('../Images/panels')
@@ -23,19 +23,18 @@ const AvatarSize = { extension: 'png', forceStatic: true, size: 128 }
 // Only messages that look like a number are answers ("12", "-3.5", "3,75", ".5"), the rest is chat
 const LooksLikeAnswer = (text) => /^\s*[+-]?(\d+([.,]\d*)?|[.,]\d+)\s*$/.test(text)
 const Round = (n) => Math.round(n * 10) / 10
+// "1,234.5"
+const Show = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-// Single player score of a right answer (quick-math-solo.js), without the attempts part (that is the accuracy here).
-// correct = right answers of that player with this one, seconds = solving time, time = seconds per question
-function SeiaPoints(Difficulty, correct, seconds, time) {
-    const i = QM.Difficulties.indexOf(Difficulty), left = Math.min(Math.max(1 - seconds / time, 0), 1)
-    return correct + 1 + left * (i + 1) * QM.MultiList[i]
-}
+// Score of a perfect game: 500 on Easy, 1,000 on Normal... 10,000 on Asian
+const PerfectOf = (Difficulty) => QM.MaxScore * MultiOf(Difficulty)
 
-// The same points scaled to the game: all `questions` solved at once = MaxScore. Not rounded, before the accuracy
+// Single player points of a right answer (no attempts part, that is the accuracy here) scaled to the game: all `questions`
+// solved at once = PerfectOf. correct = right answers of that player with this one, seconds = solving time,
+// time = seconds per question. Not rounded, before the accuracy
 function PointsOf(Difficulty, questions, correct, seconds, time) {
-    const i = QM.Difficulties.indexOf(Difficulty)
-    const perfect = questions * (questions + 1) / 2 + questions + questions * (i + 1) * QM.MultiList[i]
-    return SeiaPoints(Difficulty, correct, seconds, time) * QM.MaxScore / perfect
+    const perfect = questions * (questions + 1) / 2 + questions * 2       // sum of the (correct + 1 + 1) at x1
+    return AnswerPoints(Difficulty, correct, 1 - seconds / time) * QM.MaxScore / perfect
 }
 
 // Players { correct, guesses, points, seconds } -> sorted [{ ...player, accuracy, score, average }]
@@ -102,8 +101,8 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
         ? `**Độ Khó** \`${Key}\` | **Thời Gian** \`${time}s\` | **Số Câu** \`${questions}\``
         : `**Difficulty** \`${Key}\` | **Time** \`${time}s\` | **Questions** \`${questions}\``
     const Notes = vi
-        ? `Chúc mọi người may mắn! Làm ơn **đừng** dùng các công cụ hỗ trợ tính toán như **máy tính, bot, A.I, v.v.** nhé\n> **Ghi chú:**\n> 1. Ai trong kênh này cũng chơi được: chỉ cần gõ đáp án vào chat (tối đa 2 chữ số thập phân, \`3,75\` hay \`3.75\` đều được).\n> 2. Người trả lời đúng đầu tiên sẽ ăn câu đó. Trả lời càng nhanh thì càng được nhiều điểm (ván hoàn hảo là \`${QM.MaxScore}\` điểm).\n> 3. Trả lời bao nhiêu lần cũng được, nhưng điểm sẽ được nhân với **độ chính xác** (số câu đúng / số lần trả lời). Tin nhắn không phải là số thì không tính.\n> 4. Chỉ chủ phòng mới bấm được **Bỏ qua** (câu tiếp theo) và **Dừng** (kết thúc ván).`
-        : `Good luck, everyone! Please **don't** use any calculation helpers like **calculators, bots, A.I., etc.**\n> **Notes:**\n> 1. Everyone in this channel can play: just type the answer in the chat (2 decimals at most, \`3,75\` or \`3.75\` both work).\n> 2. The first right answer takes the question. The faster you are, the more points you get (a perfect game is \`${QM.MaxScore}\` points).\n> 3. You can answer as often as you like, but your score is multiplied by your **accuracy** (right answers / answers). Messages that aren't a number don't count.\n> 4. Only the host can press **Skip** (next question) and **Stop** (end the game).`
+        ? `Chúc mọi người may mắn! Làm ơn **đừng** dùng các công cụ hỗ trợ tính toán như **máy tính, bot, A.I, v.v.** nhé\n> **Ghi chú:**\n> 1. Ai trong kênh này cũng chơi được: chỉ cần gõ đáp án vào chat (tối đa 2 chữ số thập phân, \`3,75\` hay \`3.75\` đều được).\n> 2. Người trả lời đúng đầu tiên sẽ ăn câu đó. Trả lời càng nhanh thì càng được nhiều điểm (ván hoàn hảo là \`${PerfectOf(difficulty).toLocaleString('en-US')}\` điểm).\n> 3. Trả lời bao nhiêu lần cũng được, nhưng điểm sẽ được nhân với **độ chính xác** (số câu đúng / số lần trả lời). Tin nhắn không phải là số thì không tính.\n> 4. Chỉ chủ phòng mới bấm được **Bỏ qua** (câu tiếp theo) và **Dừng** (kết thúc ván).`
+        : `Good luck, everyone! Please **don't** use any calculation helpers like **calculators, bots, A.I., etc.**\n> **Notes:**\n> 1. Everyone in this channel can play: just type the answer in the chat (2 decimals at most, \`3,75\` or \`3.75\` both work).\n> 2. The first right answer takes the question. The faster you are, the more points you get (a perfect game is \`${PerfectOf(difficulty).toLocaleString('en-US')}\` points).\n> 3. You can answer as often as you like, but your score is multiplied by your **accuracy** (right answers / answers). Messages that aren't a number don't count.\n> 4. Only the host can press **Skip** (next question) and **Stop** (end the game).`
 
     //The setup card (Components V2) becomes the start of the game
     await interaction.editReply(V2({ embeds: [Embed(`▸ **${vi ? 'Chủ phòng' : 'Host'}:** ${interaction.user}\n${Settings}\n\n${Notes}`)], ...quiet }))
@@ -142,7 +141,7 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
             const points = PointsOf(difficulty, questions, p.correct, seconds, time)
             p.points += points
             p.seconds += seconds
-            result = [vi ? 'Chính xác!' : 'That\'s right!', Info, `> **${vi ? 'Người giải' : 'Solved by'}** <@${p.id}> \`+${points.toFixed(1)}\``, `> **${vi ? 'Thời Gian Giải' : 'Solving Time'}** \`${seconds.toFixed(2)}s\``]
+            result = [vi ? 'Chính xác!' : 'That\'s right!', Info, `> **${vi ? 'Người giải' : 'Solved by'}** <@${p.id}> \`+${Show(points)}\``, `> **${vi ? 'Thời Gian Giải' : 'Solving Time'}** \`${seconds.toFixed(2)}s\``]
         } else {
             const why = (end.stop)
                 ? (vi ? 'Chủ phòng đã dừng ván chơi ở đây.' : 'The host stopped the game here.')
@@ -159,7 +158,7 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
         await Edit(message, V2({
             embeds: [Embed([
                 ...result, `\`\`\`js\n${Eqt.Text} = ${Eqt.Answer}\`\`\``,
-                ...((top.length) ? top.map((p, i) => `\`#${i + 1}\` <@${p.id}> **${p.score.toFixed(1)}**`) : [])
+                ...((top.length) ? top.map((p, i) => `\`#${i + 1}\` <@${p.id}> **${Show(p.score)}**`) : [])
             ].join('\n'), color)],
             ...quiet
         }))
@@ -186,16 +185,16 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
                 ? `giải ${p.correct} / ${played} câu${(p.average === null) ? '' : `  ·  trung bình ${p.average.toFixed(2)}s`}`
                 : `${p.correct} / ${played} solved${(p.average === null) ? '' : `  ·  ${p.average.toFixed(2)}s on average`}`,
             stat: { label: `${vi ? 'Chính xác' : 'Accuracy'} ${p.correct} / ${p.guesses}`, value: `${Math.round(p.accuracy * 100)}%`, ratio: p.accuracy },
-            score: p.score.toFixed(1)
+            score: Show(p.score)
         }))
         picture = await RankingImage({ rows, title: 'Quick Math', vi, more: Math.max(ranking.length - 10, 0), file: 'quick-math-ranking.jpg' })
     } catch (err) {
         Log.Error('/quick-math multiplayer: ranking picture failed:', err)
     }
-    const list = (picture) ? '' : `\n\n${ranking.slice(0, 10).map((p, i) => `\`#${i + 1}\` <@${p.id}> **${p.score.toFixed(1)}** (${p.correct}/${p.guesses})`).join('\n')}`
+    const list = (picture) ? '' : `\n\n${ranking.slice(0, 10).map((p, i) => `\`#${i + 1}\` <@${p.id}> **${Show(p.score)}** (${p.correct}/${p.guesses})`).join('\n')}`
     const Final = Embed(`${best}\n## ${vi ? 'Bảng Xếp Hạng' : 'Final Ranking'}${head}${list}`, 'Gold')
     if (picture) Final.setImage(picture[1])
     await Send({ embeds: [Final], files: (picture) ? [picture[0]] : [], ...quiet })
 }
 
-module.exports = { PlayRoom, SeiaPoints, PointsOf, Ranking }
+module.exports = { PlayRoom, PerfectOf, PointsOf, Ranking }
