@@ -3,11 +3,16 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.9.3 (heh.)
+> v1.9.4 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.9.4
+
+- Fixed: the `version` option of `/changelog` found nothing for `v1.9.2`, even though its own list shows the versions that way. Now `v1.9.2`, `V1.9.2` and spaces around it work
+- A short version like `1.9` opens the newest `1.9.x`
 
 ## Changelog - v1.9.3
 

@@ -2,7 +2,7 @@ const { SlashCommandBuilder, EmbedBuilder, AttachmentBuilder, ActionRowBuilder, 
 const fs = require('fs')
 const path = require('path')
 
-const { SeiaEmbed, Footer } = require('../../Utils/embed')
+const { SeiaEmbed, Footer, Cut } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
 const Config = require('../../Utils/config')
 const BotOwner = require('../../Utils/owners')
@@ -11,6 +11,17 @@ const { Changelogs, Versions } = require('../../Assets/Changelog')
 const Artists = require('../../Assets/Changelog/artists')
 const { version: CurrentVersion } = require('../../package.json')
 const { V2 } = require('../../Utils/container')
+
+// A version typed by hand, like the names of the list or not: "v1.9.2", " V1.9 ", "1.9."
+const Clean = (typed) => String(typed ?? '').trim().toLowerCase().replace(/^v\s*/, '').replace(/\.+$/, '')
+// Suggestions while typing (newest first)
+const Matching = (typed) => Versions.filter(v => v.startsWith(Clean(typed)))
+// The version to show: nothing typed = the current one, the exact one, else the newest of "1.9" (1.9.x, never 1.10.0). undefined = none
+function FindVersion(typed) {
+    const q = Clean(typed)
+    if (!q) return (Changelogs[CurrentVersion]) ? CurrentVersion : Versions[0]
+    return Versions.find(v => v === q) ?? Versions.find(v => v.startsWith(`${q}.`))
+}
 
 // Discord allows 6000 characters per message (all embeds together), keep some room
 const MAX_EMBED = 5800
@@ -79,8 +90,7 @@ module.exports = {
                 .setRequired(false)),
 
     async autocomplete(interaction) {
-        const focusedValue = interaction.options.getFocused()
-        await interaction.respond(Versions.filter(v => v.startsWith(focusedValue)).slice(0, 25).map(v => ({ name: `v${v}`, value: v })))
+        await interaction.respond(Matching(interaction.options.getFocused()).slice(0, 25).map(v => ({ name: `v${v}`, value: v })))
     },
 
     async execute(interaction) {
@@ -91,13 +101,13 @@ module.exports = {
         if (!LangKey) return
         const vi = (LangKey === 'vi')
 
-        const version = interaction.options.getString('version') || (Changelogs[CurrentVersion] ? CurrentVersion : Versions[0])
+        const typed = interaction.options.getString('version'), version = FindVersion(typed)
         const Data = Changelogs[version]
         if (!Data) {
             return interaction.editReply({
                 embeds: [SeiaEmbed(interaction, 'Red')
                     .setTitle(`<:seiaconcerned:1244128341540208793> • ${vi ? 'Không tìm thấy changelog' : 'Changelog not found'}`)
-                    .setDescription(`<:seiaehem:1244128370669650060> • ${vi ? `Không có changelog cho \`${version}\`... Hiện có` : `There is no changelog for \`${version}\`... Available`}: ${Versions.map(v => `\`${v}\``).join(', ') || 'none'}`)]
+                    .setDescription(`<:seiaehem:1244128370669650060> • ${vi ? `Không có changelog cho \`${Cut(typed, 30)}\`... Hiện có` : `There is no changelog for \`${Cut(typed, 30)}\`... Available`}: ${Versions.map(v => `\`${v}\``).join(', ') || 'none'}`)]
             })
         }
 
@@ -162,5 +172,5 @@ module.exports = {
         }))
     },
 
-    BuildMessages
+    BuildMessages, Matching, FindVersion
 }
