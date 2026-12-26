@@ -9,13 +9,15 @@ const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
 const { CreateEqt, IsCorrect, MultiOf, AnswerPoints } = require('./quick-math')
 const { GameEmbed, Capital } = require('./quick-math-setup')
+const { StartGame, Sender } = require('./running-games')
 const { RankingImage } = require('../Images/ranking')
 const { NameOf } = require('../Images/panels')
 
 /*
 /quick-math mode:Multiplayer, the same rules as Iochi Mari's /song-guess multiplayer:
 everyone in the channel types answers, the first right one takes the question. The difficulty never goes up (level 1).
-Nothing is saved: the ranking is only shown at the end (a picture, plain panels).
+The ranking is only shown at the end (a picture, plain panels), nothing of it is saved. While the game runs a copy is kept in the
+database (running-games.js): when something breaks or Seia is closed, the ranking so far is still shown (SettleRoom after a restart).
 */
 const QUIET = 3             // questions in a row without any answer: everyone left, the game stops
 const PAUSE = 3500          // ms between two questions
@@ -79,12 +81,51 @@ function WaitRoom(interaction, message, { time, Eqt, ignore, onGuess }) {
     })
 }
 
+/*
+The final ranking -> { embeds, files }, null when nobody answered. Also for a game that was cut short.
+done = finished questions, ending = why it stopped early, picture: false = as text (quicker, Seia is being closed)
+*/
+async function FinalMessage(interaction, LangKey, { difficulty, questions, done, players, ending = null, picture = true }) {
+    const vi = (LangKey === 'vi'), Key = Capital(difficulty), ranking = Ranking(players)
+    const Embed = (desc, color) => GameEmbed(interaction, difficulty, desc, color)
+    const head = vi
+        ? `\n▸ **Chủ phòng:** ${interaction.user}\n▸ **Độ Khó:** \`${Key}\`\n▸ **Số Câu:** \`${done}/${questions}\`${(ending) ? ` (${ending})` : ''}\n▸ **Người Chơi:** \`${ranking.length}\``
+        : `\n▸ **Host:** ${interaction.user}\n▸ **Difficulty:** \`${Key}\`\n▸ **Questions:** \`${done}/${questions}\`${(ending) ? ` (${ending})` : ''}\n▸ **Players:** \`${ranking.length}\``
+    if (!ranking.length) return { embeds: [Embed(`${vi ? 'Lần này chẳng ai trả lời cả... Đợi mọi người đông đủ rồi mình chơi lại nhé!' : 'Nobody answered this time... Let\'s play again when everyone is here!'}${head}`, 'Grey')], files: [] }
+
+    const best = (ranking[0].score > 0)
+        ? (vi ? `Chúc mừng <@${ranking[0].id}>! Cảm ơn mọi người đã chơi nha~` : `Congratulations, <@${ranking[0].id}>! Thank you all for playing~`)
+        : (vi ? 'Ván này khó thật đấy... Cảm ơn mọi người đã chơi nha~' : 'What a difficult game... Thank you all for playing~')
+    let image = null
+    if (picture) try {
+        const rows = ranking.slice(0, 10).map((p, i) => ({
+            rank: i + 1, name: p.name, avatarUrl: p.avatarUrl,
+            sub: vi
+                ? `giải ${p.correct} / ${done} câu${(p.average === null) ? '' : `  ·  trung bình ${p.average.toFixed(2)}s`}`
+                : `${p.correct} / ${done} solved${(p.average === null) ? '' : `  ·  ${p.average.toFixed(2)}s on average`}`,
+            stat: { label: `${vi ? 'Chính xác' : 'Accuracy'} ${p.correct} / ${p.guesses}`, value: `${Math.round(p.accuracy * 100)}%`, ratio: p.accuracy },
+            score: Show(p.score)
+        }))
+        image = await RankingImage({ rows, title: 'Quick Math', vi, more: Math.max(ranking.length - 10, 0), file: 'quick-math-ranking.jpg' })
+    } catch (err) {
+        Log.Error('/quick-math multiplayer: ranking picture failed:', err)
+    }
+    const list = (image) ? '' : `\n\n${ranking.slice(0, 10).map((p, i) => `\`#${i + 1}\` <@${p.id}> **${Show(p.score)}** (${p.correct}/${p.guesses})`).join('\n')}`
+    const Final = Embed(`${best}\n## ${vi ? 'Bảng Xếp Hạng' : 'Final Ranking'}${head}${list}`, 'Gold')
+    if (image) Final.setImage(image[1])
+    return { embeds: [Final], files: (image) ? [image[0]] : [] }
+}
+
+// Why a game was cut short, and the question that was being asked then (its buttons go away)
+// (every question finished = nothing was cut short, only the ranking was still missing)
+const ClosedText = (vi, done, questions) => (done >= questions) ? null : vi ? `ván bị gián đoạn ở câu ${done + 1}, em bị tắt giữa chừng` : `cut short at question ${done + 1}, I was closed in the middle of it`
+const ClosedQuestion = (interaction, vi, difficulty) => V2({ embeds: [GameEmbed(interaction, difficulty, vi ? 'Ván bị gián đoạn ở câu này, em xin lỗi mọi người...' : 'The game was cut short at this question, I\'m sorry, everyone...', 'Grey')], allowedMentions: { parse: [] } })
+
 // setup = { difficulty, time, questions }, ignore(userId) = true for players busy with a single player game in this channel
 async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, ignore = () => false) {
     const vi = (LangKey === 'vi'), Key = Capital(difficulty)
     const quiet = { allowedMentions: { parse: [] } }        //names are shown, nobody gets pinged
-    // Follow-ups stop working after 15 minutes, long games continue as normal messages
-    const Send = async (payload) => interaction.followUp(payload).catch(() => interaction.channel.send(payload))
+    const Send = Sender(interaction)
     const Edit = (message, payload) => message.edit(payload).catch((err) => Log.Error('/quick-math multiplayer: edit refused:', err.message))
     const Embed = (desc, color) => GameEmbed(interaction, difficulty, desc, color)
 
@@ -104,12 +145,23 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
         ? `Chúc mọi người may mắn! Làm ơn **đừng** dùng các công cụ hỗ trợ tính toán như **máy tính, bot, A.I, v.v.** nhé\n> **Ghi chú:**\n> 1. Ai trong kênh này cũng chơi được: chỉ cần gõ đáp án vào chat (tối đa 2 chữ số thập phân, \`3,75\` hay \`3.75\` đều được).\n> 2. Người trả lời đúng đầu tiên sẽ ăn câu đó. Trả lời càng nhanh thì càng được nhiều điểm (ván hoàn hảo là \`${PerfectOf(difficulty).toLocaleString('en-US')}\` điểm).\n> 3. Trả lời bao nhiêu lần cũng được, nhưng điểm sẽ được nhân với **độ chính xác** (số câu đúng / số lần trả lời). Tin nhắn không phải là số thì không tính.\n> 4. Chỉ chủ phòng mới bấm được **Bỏ qua** (câu tiếp theo) và **Dừng** (kết thúc ván).`
         : `Good luck, everyone! Please **don't** use any calculation helpers like **calculators, bots, A.I., etc.**\n> **Notes:**\n> 1. Everyone in this channel can play: just type the answer in the chat (2 decimals at most, \`3,75\` or \`3.75\` both work).\n> 2. The first right answer takes the question. The faster you are, the more points you get (a perfect game is \`${PerfectOf(difficulty).toLocaleString('en-US')}\` points).\n> 3. You can answer as often as you like, but your score is multiplied by your **accuracy** (right answers / answers). Messages that aren't a number don't count.\n> 4. Only the host can press **Skip** (next question) and **Stop** (end the game).`
 
+    let played = 0, done = 0, silent = 0, ending = null, broken = false, over = false, asking = false, message = null
+    const Copy = () => ({ MessageID: message?.id ?? null, Data: { difficulty, questions, done, asking, players: [...players.values()].map(p => ({ ...p })) } })
+    //Seia is being closed: the ranking so far, as text to be quick. Not sent in time = the copy stays, SettleRoom does it at the next start
+    const Interrupted = async () => {
+        if (over) return
+        over = true
+        const Question = (asking) ? message?.edit(ClosedQuestion(interaction, vi, difficulty)).catch(() => {}) : null
+        if (players.size) await Send({ ...await FinalMessage(interaction, LangKey, { difficulty, questions, done, players: players.values(), ending: ClosedText(vi, done, questions), picture: false }), ...quiet })
+        await Promise.all([Question, game.End()])
+    }
+    const game = StartGame(interaction.id, { Kind: 'room', GuildID: interaction.guild.id, ChannelID: interaction.channel.id, UserID: interaction.user.id, LangKey }, Interrupted)
+
     //The setup card (Components V2) becomes the start of the game
     await interaction.editReply(V2({ embeds: [Embed(`▸ **${vi ? 'Chủ phòng' : 'Host'}:** ${interaction.user}\n${Settings}\n\n${Notes}`)], ...quiet }))
     await wait(5000)
 
-    let played = 0, silent = 0, ending = null
-    while (played < questions && !ending) {
+    while (played < questions && !ending && !over) try {
         const Eqt = CreateEqt(1, difficulty)
         played++
         const Info = vi ? `**Độ Khó** \`${Key}\`\n> **Câu** \`${played}/${questions}\`` : `**Difficulty** \`${Key}\`\n> **Question** \`${played}/${questions}\``
@@ -117,11 +169,13 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
             new ButtonBuilder().setCustomId('qm-room:skip').setLabel(vi ? '| Bỏ qua' : '| Skip').setEmoji('1086297678624854077').setStyle(ButtonStyle.Secondary),
             new ButtonBuilder().setCustomId('qm-room:stop').setLabel(vi ? '| Dừng' : '| Stop').setEmoji('1519644173118996550').setStyle(ButtonStyle.Secondary)
         )]
-        const message = await Send(V2({
+        message = await Send(V2({
             embeds: [Embed(`${vi ? 'Mọi người ơi, kết quả của phép tính này là bao nhiêu? Gõ đáp án vào chat nhé!' : 'What\'s the answer, everyone? Type it in the chat!'}\n${Info}\n> **${vi ? 'Hết giờ' : 'Time is up'}** <t:${Math.floor(Clock.Now() / 1000) + time}:R>\n\`\`\`js\n${Eqt.Text}\`\`\``)],
             components: rows, ...quiet
         }))
         const start = message.createdTimestamp ?? Clock.Now()
+        asking = true
+        game.Save(Copy())
 
         let guessed = false
         const end = await WaitRoom(interaction, message, {
@@ -134,6 +188,9 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
             }
         })
 
+        if (over) return
+        asking = false
+        done++
         let result, color
         if (end.winner) {
             //Both times come from Discord (question posted -> answer sent), so a wrong phone clock can't skew them
@@ -150,6 +207,7 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
             result = [why, Info]
             color = 'Grey'
         }
+        game.Save(Copy())
         silent = (guessed || end.skip) ? 0 : silent + 1
         if (end.stop) ending = vi ? 'chủ phòng đã dừng' : 'stopped by the host'
         else if (silent >= QUIET && played < questions) ending = vi ? `không ai trả lời suốt ${QUIET} câu` : `nobody answered for ${QUIET} questions`
@@ -163,38 +221,36 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
             ...quiet
         }))
         if (played < questions && !ending) await wait(PAUSE)
-    }
-
-    await SetCooldown(interaction.user.id, 'QuickMath', Clock.Now() + QM.Cooldown)
-    const ranking = Ranking(players.values())
-    const head = vi
-        ? `\n▸ **Chủ phòng:** ${interaction.user}\n▸ **Độ Khó:** \`${Key}\`\n▸ **Số Câu:** \`${played}/${questions}\`${(ending) ? ` (${ending})` : ''}\n▸ **Người Chơi:** \`${ranking.length}\``
-        : `\n▸ **Host:** ${interaction.user}\n▸ **Difficulty:** \`${Key}\`\n▸ **Questions:** \`${played}/${questions}\`${(ending) ? ` (${ending})` : ''}\n▸ **Players:** \`${ranking.length}\``
-    if (!ranking.length) {
-        return void await Send({ embeds: [Embed(`${vi ? 'Lần này chẳng ai trả lời cả... Đợi mọi người đông đủ rồi mình chơi lại nhé!' : 'Nobody answered this time... Let\'s play again when everyone is here!'}${head}`, 'Grey')], ...quiet })
-    }
-
-    const best = (ranking[0].score > 0)
-        ? (vi ? `Chúc mừng <@${ranking[0].id}>! Cảm ơn mọi người đã chơi nha~` : `Congratulations, <@${ranking[0].id}>! Thank you all for playing~`)
-        : (vi ? 'Ván này khó thật đấy... Cảm ơn mọi người đã chơi nha~' : 'What a difficult game... Thank you all for playing~')
-    let picture = null
-    try {
-        const rows = ranking.slice(0, 10).map((p, i) => ({
-            rank: i + 1, name: p.name, avatarUrl: p.avatarUrl,
-            sub: vi
-                ? `giải ${p.correct} / ${played} câu${(p.average === null) ? '' : `  ·  trung bình ${p.average.toFixed(2)}s`}`
-                : `${p.correct} / ${played} solved${(p.average === null) ? '' : `  ·  ${p.average.toFixed(2)}s on average`}`,
-            stat: { label: `${vi ? 'Chính xác' : 'Accuracy'} ${p.correct} / ${p.guesses}`, value: `${Math.round(p.accuracy * 100)}%`, ratio: p.accuracy },
-            score: Show(p.score)
-        }))
-        picture = await RankingImage({ rows, title: 'Quick Math', vi, more: Math.max(ranking.length - 10, 0), file: 'quick-math-ranking.jpg' })
     } catch (err) {
-        Log.Error('/quick-math multiplayer: ranking picture failed:', err)
+        //Discord refuses the messages, or something broke: the players still get their ranking so far
+        Log.Error('/quick-math multiplayer stopped:', err)
+        broken = true
+        ending = vi ? `ván bị gián đoạn ở câu ${played}, có trục trặc nên em không chơi tiếp được` : `cut short at question ${played}, something broke and I couldn't go on`
     }
-    const list = (picture) ? '' : `\n\n${ranking.slice(0, 10).map((p, i) => `\`#${i + 1}\` <@${p.id}> **${Show(p.score)}** (${p.correct}/${p.guesses})`).join('\n')}`
-    const Final = Embed(`${best}\n## ${vi ? 'Bảng Xếp Hạng' : 'Final Ranking'}${head}${list}`, 'Gold')
-    if (picture) Final.setImage(picture[1])
-    await Send({ embeds: [Final], files: (picture) ? [picture[0]] : [], ...quiet })
+    if (over) return
+    over = true
+
+    //The result first, the database after. Can't be sent: it takes the place of the last question
+    const Final = await FinalMessage(interaction, LangKey, { difficulty, questions, done, players: players.values(), ending })
+    await Send({ ...Final, ...quiet }).catch(err => {
+        Log.Error('/quick-math multiplayer: ranking refused:', err.message)
+        return (message) ? Edit(message, V2({ ...Final, ...quiet })) : null
+    })
+    await Promise.all([
+        game.End(),
+        (broken) ? null : SetCooldown(interaction.user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err.message))
+    ])
 }
 
-module.exports = { PlayRoom, PerfectOf, PointsOf, Ranking }
+// A game Seia couldn't finish (doc of Database/Fun/running-game.js): the ranking so far in its channel (null = too old for one)
+async function SettleRoom(interaction, doc, channel) {
+    if (!channel) return
+    const vi = (doc.LangKey === 'vi'), { difficulty, questions, done, asking, players } = doc.Data
+    if (players.length) await channel.send({
+        ...await FinalMessage(interaction, doc.LangKey, { difficulty, questions, done, players, ending: ClosedText(vi, done, questions) }),
+        allowedMentions: { parse: [] }
+    })
+    if (asking && doc.MessageID) await channel.messages.edit(doc.MessageID, ClosedQuestion(interaction, vi, difficulty)).catch(() => {})
+}
+
+module.exports = { PlayRoom, SettleRoom, PerfectOf, PointsOf, Ranking }

@@ -3,11 +3,26 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.9.4 (heh.)
+> v1.10.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.10.0
+
+**Minigames don't lose results anymore**
+- `/quick-math`, both modes: a copy of the running game is kept in the database. When Seia is killed in the middle of it (battery, Android closing Termux), she gives the result so far at the next start: best score saved, message / ranking in the channel. Games are not resumed, they're timed
+- Closed with Ctrl + C, SIGTERM or a closed terminal: running games get their result first (5 seconds at most)
+- The result is shown before the database is touched; a write that fails is tried again in the background
+- Discord refuses a message: sent once more, then the game ends with the score so far instead of an apology only
+- Games cut short start no cooldown and ping nobody
+- `/game-2048`: the score of a saved game counts for `/game-2048-top` before **[New Game]** writes over it, moves are saved even when Discord refuses the edit, a slow database doesn't make the buttons wait
+
+**`/restart`** (first 2 owners)
+- Checks GitHub (`git`), downloads a new version (fast-forward only, local changes are never overwritten), runs `npm install` when the libraries changed or some are missing (a `git pull` by hand), tries the new code, then restarts and says what changed
+- A broken version, or a failed `npm install`: the code goes back to the version before and Seia stays up
+- With `pm2` (the phone) pm2 brings her back. Without it, `npm start` / `node index.js` now starts a small second process that does
 
 ## Changelog - v1.9.4
 

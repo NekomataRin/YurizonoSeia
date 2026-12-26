@@ -9,6 +9,7 @@ const Log = require('../../Utils/logger')
 const { Game2048, Game2048_Modes } = require('../../Functions/Fun/Game-2048/Game-2048')
 const Game2048Db = require('../../Database/Fun/game-2048')
 const Game2048Best = require('../../Database/Fun/game-2048-best')
+const { Track, Untrack, Writer, Persist } = require('../../Functions/Fun/running-games')
 const { V2 } = require('../../Utils/container')
 
 const BLANK = '1097172753985056859'
@@ -39,6 +40,16 @@ function createGameButtons(UndoUsed = true) {
     ]
 }
 
+// Best game of a mode (for /game-2048-top). true = new best score. Safe to run twice with the same game
+async function SaveBest({ guildID, userID }, { mode, score, tile, moves, date }) {
+    if (!(score > 0)) return false
+    const filter = { guildID, userID, mode }
+    const best = await Game2048Best.findOne(filter).lean()
+    if (best && best.score >= score) return false
+    await Game2048Best.updateOne(filter, { $set: { score, tile, moves, date } }, { upsert: true })
+    return true
+}
+
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('game-2048')
@@ -64,6 +75,12 @@ module.exports = {
         const DbFilter = { guildID: interaction.guild.id, userID: interaction.user.id }
         const GameData = await Game2048Db.findOne(DbFilter).lean()
         const Saved = (GameData?.gameStats?.lost === false) ? GameData.gameStats : null
+        //Seia may have been closed before that game could end: its score counts now, [New Game] writes over the save
+        if (GameData?.gameStats?.board?.current?.length) {
+            const { mode, scores, board, moveCount, timestamp } = GameData.gameStats
+            await SaveBest(DbFilter, { mode, score: scores?.current, tile: Math.max(...board.current.flat()), moves: moveCount, date: Number(timestamp) })
+                .catch(err => Log.Error('Game 2048 - cannot save best:', err.message))
+        }
         const SavedTime = (Saved) ? `<t:${Math.floor(Saved.timestamp / 1000)}> | <t:${Math.floor(Saved.timestamp / 1000)}:R>` : ''
 
         const MenuEmbed = SeiaEmbed(interaction, 'Grey')
@@ -105,8 +122,7 @@ module.exports = {
                 name: `► **${vi ? 'Điểm' : 'Score'}:** \`${Game.score}\` ► **${vi ? 'Số bước' : 'Moves'}:** \`${Game.moveCount}\``,
                 value: Game.ToString()
             })
-        const SaveGame = () => Game2048Db.updateOne(DbFilter, { $set: { gameStats: Game.Save() } }, { upsert: true })
-            .catch(err => Log.Error('Game 2048 - cannot save:', err.message))
+        const Saver = Writer('Game 2048', (gameStats) => Game2048Db.updateOne(DbFilter, { $set: { gameStats } }, { upsert: true }))
 
         const InputMessage = await interaction.editReply(V2({ embeds: [BoardEmbed()], components: createGameButtons(true) }))
         const collector = InputMessage.createMessageComponentCollector({
@@ -128,27 +144,25 @@ module.exports = {
                 if (!moved) return i.deferUpdate().catch(() => {})
 
                 collector.resetTimer()
-                await i.update(V2({ embeds: [BoardEmbed()], components: createGameButtons(Game.undoUsed) }))
-                await SaveGame()
+                //Saved in the background: a refused edit doesn't lose the move, a slow database doesn't make the buttons wait
+                Saver.Save(Game.Save())
+                const Board = V2({ embeds: [BoardEmbed()], components: createGameButtons(Game.undoUsed) })
+                await i.update(Board).catch(() => InputMessage.edit(Board)).catch(err => Log.Error('Game 2048: edit refused:', err.message))
                 if (Game.lost) collector.stop('lose')
             }).catch(err => Log.Error('Game 2048:', err))
         })
 
-        // Best game of this mode (for /game-2048-top). Returns true on a new best score
-        const SaveBest = async () => {
-            if (Game.score <= 0) return false
-            const filter = { guildID: interaction.guild.id, userID: interaction.user.id, mode: Game.mode }
-            const best = await Game2048Best.findOne(filter).lean()
-            if (best && best.score >= Game.score) return false
-            await Game2048Best.updateOne(filter, { $set: { score: Game.score, tile: Game.MaxTile(), moves: Game.moveCount, date: Clock.Now() } }, { upsert: true })
-            return true
-        }
+        //Seia is being closed: the game stops like with the quit button (it's saved after each move, [Load Game] goes on)
+        const Key = interaction.id
+        let Finished
+        const Done = new Promise(resolve => { Finished = resolve })
+        Track(Key, async () => {
+            collector.stop('closed')
+            await Done
+        })
 
         collector.on('end', async (_, reason) => {
             await queue
-            await SetCooldown(interaction.user.id, 'Game2048', Clock.Now() + cdtime).catch(() => {})
-            await SaveGame()
-            const NewBest = await SaveBest().catch(err => { Log.Error('Game 2048 - cannot save best:', err.message); return false })
 
             let reasonText
             switch (reason) {
@@ -161,17 +175,33 @@ module.exports = {
                     reasonText = vi ? 'Trò chơi kết thúc! Đây là kết quả ván của bạn\n> Hết nước đi rồi!' : 'Game Over! Here is your result of the game\n> No more valid moves!'
                     break
                 }
+                case 'closed': {
+                    if (Modeinfo.hidden) Game.showOnce = true
+                    reasonText = vi ? 'Đã lưu ván! Em bị tắt giữa chừng nên ván dừng ở đây.\n> Khi em quay lại, bạn mở `/game-2048` rồi bấm **[Chơi tiếp]** nhé.' : 'Game Saved! I\'m being closed, so the game stops here.\n> When I\'m back, use `/game-2048` and press **[Load Game]**.'
+                    break
+                }
                 default: {
                     if (Modeinfo.hidden) Game.showOnce = true
                     reasonText = vi ? 'Đã lưu ván! Đây là bàn cờ trước khi bạn rời đi.\n> Bạn đã không bấm gì quá lâu.' : 'Game Saved! Here is the saved board before you left.\n> You took too long to respond.'
                 }
             }
 
-            if (NewBest) reasonText += vi ? '\n> <a:LYG_Star:1084085189174632538> **Kỷ lục mới!** Xem bảng xếp hạng bằng `/game-2048-top`' : '\n> <a:LYG_Star:1084085189174632538> **New best score!** See the leaderboard with `/game-2048-top`'
-
-            //The interaction token only lasts 15 minutes, long games edit the message directly
-            const GameOver = V2({ embeds: [BoardEmbed('Grey', reasonText)] })
-            await interaction.editReply(GameOver).catch(() => InputMessage.edit(GameOver)).catch(() => {})
+            //The result first, the database after. The interaction token only lasts 15 minutes, long games edit the message directly
+            const GameOver = async (Note = '') => {
+                const payload = V2({ embeds: [BoardEmbed('Grey', reasonText + Note)] })
+                await interaction.editReply(payload).catch(() => InputMessage.edit(payload)).catch(() => {})
+            }
+            await GameOver()
+            Saver.Save(Game.Save())
+            const Result = { mode: Game.mode, score: Game.score, tile: Game.MaxTile(), moves: Game.moveCount, date: Clock.Now() }
+            const [saved] = await Promise.all([
+                Persist('Game 2048 best score', () => SaveBest(DbFilter, Result)),
+                (reason === 'closed') ? Saver.Idle() : null,
+                (reason === 'closed') ? null : SetCooldown(interaction.user.id, 'Game2048', Clock.Now() + cdtime).catch(() => {})
+            ])
+            if (saved?.value) await GameOver(vi ? '\n> <a:LYG_Star:1084085189174632538> **Kỷ lục mới!** Xem bảng xếp hạng bằng `/game-2048-top`' : '\n> <a:LYG_Star:1084085189174632538> **New best score!** See the leaderboard with `/game-2048-top`')
+            Untrack(Key)
+            Finished()
         })
     }
 }

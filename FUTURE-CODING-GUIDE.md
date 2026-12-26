@@ -28,7 +28,7 @@
 ## 1. Bot chạy thế nào
 
 ```
-npm start  (= node index.js)
+npm start  (= node index.js: một tiến trình nhỏ đứng canh, mở bot thật bên trong để /restart mở lại được; chạy bằng pm2 thì pm2 lo việc này)
   1. Nạp lệnh + event                     -> mọi file trong Commands/<Nhóm>/ và Events/<tên event>/
   2. Kết nối MongoDB (MONGO_URL)          -> rớt mạng thì thử lại mỗi 10 giây
   3. Database/migrate.js                  -> chạy các bước dọn dữ liệu 1 lần + tạo index cho mọi model đã nạp
@@ -227,6 +227,9 @@ Cả hai tự trả lời "Không đủ thẩm quyền" và chạy được cả
 - Muốn biết lệnh nào đang thuộc loại nào: mở `/help` (mỗi nhóm chia sẵn theo quyền), hoặc đọc nhãn đầu mô tả trong file lệnh.
 - **Đổi quyền một lệnh = sửa cả 2 chỗ**: nhãn trong mô tả (tiếng Anh + tiếng Việt) và hàm kiểm tra trong `execute`.
 - Role Mod của mỗi server khai báo trong `Utils/config.js` → `Roles[guildId].Mod`.
+
+### Minigame: không được làm mất kết quả
+Dùng `Functions/Fun/running-games.js`: hiện kết quả **trước** rồi mới ghi database (`Persist`), gửi tin bằng `Sender`, lưu ván đang chơi bằng `StartGame` (`Save` / `End`), và thêm cách chốt ván vào `Settlers` trong `settle-games.js`. Ván bị gián đoạn không tính cooldown, không ping ai. Xem `/quick-math` làm mẫu.
 
 ### 5.3 Lệnh xử lý một người khác (ban, warn...)
 Lệnh **thường** có ô chọn người dùng (rank, card, EXP...): gọi `if (await PickedBot(interaction, LangKey, user)) return` (`Utils/target.js`) ngay sau khi lấy `user`, để không nhận và không ghi dữ liệu cho bot. Chọn chính mình = để trống, mô tả ô ghi `- Default: yours` / `- Mặc định: của bạn`. Lệnh quản lí thì theo phần dưới.
@@ -560,6 +563,9 @@ node -e "console.log(require('./Assets/RankCards').RankCards.length,'cards')"
 ```
 - Thử lệnh mới ở kênh test trước (`ChangelogTest` trong config là kênh test sẵn có).
 - `DEBUG=true` trong `.env` để xem log chi tiết.
+- `node Handlers/self-check.js`: nạp thử toàn bộ bot như lúc khởi động (không cần Discord / database), lỗi thì báo và thoát mã 1. `/restart` cũng chạy bước này trước khi tắt.
+- Cập nhật bot trên điện thoại: push lên GitHub rồi dùng `/restart` (2 acc đầu trong `owners.js`). Máy có sửa đổi riêng trùng file thì bot không ghi đè, chỉ báo lý do. Thư viện mới hoặc còn thiếu thì `/restart` tự `npm install`.
+- Điện thoại chạy bằng **pm2**: `pm2 restart` chỉ chờ 1,6 giây rồi giết bot, nên mở bằng `pm2 start index.js --name seia --kill-timeout 8000` để kịp chốt ván minigame. Không dùng `--watch`: `/restart` tải code về là pm2 sẽ khởi động lại ngay giữa chừng.
 - Đổi gì trong database thật: **backup trước** (vd export collection trên MongoDB Atlas), chạy thử ở chế độ chỉ đọc trước khi ghi.
 
 ---

@@ -1,3 +1,8 @@
+// This process only watches over the real bot, started in a second one: that's what makes /restart possible (Utils/launcher.js).
+// pm2 does that job by itself
+const { Launch, PM2, PM2_KILL_MS } = require('./Utils/launcher')
+if (!PM2 && !process.env.SEIA_CHILD) return Launch(__filename)
+
 const path = require('node:path')
 const wait = require('node:timers/promises').setTimeout
 require('dotenv').config({ path: path.join(__dirname, '.env') })
@@ -9,6 +14,7 @@ const { ConnectDatabase } = require('./Database/connect')
 const { RunMigrations } = require('./Database/migrate')
 const { LoadCommands, RegisterCommands } = require('./Handlers/commandHandler')
 const eventHandler = require('./Handlers/eventHandler')
+const { StopGames } = require('./Functions/Fun/running-games')
 
 // Keep the bot alive no matter what (errors are logged instead of killing the process)
 process.on('unhandledRejection', (err) => Log.Error('Unhandled Rejection:', err))
@@ -60,12 +66,27 @@ async function Login() {
     process.exit(1)
 })
 
-// Ctrl + C (or Termux closing) -> log out cleanly
-async function Shutdown(signal) {
-    Log.Info(`${signal} received, shutting down...`)
+// Ctrl + C, or the terminal is closed (SIGHUP) -> the running minigames show their result (5 seconds at most), then log out cleanly.
+// npm and the launcher pass the same Ctrl + C on: only the first one counts. 10 seconds later the process ends no matter what.
+// code = exit code, RESTART (/restart) makes the launcher start her again. ms = time for the games: pm2 stop / restart kills her
+// 1.6 seconds later by default, what isn't done by then is settled at the next start
+const GAMES_MS = (PM2) ? Math.min(Math.max(PM2_KILL_MS - 600, 500), 5000) : 5000
+let closing = false
+async function Shutdown(signal, code = 0, ms = GAMES_MS) {
+    if (closing) return
+    closing = true
+    setTimeout(() => process.exit(code), 10000)
+    Log.Info(`${signal} shutting down...`)
+    await StopGames(ms).catch(err => Log.Error('Games not settled:', err.message))
     await client.destroy()
     await mongoose.disconnect().catch(() => {})
-    process.exit(0)
+    process.exit(code)
 }
-process.on('SIGINT', () => Shutdown('SIGINT'))
-process.on('SIGTERM', () => Shutdown('SIGTERM'))
+client.Shutdown = Shutdown
+process.on('SIGINT', () => Shutdown('SIGINT received,'))
+process.on('SIGTERM', () => Shutdown('SIGTERM received,'))
+process.on('SIGHUP', () => Shutdown('SIGHUP received,'))
+// The launcher was killed: nobody could stop this process anymore. (With pm2 she goes on without it)
+if (process.env.SEIA_CHILD) process.on('disconnect', () => Shutdown('Launcher closed,'))
+// A closed terminal can't be written to anymore, that must not stop the shutdown
+for (const out of [process.stdout, process.stderr]) out.on('error', () => {})
