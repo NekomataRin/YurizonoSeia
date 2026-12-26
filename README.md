@@ -3,7 +3,12 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.8.0 (heh.)
+> v1.9.0 (heh.)
+
+## Changelog - v1.9.0
+
+- **`/background-owned scope:[Global]`**: every rank card a user has on all servers, split into "on this server" and "only on other servers" (their names aren't shown), and the card used by the global pictures with its art
+- `/background-owned` without `scope` still shows this server only
 
 ## Changelog - v1.8.0
 

@@ -68,6 +68,15 @@ function GlobalCard(Servers, docs) {
     return (Best) ? FindCard(Best.background) : NoCard
 }
 
+// Ranking documents of one user, for GlobalCard
+const CardDocsOf = (UserID) => Level.find({ UserID, GuildID: { $in: Object.keys(Guilds) } }).select('GuildID UserID background restrict').lean()
+
+// The card of one user on the global pictures, without their rank (works without any global EXP too)
+async function GlobalCardOf(UserID) {
+    const [Me, Docs] = await Promise.all([GlobalExp.findOne({ UserID }).select('-_id Servers').lean(), CardDocsOf(UserID)])
+    return GlobalCard(Me?.Servers, Docs)
+}
+
 // The global board, same order as a server board: higher total first, same total = whoever reached it first
 async function GlobalRanking() {
     const [Users, Docs] = await Promise.all([
@@ -86,7 +95,7 @@ async function GlobalRankOf(UserID) {
     const [Ahead, Tied, Docs] = await Promise.all([
         GlobalExp.countDocuments({ total: { $gt: Me.total } }),
         GlobalExp.find({ total: Me.total }).sort({ ReachedAt: 1, _id: 1 }).select('-_id UserID').lean(),
-        Level.find({ UserID, GuildID: { $in: Object.keys(Guilds) } }).select('GuildID UserID background restrict').lean()
+        CardDocsOf(UserID)
     ])
     return { Rank: Ahead + Math.max(Tied.findIndex(d => d.UserID === UserID), 0) + 1, total: Me.total, ...GlobalFromTotal(Me.total), card: GlobalCard(Me.Servers, Docs) }
 }
@@ -106,4 +115,4 @@ function MergeServers(docs) {
     return [...Users.values()]
 }
 
-module.exports = { AddGlobalExp, SetGlobalExp, MoveGlobalExp, ResetGlobalExp, GlobalRanking, GlobalRankOf, GlobalCard, MergeServers, ShareOut }
+module.exports = { AddGlobalExp, SetGlobalExp, MoveGlobalExp, ResetGlobalExp, GlobalRanking, GlobalRankOf, GlobalCard, GlobalCardOf, MergeServers, ShareOut }
