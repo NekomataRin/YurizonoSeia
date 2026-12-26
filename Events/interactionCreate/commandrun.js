@@ -4,6 +4,7 @@ const Clock = require('../../Utils/clock')
 const { BlockRestricted } = require('../../Functions/Moderation/restrict')
 const { SavedLanguage, LocaleLang } = require('../../Utils/language')
 const { V2 } = require('../../Utils/container')
+const { Report, ErrorLine } = require('../../Utils/report')
 
 module.exports = async (client, interaction) => {
     //Keeps Seia's clock in line with Discord's (cooldowns use it)
@@ -32,13 +33,15 @@ module.exports = async (client, interaction) => {
         if (await BlockRestricted(interaction)) return
         await command.execute(interaction)
     } catch (err) {
-        Log.Error(`Command /${interaction.commandName}:`, err)
+        const args = [`Command /${interaction.commandName}:`, err]
+        Log.Print(...args)
+        const bug = Report(args, { chat: false, context: interaction })
 
-        //Tell the user instead of leaving "Seia is thinking..." forever
+        //Tell the user instead of leaving "Seia is thinking..." forever, with the error in short
         const vi = ((await SavedLanguage(interaction.user.id).catch(() => null)) || LocaleLang(interaction)) === 'vi'
-        const content = (vi)
+        const content = `${(vi)
             ? '<a:SeiaMuted:1336385867136241705> Sensei... có lỗi gì đó khi chạy lệnh này rồi. Sensei thử lại sau nhé!'
-            : '<a:SeiaMuted:1336385867136241705> Sensei... something went wrong while running this command. Please try again later!'
+            : '<a:SeiaMuted:1336385867136241705> Sensei... something went wrong while running this command. Please try again later!'}\n${ErrorLine(vi, bug)}`
         //A message that already became a Components V2 box only accepts V2 edits
         if (interaction.deferred || interaction.replied) {
             await interaction.editReply({ content, embeds: [], components: [], files: [] })

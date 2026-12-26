@@ -3,11 +3,20 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.11.1 (heh.)
+> v1.12.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.12.0
+
+**Errors are told where they happen, and to the owner** (`Utils/report.js`, the same file as Iochi Mari's)
+- A command, button or menu that breaks gets one small line: a code + the error in short (`Error A7K2: DiscordAPIError[50013]: Missing Permissions`), hidden when the answer is hidden
+- The log channel (`Channels.ErrorLog`) gets the same code with the command and its options, who, where, and the lines of code. Nobody is pinged
+- Every bug counts: errors that were caught, errors nobody caught, and messages Discord refused because they were built wrong
+- Errors of normal messages (EXP...) and of background work only go to the log channel
+- The same error is told once in 10 minutes and counted after that. The token, database addresses, passwords and folders are never shown
 
 ## Changelog - v1.11.1
 

@@ -5,6 +5,8 @@ const Config = {
 
     Channels: {
         MessageLog: '1165537322943643678',
+        // Every bug, with the lines of code (Utils/report.js). null = only in the console
+        ErrorLog: '1165537322943643678',
         // Join / leave messages by guild ID, no entry = none. Welcome / Goodbye = channel ID, or its name
         // (case, accents, emojis and symbols don't matter). WelcomeNote / GoodbyeNote (optional) = line under the message
         MemberLog: {
