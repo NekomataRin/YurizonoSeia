@@ -210,7 +210,7 @@ Mô tả lệnh (cả tiếng Anh lẫn tiếng Việt) **bắt đầu bằng nh
 | `-Mod/Owner Only-` | Role Mod **hoặc** chủ bot | `RequireMod(interaction, LangKey, true)` | 🛡️ Mod / Owner |
 | `-Owner Only-` | Chủ bot (`Utils/owners.js`) | `RequireOwner(interaction, LangKey)` | 👑 Owner |
 
-Lệnh `-Owner Only-` đặt trong `Commands/Owner/`, `/help` xếp thành nhóm **Chủ bot** riêng (giống Mari). Riêng `/exp-set` và `/restart` chỉ 2 acc đầu trong `owners.js` dùng được: kiểm tra bằng `BotOwner.slice(0, 2).includes(id)`.
+Lệnh `-Owner Only-` đặt trong `Commands/Owner/`, `/help` xếp thành nhóm **Chủ bot** riêng (giống Mari). Riêng `/exp-set`, `/restart` và `/backup` chỉ 2 acc đầu trong `owners.js` dùng được: kiểm tra bằng `BotOwner.slice(0, 2).includes(id)`.
 
 ```js
 const { RequireMod, RequireOwner } = require('../../Functions/Moderation/mod')
@@ -567,7 +567,9 @@ node -e "console.log(require('./Assets/RankCards').RankCards.length,'cards')"
 - `node Handlers/self-check.js`: nạp thử toàn bộ bot như lúc khởi động (không cần Discord / database), lỗi thì báo và thoát mã 1. `/restart` cũng chạy bước này trước khi tắt.
 - Cập nhật bot trên điện thoại: push lên GitHub rồi dùng `/restart` (2 acc đầu trong `owners.js`). Máy có sửa đổi riêng trùng file thì bot không ghi đè, chỉ báo lý do. Thư viện mới hoặc còn thiếu thì `/restart` tự `npm install`.
 - Điện thoại chạy bằng **pm2**: `pm2 restart` chỉ chờ 1,6 giây rồi giết bot, nên mở bằng `pm2 start index.js --name seia --kill-timeout 8000` để kịp chốt ván minigame. Không dùng `--watch`: `/restart` tải code về là pm2 sẽ khởi động lại ngay giữa chừng.
-- Đổi gì trong database thật: **backup trước** (vd export collection trên MongoDB Atlas), chạy thử ở chế độ chỉ đọc trước khi ghi.
+- Đổi gì trong database thật: **backup trước** bằng `/backup`, chạy thử ở chế độ chỉ đọc trước khi ghi.
+- **Phục hồi dữ liệu**: tải file trong kênh sao lưu về (nhiều phần thì để chung một thư mục), `node Database/restore.js check <file>` để xem, rồi tắt bot và `node Database/restore.js restore <file>` (ghi vào `MONGO_LOCAL` trong `.env`, hoặc thêm địa chỉ database phía sau). Chỉ ghi vào database **trống**, có dữ liệu sẵn là từ chối.
+- **Database nằm ở đâu:** `.env` chỉ có `MONGO_URL` thì dùng cloud. Thêm `MONGO_LOCAL` thì lần khởi động tới Seia tự chuyển toàn bộ dữ liệu về MongoDB trên máy, đối chiếu từng document rồi mới dùng. Đã chuyển thì không quay lại cloud nữa (dữ liệu ở đó đã cũ). `Database/local.js` và `Database/archive.js` phải **giống hệt** bản của Mari, sửa một bên thì sửa cả hai.
 
 ---
 

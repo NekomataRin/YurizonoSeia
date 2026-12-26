@@ -1,16 +1,37 @@
+const path = require('path')
 const mongoose = require('mongoose')
 const wait = require('node:timers/promises').setTimeout
+const { ChooseDatabase } = require('./local')
 const Log = require('../Utils/logger')
 
 mongoose.set('strictQuery', true)
 // Indexes are built by Database/migrate.js after old data is cleaned up
 mongoose.set('autoIndex', false)
 
+// Gitignored. Remembers that the data of this machine is in its own database (see local.js)
+const MOVED_FILE = path.join(__dirname, '..', 'backups', 'mongo-local.json')
+
+/*
+The database to use: MONGO_URL (cloud), or MONGO_LOCAL when it's in .env = a MongoDB on this machine, where the data of MONGO_URL is
+moved first, once (local.js). When Seia must not start with it (old data...), she says why and waits: exiting would make pm2 start her
+again and again
+*/
+async function Choose() {
+    const { MongoClient, BSON } = mongoose.mongo
+    for (;;) {
+        try {
+            return await ChooseDatabase({ cloudUrl: process.env.MONGO_URL, localUrl: process.env.MONGO_LOCAL || null, file: MOVED_FILE, MongoClient, BSON, Log })
+        } catch (err) {
+            Log.Error(`Not starting with this database: ${err.message}`)
+            await wait(5 * 60 * 1000)
+        }
+    }
+}
+
 // Connects to MongoDB, retrying every 10s (phone network can drop at boot).
-// Returns false when MONGO_URL is missing.
+// Returns false when there's no database in .env (after the move, MONGO_LOCAL alone is enough).
 async function ConnectDatabase() {
-    const url = process.env.MONGO_URL
-    if (!url) {
+    if (!process.env.MONGO_URL && !process.env.MONGO_LOCAL) {
         Log.Warn('MONGO_URL is missing in .env, commands that need the database will not work!')
         return false
     }
@@ -19,10 +40,11 @@ async function ConnectDatabase() {
     mongoose.connection.on('reconnected', () => Log.Info('Database reconnected!'))
     mongoose.connection.on('error', (err) => Log.Error('Database error:', err.message))
 
+    const { url, where } = await Choose()
     for (let attempt = 1; ; attempt++) {
         try {
             await mongoose.connect(url, { serverSelectionTimeoutMS: 15000 })
-            Log.Info('Database, Check!')
+            Log.Info(`Database, Check! (${(where === 'local') ? 'on this machine' : 'cloud'})`)
             return true
         } catch (err) {
             Log.Error(`Database connection failed (attempt ${attempt}): ${err.message}. Retrying in 10s...`)

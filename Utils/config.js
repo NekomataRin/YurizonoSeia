@@ -41,6 +41,8 @@ const Config = {
             // All Factor - #tay-roi (same channel as its welcome / goodbye messages)
             '1466822964350812222': '1466822965596258518'
         },
+        // The whole database as a file, every day + /backup (Hoshino Assets, the owner's private server). null = no backups
+        Backup: '1586475726591234200',
         // Moderation log (/ban, /kick, /timeout, /warn...) by guild ID, no entry = no log
         ModLog: {
             // Lazy Gang (same channel as the message log)

@@ -3,11 +3,25 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.10.1 (heh.)
+> v1.11.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.11.0
+
+**Daily backups**
+- The whole database is sent as a file to a private channel (`Channels.Backup` in `Utils/config.js`) every 24 hours, counted from the last one. `/backup` (first 2 owners) makes one right away
+- Every document is copied exactly as the server stores it, with the indexes, in the layout of `mongodump`: `mongorestore` can read it without the bot
+- An empty database, or one that lost more than half of its documents, is never sent over silently: the owner is told in the channel instead (`/backup force:True` if it's right)
+- `node Database/restore.js check <file>` reads a backup, `restore <file>` puts it in an **empty** database and compares every document. A database with anything in it is refused
+
+**The database can live on the phone** (`MONGO_LOCAL` in `.env`, optional)
+- Without that line nothing changes: the cloud database of `MONGO_URL`, as before
+- With it, Seia moves all of her data to the MongoDB of this machine at her next start: every document byte for byte, with the indexes, compared before anything changes. The cloud keeps its copy, only a note (`MovedToLocal`) is added
+- Until the move is complete she keeps using the cloud. After it, never again: the data there is old. A bot on another machine, or a local database that lost its data, waits and says so instead of starting with the wrong data
+- The server itself (MongoDB 7.0, one for both bots) is installed with Iochi Mari's `src/Utils/mongodb-termux.sh` + `npm run localdb`, which prints the `MONGO_LOCAL` line for Seia
 
 ## Changelog - v1.10.1
 
