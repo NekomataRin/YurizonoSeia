@@ -3,11 +3,18 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.10.0 (heh.)
+> v1.10.1 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.10.1
+
+Fixes for what v1.10.0 missed (thanks to Iochi Mari's side for finding them):
+- `/quick-math`: without internet at the exact end of a game, the ranking (multiplayer) or the result (single player) was never shown. It's now sent by itself once the internet is back, the copy of the game stays until then
+- A finished game whose copy couldn't be deleted yet could be posted a second time after a reconnect
+- `/restart`: when something fails right after the new code was downloaded, the code goes back to the version before
 
 ## Changelog - v1.10.0
 

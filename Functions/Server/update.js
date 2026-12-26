@@ -38,7 +38,7 @@ Undo() (only when updated) goes back to the version before
 async function Update(Root = SEIA, Install = NpmInstall) {
     const Git = async (...args) => (await Run('git', args, { cwd: Root, timeout: 90 * 1000, maxBuffer: 1e7, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' } })).stdout.trim()
     const from = VersionOf(Root), Skipped = (why) => ({ state: 'skipped', from, to: from, commits: [], why })
-    let before
+    let Undo = null
     try {
         const branch = await Git('rev-parse', '--abbrev-ref', 'HEAD'), remote = `origin/${branch}`
         if (branch === 'HEAD') return Skipped('git: not on a branch')
@@ -54,10 +54,10 @@ async function Update(Root = SEIA, Install = NpmInstall) {
             await Git('checkout', 'HEAD', '--', LOCK)
             Log.Info(`Update: local changes of ${LOCK} put aside in backups/${file}`)
         }
-        before = await Git('rev-parse', 'HEAD')
+        const before = await Git('rev-parse', 'HEAD')
         await Git('merge', '--ff-only', remote)
         // --keep: refuses instead of losing anything local
-        const Undo = () => Git('reset', '--keep', before)
+        Undo = () => Git('reset', '--keep', before)
         if (Libraries(Root) !== libraries) {
             try {
                 await Install(Root)
@@ -70,6 +70,8 @@ async function Update(Root = SEIA, Install = NpmInstall) {
         return { state: 'updated', from, to: VersionOf(Root), commits, Undo }
     } catch (err) {
         Log.Error('Update failed:', err.message)
+        //The new code is already there but something after it failed (a broken lock file...): 'skipped' means the code didn't change
+        await Undo?.().catch(e => Log.Error('Update: cannot go back:', e.message))
         return Skipped((err.code === 'ENOENT') ? 'git isn\'t installed' : Why(err))
     }
 }

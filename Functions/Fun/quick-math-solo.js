@@ -6,7 +6,7 @@ const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
 const { CreateEqt, IsCorrect, SetTime, AnswerPoints } = require('./quick-math')
 const { GameEmbed, Capital } = require('./quick-math-setup')
-const { StartGame, Sender } = require('./running-games')
+const { StartGame, Sender, SendLate } = require('./running-games')
 const Log = require('../../Utils/logger')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 
@@ -56,6 +56,17 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
     let over = false, ReplyMsg = null, endedAt = null
     const State = () => ({ Difficulty: OriginalDiff, Level: level, Question: count + 1, Score: score })
     const Best = () => SaveBestScore({ GuildID: interaction.guild.id, UserID: interaction.user.id, GameKey: OfficialKey, Level: level, Score: score, Date: endedAt ??= Clock.Now() })
+    //What is left once the result was shown: the best score. No message went through (no internet): the result too, until it's sent.
+    //Result(NewBest) = the message
+    const Finish = (message, Result) => {
+        let NewBest = false, shown = !!message
+        return async () => {
+            NewBest = await Best() || NewBest
+            if (!shown) await SendLate(interaction.channel, Result(NewBest))
+            shown = true
+            return NewBest
+        }
+    }
     //The game can't go on: the score so far is shown, then saved
     const Interrupted = async (closed) => {
         if (over) return
@@ -65,7 +76,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
         const message = await Send(Shown()).catch(() => ReplyMsg?.edit(Shown())).catch(() => null)
         //Closed without having said anything: the copy stays, SettleSolo does it at the next start
         if (!message && closed) return
-        const saved = await game.End(Best)
+        const saved = await game.End(Finish(message, Shown))
         if (saved?.value) await message?.edit(Shown(true)).catch(() => {})
     }
     const game = StartGame(interaction.id, { Kind: 'solo', GuildID: interaction.guild.id, ChannelID: interaction.channel.id, UserID: interaction.user.id, LangKey }, () => Interrupted(true))
@@ -150,7 +161,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
                     //The result first, the database after: the best score (/quick-math-top) and the cooldown
                     const message = await ReplyMsg.edit(GameOver()).catch(() => Send(GameOver())).catch(() => null)
                     const [saved] = await Promise.all([
-                        game.End(Best),
+                        game.End(Finish(message, (NewBest) => GameOver((NewBest) ? BestLine(vi) : ''))),
                         SetCooldown(interaction.user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err.message))
                     ])
                     if (saved?.value) await message?.edit(GameOver(BestLine(vi))).catch(() => {})

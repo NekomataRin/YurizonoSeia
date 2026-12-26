@@ -77,8 +77,9 @@ function Writer(What, Write) {
 /*
 A /quick-math game with a copy in the database. Info = { Kind, GuildID, ChannelID, UserID, LangKey }
 - Save(state): the copy, see Writer
-- End(Before): no more writes, then Before() (saves the best score, must be safe to run twice) and the copy is deleted, in the same
-  queue: a late write can't bring a finished game back. -> like Persist, value = what Before returned
+- End(Before): no more writes, then Before() (saves the best score, sends a result that couldn't be shown; must be safe to run twice)
+  and the copy is deleted, in the same queue: a late write can't bring a finished game back. -> like Persist, value = what Before
+  returned. The game stays in `Running` until its copy is gone, so SettleGames never posts it a second time
 */
 function StartGame(Key, Info, Interrupt) {
     const { Save, Close } = Writer(`Game ${Key}`, (state) => RunningGame.updateOne({ Key }, { $set: { ...Info, ...state, SavedAt: Clock.Now() } }, { upsert: true }))
@@ -86,11 +87,11 @@ function StartGame(Key, Info, Interrupt) {
     return {
         Save,
         async End(Before = null) {
-            Untrack(Key)
             await Close()
             return Persist(`Game ${Key}`, async () => {
                 const value = await Before?.()
                 await RunningGame.deleteOne({ Key })
+                Untrack(Key)
                 return value
             })
         }
@@ -112,4 +113,13 @@ const Sender = (interaction) => async (payload) => interaction.followUp(payload)
         return interaction.channel.send(payload)
     })
 
-module.exports = { StartGame, StopGames, IsRunning, Track, Untrack, Writer, Persist, Sender }
+// Unknown channel, no access, no permission to write there: the message will never go through
+const NEVER = [10003, 50001, 50013]
+// A result that couldn't be shown yet (no internet). Throws when it's worth trying again later
+const SendLate = (channel, payload) => channel.send(payload).catch(err => {
+    if (!NEVER.includes(err.code)) throw err
+    Log.Warn(`Game result: Seia can't write in ${channel.id} anymore`)
+    return null
+})
+
+module.exports = { NEVER, SendLate, StartGame, StopGames, IsRunning, Track, Untrack, Writer, Persist, Sender }

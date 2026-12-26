@@ -1,15 +1,13 @@
 const RunningGame = require('../../Database/Fun/running-game')
 const Clock = require('../../Utils/clock')
 const Log = require('../../Utils/logger')
-const { IsRunning } = require('./running-games')
+const { IsRunning, NEVER } = require('./running-games')
 const { SettleSolo } = require('./quick-math-solo')
 const { SettleRoom } = require('./quick-math-room')
 
 const Settlers = { solo: SettleSolo, room: SettleRoom }
 // After this, nobody needs a message about the game anymore (a best score still counts)
 const TOO_OLD = 24 * 60 * 60 * 1000
-// Unknown channel, no access, no permission to write there: the message will never go through
-const NEVER = [10003, 50001, 50013]
 
 /*
 /quick-math games Seia left in the middle (killed, or closed too fast): their result is given now, they aren't resumed.

@@ -9,7 +9,7 @@ const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
 const { CreateEqt, IsCorrect, MultiOf, AnswerPoints } = require('./quick-math')
 const { GameEmbed, Capital } = require('./quick-math-setup')
-const { StartGame, Sender } = require('./running-games')
+const { StartGame, Sender, SendLate } = require('./running-games')
 const { RankingImage } = require('../Images/ranking')
 const { NameOf } = require('../Images/panels')
 
@@ -126,7 +126,8 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
     const vi = (LangKey === 'vi'), Key = Capital(difficulty)
     const quiet = { allowedMentions: { parse: [] } }        //names are shown, nobody gets pinged
     const Send = Sender(interaction)
-    const Edit = (message, payload) => message.edit(payload).catch((err) => Log.Error('/quick-math multiplayer: edit refused:', err.message))
+    // -> the message, undefined when it was refused
+    const Edit = (message, payload) => message.edit(payload).catch((err) => void Log.Error('/quick-math multiplayer: edit refused:', err.message))
     const Embed = (desc, color) => GameEmbed(interaction, difficulty, desc, color)
 
     const players = new Map()
@@ -230,14 +231,15 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
     if (over) return
     over = true
 
-    //The result first, the database after. Can't be sent: it takes the place of the last question
+    //The result first, the database after. Can't be sent: it takes the place of the last question.
+    //Nothing goes through (no internet): it's sent later, the copy of the game stays until then
     const Final = await FinalMessage(interaction, LangKey, { difficulty, questions, done, players: players.values(), ending })
-    await Send({ ...Final, ...quiet }).catch(err => {
+    const shown = await Send({ ...Final, ...quiet }).catch(err => {
         Log.Error('/quick-math multiplayer: ranking refused:', err.message)
         return (message) ? Edit(message, V2({ ...Final, ...quiet })) : null
     })
     await Promise.all([
-        game.End(),
+        game.End((shown) ? null : () => SendLate(interaction.channel, { ...Final, ...quiet })),
         (broken) ? null : SetCooldown(interaction.user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err.message))
     ])
 }
