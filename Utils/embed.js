@@ -13,7 +13,7 @@ const FooterIcons = [
 // Footer text + a random Seia icon (the year is read on every call, so it stays right after New Year)
 function Footer() {
     return {
-        text: `©${CreatedYear}-${new Date().getFullYear()} • Yurizono Seia ▸ LYG Code V2 by nekorin727`,
+        text: `©${CreatedYear}-${new Date().getFullYear()} • Yurizono Seia ▸ LYG Code V3 by nekorin727`,
         iconURL: FooterIcons[Math.floor(Math.random() * FooterIcons.length)]
     }
 }

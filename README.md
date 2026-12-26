@@ -3,11 +3,16 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.13.0 (heh.)
+> v1.13.1 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.13.1
+
+- The line under every message says `LYG Code V3`: the code was rewritten a while ago, V2 was the old one
+- `/announcement`: emojis pasted from a server Seia isn't in are reported to whoever posts it, the form says so too
 
 ## Changelog - v1.13.0
 
