@@ -15,16 +15,16 @@ const Genders = {
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('shiprate')
+        .setName('ship-rate')
         .setDescription('How well do 2 people match? (with their assumed genders)')
         .setDescriptionLocalizations({ vi: 'Xác định tỉ lệ hợp đôi giữa 2 người (và giới tính giả sử nhá)' })
         .addUserOption(option =>
-            option.setName('user1')
+            option.setName('user-1')
                 .setDescription('The first person')
                 .setDescriptionLocalizations({ vi: 'Người thứ nhất' })
                 .setRequired(true))
         .addUserOption(option =>
-            option.setName('user2')
+            option.setName('user-2')
                 .setDescription('The second person')
                 .setDescriptionLocalizations({ vi: 'Người thứ hai' })
                 .setRequired(true)),
@@ -36,8 +36,8 @@ module.exports = {
         if (!LangKey) return
         const vi = (LangKey === 'vi')
 
-        const user1 = interaction.options.getUser('user1')
-        const user2 = interaction.options.getUser('user2')
+        const user1 = interaction.options.getUser('user-1')
+        const user2 = interaction.options.getUser('user-2')
         const Title = `<:KayokoThinking:1262268455499862036> **${vi ? 'Kiểm tra mối quan hệ của hai người dùng nào đó...' : 'Checking the relationship of two users...'}**`
         const Note = vi ? '**Lưu ý:** Lệnh chỉ để cho vui, không có ý tứ nào nhá' : '**Note:** Just for fun, no hidden meaning!'
         const Embed = (color, desc) => SeiaEmbed(interaction, color).setTitle(Title).setDescription(`${desc}\n\n${Note}`)

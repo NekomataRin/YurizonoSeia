@@ -5,7 +5,7 @@ const Clock = require('../../Utils/clock')
 Pieces shared by the pictures drawn in the format of Iochi Mari's (/gacha-stats, /song-guess ranking), so both bots look the same:
 plain black ground (owner's choice: nothing fancy behind), panels with their top right + bottom left corners cut, outlined text,
 Oxanium for numbers, "<title>  ·  Yurizono Seia" + "Generated: <date>" at the bottom.
-Only /leaderboard (each player's rank card) and the welcome / goodbye card (Hifumi, Noa, Hoshino) put a picture in their panels. Used by /leaderboard, the /quick-math multiplayer ranking, /omikuji-stats, /howgay-stats and member-card.js.
+Only /leaderboard (each player's rank card) and the welcome / goodbye card (Hifumi, Noa, Hoshino) put a picture in their panels. Used by /leaderboard, the /quick-math multiplayer ranking, /omikuji-stats, /how-gay-stats and member-card.js.
 */
 const NUM_FONT = 'Oxanium, Ubuntu'
 // Panels are a bit lighter than the black ground so they stand out

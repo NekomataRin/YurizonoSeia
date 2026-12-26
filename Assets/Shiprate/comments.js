@@ -1,5 +1,5 @@
 /*
-/shiprate results: the first tier with rate <= Max is used, one of its comments is picked at random.
+/ship-rate results: the first tier with rate <= Max is used, one of its comments is picked at random.
 Emoji + color per tier. Add a comment = add a line in both languages.
 */
 const Tiers = [

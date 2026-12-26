@@ -3,7 +3,21 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.6.1 (heh.)
+> v1.6.2 (heh.)
+
+## Changelog - v1.6.2
+
+Command and option names of several words are all joined with `-` now. Only the names changed, the data is the same.
+
+| Old | New |
+|---|---|
+| `/howgay` | `/how-gay` |
+| `/howgay-stats` | `/how-gay-stats` |
+| `/howgay-stats-reset` | `/how-gay-stats-reset` |
+| `/checkalive` | `/check-alive` |
+| `/coinflip` | `/coin-flip` |
+| `/shiprate` (`user1`, `user2`) | `/ship-rate` (`user-1`, `user-2`) |
+| `/roll` (`minlimit`, `maxlimit`) | `/roll` (`min-limit`, `max-limit`) |
 
 ## Changelog - v1.6.1
 

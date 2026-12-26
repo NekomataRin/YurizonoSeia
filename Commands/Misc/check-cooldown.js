@@ -8,10 +8,10 @@ const { ActiveRestriction, UntilText } = require('../../Functions/Moderation/res
 
 // Cooldown field (Database/cooldown.js) -> commands it belongs to
 const Commands = [
-    ['HowGay', '/howgay'], ['Omikuji', '/omikuji'], ['QuickMath', '/quick-math'], ['Game2048', '/game-2048'],
-    ['MinigameTop', '/quick-math-top • /game-2048-top'], ['Coinflip', '/coinflip'], ['Dice', '/dice'], ['Shiprate', '/shiprate'],
+    ['HowGay', '/how-gay'], ['Omikuji', '/omikuji'], ['QuickMath', '/quick-math'], ['Game2048', '/game-2048'],
+    ['MinigameTop', '/quick-math-top • /game-2048-top'], ['Coinflip', '/coin-flip'], ['Dice', '/dice'], ['Shiprate', '/ship-rate'],
     ['Rank', '/rank'], ['Top', '/leaderboard'], ['Pick', '/pick'], ['Roll', '/roll'], ['NumberConvert', '/number-convert'],
-    ['CheckAlive', '/checkalive'], ['Avatar', '/avatar'], ['ServerInfo', '/server-info'], ['UserInfo', '/user-info']
+    ['CheckAlive', '/check-alive'], ['Avatar', '/avatar'], ['ServerInfo', '/server-info'], ['UserInfo', '/user-info']
 ]
 
 module.exports = {

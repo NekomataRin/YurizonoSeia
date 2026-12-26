@@ -193,6 +193,7 @@ Lưu ý: gợi ý chỉ là gợi ý, người dùng vẫn gõ được chữ b�
 ### 4.5 Đổi tên / xoá lệnh
 - Đổi `.setName(...)` + đổi tên file cho khớp (không bắt buộc nhưng dễ tìm). Lần khởi động sau lệnh cũ tự biến mất.
 - Tìm mọi chỗ nhắc tên cũ: `/help` tự cập nhật, nhưng câu chữ trong lệnh khác, changelog, README thì phải tự sửa. Tìm nhanh bằng VS Code: `Ctrl+Shift+F` gõ `/ten-cu`.
+- **Tên có nhiều từ thì nối bằng dấu `-`**, cả lệnh lẫn option: `/how-gay`, `/check-alive`, `min-limit`, `user-1`. Từ đơn thì viết liền (`/minigames`, `/leaderboard`). Tên file đặt giống tên lệnh.
 - Quy ước tên: lệnh cùng nhóm **chung tiền tố** để đứng cạnh nhau khi gõ `/` (vd `/background-...`, `/exp-...`), bản cho staff thêm `manage` / `reset`. Đổi tên lệnh người dùng đã quen thì ghi rõ "tên cũ → tên mới" trong changelog.
 
 ---
@@ -393,7 +394,7 @@ Seia vẫn chạy khi MongoDB rớt. Code kiểm tra trước khi Discord hết 
   ```js
   ModLog: { '900742301373042809': '1165537322943643678' }   // không có server nào = không ghi log ở đó
   ```
-- `Roles[guildId]`: `Mod` (danh sách role Mod), `Gay` / `GigaChad` (cho `/howgay`)...
+- `Roles[guildId]`: `Mod` (danh sách role Mod), `Gay` / `GigaChad` (cho `/how-gay`)...
 - `OwnerRoles[guildId]`: role chỉ owner được có (Typhoeus ở All Factor). **Seia không bao giờ tạo role ở Lazy Gang.**
 - Ghi chú tên role/kênh bằng comment bên cạnh ID để sau này đọc còn hiểu.
 
@@ -442,7 +443,7 @@ Card **mở khoá theo từng server**. Mod / owner dùng `/background-manage` (
 Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN] Rank card ...`, bot vẫn chạy.
 
 ### 10.4 Ảnh thống kê / bảng xếp hạng (`Functions/Images/`)
-`/leaderboard`, bảng xếp hạng cuối ván `/quick-math` nhiều người, `/omikuji-stats` và `/howgay-stats` vẽ ảnh **cùng format với Iochi Mari** (`/gacha-stats`, bảng xếp hạng `/song-guess`) cho đồng bộ:
+`/leaderboard`, bảng xếp hạng cuối ván `/quick-math` nhiều người, `/omikuji-stats` và `/how-gay-stats` vẽ ảnh **cùng format với Iochi Mari** (`/gacha-stats`, bảng xếp hạng `/song-guess`) cho đồng bộ:
 - **Nền đen trơn**, không vẽ gì phía sau. Chỉ `/leaderboard` mới lót **nền rank card** của từng người sau hàng của họ.
 - **Tin nhắn welcome / goodbye**: khai báo kênh ở `Channels.MemberLog` trong `Utils/config.js` theo guild ID (ID kênh, hoặc tên kênh như `'tay-roi'`). Nền là rank card, đổi ở `card` trong `Kinds` của `Functions/Images/member-card.js` (welcome `hifumi`, welcome back `noa`, goodbye `hoshino`); chọn card có mặt ở giữa hoặc bên phải vì avatar che bên trái.
 - **Font**: luôn viết `` `700 30px ${FONT}` `` (lấy `FONT` từ `Functions/getFont.js`), đừng ghi mỗi `Ubuntu`: điện thoại không có font hệ thống, chữ nào font không có sẽ thành ô vuông. Tên người dùng / server thì đưa qua `PlainName` (bỏ emoji, ký tự tàng hình) và chọn bằng `NameOf`. Thử trên Windows thì đặt biến môi trường `DISABLE_SYSTEM_FONTS_LOAD=1` cho giống điện thoại.
@@ -450,8 +451,8 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 - Mảnh dùng chung ở `Functions/Images/panels.js`: `panel`, `text` (chữ dài tự thu nhỏ rồi mới cắt), `number`, `bar`, `drawAvatar`, `Bright` (làm sáng màu quá tối trong config để đọc được trên nền đen).
 - Chữ trong ảnh theo ngôn ngữ người dùng, nhưng **kích thước ảnh không đổi theo ngôn ngữ** (chiều ngang cố định, chiều cao chỉ theo dữ liệu: số hàng, số case).
 - Ảnh lỗi (canvas hỏng...) thì lệnh tự trả lời bằng chữ như cũ, có dòng `[ERROR]` trong log.
-- Case đặc biệt `/howgay` hiện thành **hàng** như các Type (2 cột): thêm case mới chỉ là thêm 1 hàng, ảnh tự dài ra.
-- `/howgay-stats` của 1 người: **4 biểu đồ** = check đơn / check trung bình × 100 lần gần nhất / toàn bộ (trung bình, min, max + 1 hàng mỗi Type). Dữ liệu toàn bộ lưu ở `HowgayUser` (`SingleCounts`, `SingleSumTicks`, `SingleMin`, `SingleMax`, tương tự `Average...`); migration `v6` khởi tạo nó từ 100 lần gần nhất của mỗi người.
+- Case đặc biệt `/how-gay` hiện thành **hàng** như các Type (2 cột): thêm case mới chỉ là thêm 1 hàng, ảnh tự dài ra.
+- `/how-gay-stats` của 1 người: **4 biểu đồ** = check đơn / check trung bình × 100 lần gần nhất / toàn bộ (trung bình, min, max + 1 hàng mỗi Type). Dữ liệu toàn bộ lưu ở `HowgayUser` (`SingleCounts`, `SingleSumTicks`, `SingleMin`, `SingleMax`, tương tự `Average...`); migration `v6` khởi tạo nó từ 100 lần gần nhất của mỗi người.
 - Sửa ảnh xong: vẽ thử bằng dữ liệu giả (các hàm `Render...` không cần Discord / database), **cả tiếng Việt lẫn tiếng Anh**, mở ảnh ra xem.
 
 ---
@@ -460,11 +461,11 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 
 | Muốn | Sửa ở đâu |
 |---|---|
-| Thêm easter egg `/howgay` | `Assets/Howgay/special-cases.js`: key = kết quả **cắt** còn 1 chữ số thập phân, không làm tròn (`"72.7"` = 72.7000% → 72.7999%), + ảnh trong `Assets/Howgay/CaseImg/Special/NumberCases/`. Không cần sửa database |
-| Thêm người không check được `/howgay` | `Assets/Howgay/rejected.js`: ID người dùng + ảnh trong `CaseImg/Rejected/` + câu `en-US` / `vi`. Comment phía trên = tên hiển thị (@username) |
-| Câu nhận xét `/howgay` theo khoảng % | `Assets/Howgay/Texts/allcases.js` (tiếng Anh) + `allcases-vn.js` (tiếng Việt) |
+| Thêm easter egg `/how-gay` | `Assets/Howgay/special-cases.js`: key = kết quả **cắt** còn 1 chữ số thập phân, không làm tròn (`"72.7"` = 72.7000% → 72.7999%), + ảnh trong `Assets/Howgay/CaseImg/Special/NumberCases/`. Không cần sửa database |
+| Thêm người không check được `/how-gay` | `Assets/Howgay/rejected.js`: ID người dùng + ảnh trong `CaseImg/Rejected/` + câu `en-US` / `vi`. Comment phía trên = tên hiển thị (@username) |
+| Câu nhận xét `/how-gay` theo khoảng % | `Assets/Howgay/Texts/allcases.js` (tiếng Anh) + `allcases-vn.js` (tiếng Việt) |
 | Câu `/omikuji` | `Assets/Omikuji/Texts/cases.js` + `cases-vn.js`, cấu hình ở `Assets/Omikuji/config.js` |
-| Xoá thống kê omikuji / howgay | `/omikuji-stats-reset`, `/howgay-stats-reset` (Mod / owner): cả server, hoặc 1 người (`user`, tổng của server giữ nguyên). Luôn lưu backup JSON vào `backups/` trước khi xoá, backup lỗi thì không xoá. Logic chung ở `Functions/Fun/stats-reset.js` |
+| Xoá thống kê omikuji / howgay | `/omikuji-stats-reset`, `/how-gay-stats-reset` (Mod / owner): cả server, hoặc 1 người (`user`, tổng của server giữ nguyên). Luôn lưu backup JSON vào `backups/` trước khi xoá, backup lỗi thì không xoá. Logic chung ở `Functions/Fun/stats-reset.js` |
 | Thêm thẻ có ảnh `/omikuji` (SS, EX) | Ảnh vào `Image` + tên thẻ vào `Cards` trong `Assets/Omikuji/config.js` (cùng thứ tự với câu chữ). Ảnh `/omikuji-stats` tự hiện thẻ mới |
 | Độ khó / thời gian / hệ số điểm `/quick-math` | `Assets/QuickMath/config.js` (`Profiles`, `Timer`, `MultiList`...) |
 | `/quick-math` nhiều người | `Assets/QuickMath/config.js`: `Times` (thời gian mỗi câu chủ phòng chọn được), `Questions` (số câu), `DefaultQuestions`, `MaxScore` (điểm ván hoàn hảo = 1000), `Cooldown`. Cách tính điểm giống `/song-guess` của Mari: công thức chơi đơn, quy đổi để ván hoàn hảo = `MaxScore`, rồi nhân độ chính xác |

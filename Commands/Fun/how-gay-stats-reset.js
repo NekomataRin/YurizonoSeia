@@ -6,7 +6,7 @@ const { ResetStats } = require('../../Functions/Fun/stats-reset')
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('howgay-stats-reset')
+        .setName('how-gay-stats-reset')
         .setDescription('-Mod/Owner Only- Delete the howgay stats of this server or of one user (backup saved first)')
         .setDescriptionLocalizations({ vi: '-Mod/Owner Only- Xoá thống kê howgay của server hoặc của một người (có lưu backup trước)' })
         .addUserOption(option =>
@@ -20,6 +20,6 @@ module.exports = {
 
         const LangKey = await GetLanguage(interaction)
         if (!LangKey) return
-        await ResetStats(interaction, LangKey, { Name: 'howgay', Title: 'Howgay Stats', UserModel: HowgayUser, GuildModel: HowgayGuild })
+        await ResetStats(interaction, LangKey, { Name: 'how-gay', Title: 'Howgay Stats', UserModel: HowgayUser, GuildModel: HowgayGuild })
     }
 }

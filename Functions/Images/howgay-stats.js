@@ -6,7 +6,7 @@ const SpecialCases = require('../../Assets/Howgay/special-cases')
 const { SpecialDbKey } = require('../Fun/howgay')
 
 /*
-The /howgay-stats picture of a user or a server, in the same format as /omikuji-stats (Iochi Mari's /gacha-stats):
+The /how-gay-stats picture of a user or a server, in the same format as /omikuji-stats (Iochi Mari's /gacha-stats):
 header (avatar / server icon, name, 2 small lines, 3 numbers, the results as one bar split by range),
 then
 - user: 4 charts, one row per normal range each: single / average checks x the last 100 / all time (+ mean, min, max)
@@ -293,7 +293,7 @@ async function HowgayStatsImage({ data, name, avatarUrl, guildName = null, playe
             notes: [`${vi ? 'Người được check' : 'Checked users'}: ${P.Num(players)}`, `${vi ? 'Ra nhiều nhất' : 'Most common'}: ${most.name} (${(total ? counts[most.index] / total * 100 : 0).toFixed(1)}%)`]
         })
     }
-    return [new AttachmentBuilder(buffer, { name: 'howgay-stats.jpg' }), 'attachment://howgay-stats.jpg']
+    return [new AttachmentBuilder(buffer, { name: 'howgay-stats.jpg' }), 'attachment://how-gay-stats.jpg']
 }
 
 module.exports = { HowgayStatsImage, RenderUserStats, RenderServerStats, Ranges }

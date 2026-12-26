@@ -20,7 +20,7 @@ One-time data clean ups. Each step runs on startup until it succeeds once
 Old collections are only read, never deleted.
 */
 const Steps = [
-    // Merge duplicated rank documents + /howgay and /omikuji stats: old per-server arrays -> one document per user
+    // Merge duplicated rank documents + /how-gay and /omikuji stats: old per-server arrays -> one document per user
     { Key: 'v2-2026-10', Run: MigrateV2 },
     // /quick-math scores saved as text -> numbers (so they sort), /game-2048 saved games -> first best scores
     { Key: 'v3-2026-10-minigames', Run: MigrateV3 },
@@ -28,7 +28,7 @@ const Steps = [
     { Key: 'v4-2026-11-quickmath-guilds', Run: MigrateV4 },
     // Unlocked rank cards are per server now: the old shared lists go to the main server
     { Key: 'v5-2026-11-usercards-guilds', Run: MigrateV5 },
-    // /howgay all-time stats per user (count per range, sum, min, max): started from the 100 recent results of each kind
+    // /how-gay all-time stats per user (count per range, sum, min, max): started from the 100 recent results of each kind
     { Key: 'v6-2026-12-howgay-alltime', Run: MigrateV6 },
     // Global EXP is saved on its own now: it starts from the EXP every user has on the ranking servers
     { Key: 'v7-2026-12-global-exp', Run: MigrateV7 }
@@ -251,7 +251,7 @@ async function MigrateV5() {
     return { usercards: docs.length, users: byUser.size }
 }
 
-// /howgay all-time stats of each checked user, from what is kept: the 100 recent results of each kind (Single / Average).
+// /how-gay all-time stats of each checked user, from what is kept: the 100 recent results of each kind (Single / Average).
 // Exact for users with 100 checks of a kind or fewer; older results of busier users are gone. Only documents
 // without all-time stats are written, so a check made before this ran is never counted twice
 async function MigrateV6() {

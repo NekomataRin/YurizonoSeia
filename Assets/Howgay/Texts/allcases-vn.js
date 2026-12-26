@@ -1,4 +1,4 @@
-// /howgay comments of each normal range (Tiếng Việt). Case-N = range N in Assets/Howgay/config.js
+// /how-gay comments of each normal range (Tiếng Việt). Case-N = range N in Assets/Howgay/config.js
 const CasesVN = {
     "Case-0": [
         "Thế giới rung chuyển, cảm xúc dao động, nhưng đối với ngài? Vẫn *bất khả dao động*. #1f1e33 – sắc màu của **sự thuần khiết**, nguyên bản, thống trị. Ngài không chỉ né tránh tình yêu; ngài đã *vượt qua* nó. Người ta không yêu cậu; họ **quỳ trước** ngài. Một tượng đài **Giga Chad** sống động.\nGiờ thì *cúi đầu* đi. Một vị thần mới vừa **giáng thế**… và đó chính là **NGÀI**.",

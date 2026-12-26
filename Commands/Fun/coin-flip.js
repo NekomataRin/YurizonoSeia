@@ -20,7 +20,7 @@ function Flip() {
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('coinflip')
+        .setName('coin-flip')
         .setDescription('Flip a coin (3 possible results!)')
         .setDescriptionLocalizations({ vi: 'Tung đồng xu vui (có 3 trường hợp nhá)' })
         .addStringOption(option =>

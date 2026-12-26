@@ -1,4 +1,4 @@
-// /howgay comments of each normal range (English). Case-N = range N in Assets/Howgay/config.js
+// /how-gay comments of each normal range (English). Case-N = range N in Assets/Howgay/config.js
 const Cases = {
     "Case-0": [
         "The *world* **trembles**, *emotions* waver, but you? *Unshakable*. #1f1e33 — the color of **pure**, *raw*, **dominant energy**. You’re not just *dodging romance*; you’ve **transcended** it. People don’t *fall* for you; they **fall before** you. A living **Giga Chad** monument.\nNow, *bow down*. A **new god** descends upon this *world*… and it’s **YOU**.",

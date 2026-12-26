@@ -8,7 +8,7 @@ const { RequireMod } = require('../Moderation/mod')
 const { Confirm } = require('../Server/confirm')
 
 /*
-/omikuji-stats-reset and /howgay-stats-reset (Mod / bot owners): delete the stats of this server (every user + the server
+/omikuji-stats-reset and /how-gay-stats-reset (Mod / bot owners): delete the stats of this server (every user + the server
 total), or of one user only (their own stats: the server total keeps the history).
 Like Iochi Mari's /drop-scores: a JSON backup of exactly what goes is saved in backups/ first (no backup = nothing deleted),
 after an [Agree] / [Keep] confirm. Game = { Name ('omikuji'), Title ('Omikuji Stats'), UserModel, GuildModel }

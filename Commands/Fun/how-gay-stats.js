@@ -17,9 +17,9 @@ const Percent = (list, fn) => (list?.length) ? `${Number(fn(...list)).toFixed(4)
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('howgay-stats')
-        .setDescription('See the stats of /howgay on User or Server')
-        .setDescriptionLocalizations({ vi: "Xem thống kê số lần sử dụng lệnh /howgay lên người dùng hoặc server" }),
+        .setName('how-gay-stats')
+        .setDescription('See the stats of /how-gay on User or Server')
+        .setDescriptionLocalizations({ vi: "Xem thống kê số lần sử dụng lệnh /how-gay lên người dùng hoặc server" }),
 
     async execute(interaction) {
         await interaction.deferReply()
@@ -69,7 +69,7 @@ module.exports = {
                 const [File, Ref] = await HowgayStatsImage({ vi, ...Args })
                 return await interaction.editReply(V2({ embeds: [SeiaEmbed(interaction).setTitle(Title).setDescription(Head).setImage(Ref)], files: [File] }))
             } catch (err) {
-                Log.Error('/howgay-stats: picture failed, text instead:', err)
+                Log.Error('/how-gay-stats: picture failed, text instead:', err)
                 return null
             }
         }

@@ -30,7 +30,7 @@ function PageAfter(customId, current, Count) {
 /*
 Shows embeds as pages with ◀ ▶ buttons (+ ◀ 5 / ▶ 5 past 5 pages) inside the box (Components V2, only the user who used
 the command can flip them). Label(i, total) = text of the middle button. The buttons go away after `Time` ms.
-Used by /quick-math-top, /game-2048-top, /warn-list, /background-manage-list (and /leaderboard, /howgay-stats when their pictures can't be drawn).
+Used by /quick-math-top, /game-2048-top, /warn-list, /background-manage-list (and /leaderboard, /how-gay-stats when their pictures can't be drawn).
 */
 async function SendPages(interaction, Embeds, Label = (i, n) => `| Page ${i + 1}/${n} |`, Time = 120000) {
     const Count = Embeds.length

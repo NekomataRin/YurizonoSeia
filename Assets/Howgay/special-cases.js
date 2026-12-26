@@ -1,8 +1,8 @@
 /*
-/howgay easter eggs.
+/how-gay easter eggs.
 Key = the result cut to 1 decimal (no rounding), e.g. "72.7" = any result from 72.7000% to 72.7999%
 To add one: add an entry below + put its image in Assets/Howgay/CaseImg/Special/NumberCases/
-/howgay-stats shows it automatically, no database change needed.
+/how-gay-stats shows it automatically, no database change needed.
 */
 const SpecialCases = {
     "32.0": {

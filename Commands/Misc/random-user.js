@@ -31,7 +31,7 @@ module.exports = {
 
         await interaction.editReply({
             embeds: [SeiaEmbed(interaction)
-                .setTitle(vi ? `<:seiaconcerned:1244128341540208793> **'Nạn nhân ngẫu nhiên'** **\`/howgay\`** hằng ngày` : `<:seiaconcerned:1244128341540208793> Daily **\`/howgay\`** 'Random Victim'`)
+                .setTitle(vi ? `<:seiaconcerned:1244128341540208793> **'Nạn nhân ngẫu nhiên'** **\`/how-gay\`** hằng ngày` : `<:seiaconcerned:1244128341540208793> Daily **\`/how-gay\`** 'Random Victim'`)
                 .setDescription(vi
                     ? `<:seiaheh:1244128244664504392> Bố ơi! "Nạn nhân" hôm nay của bố đây nè!\n> **Người dùng:** ${target}\n> **Số lần roll:** **\`${rollNo}\`**`
                     : `<:seiaheh:1244128244664504392> Dad! Here's your today "victim"!\n> **User:** ${target}\n> **Number of Rolls:** **\`${rollNo}\`**`)

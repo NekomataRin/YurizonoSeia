@@ -7,13 +7,13 @@ const Maintenance = false
 const StatusLines = [
     `v${version} - Yurizono Seia, Prepare To Run!`,
     'Replace Old IochiMari Lmao',
-    'Popular commands: /howgay | /quickmath | /omikuji',
+    'Popular commands: /how-gay | /quick-math | /omikuji',
     'Now Only For LazyGang Server, Of Course!',
     '@nekorin727 - My Dad!',
 ]
 
 const MaintenanceLines = [
-    '/howgay and /howgay-stats are under maintenance, please do not use those commands until the maintenance has been done.'
+    '/how-gay and /how-gay-stats are under maintenance, please do not use those commands until the maintenance has been done.'
 ]
 
 let timer = null

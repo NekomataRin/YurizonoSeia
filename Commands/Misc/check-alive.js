@@ -6,7 +6,7 @@ const { OnCooldown } = require('../../Utils/cooldown')
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('checkalive')
+        .setName('check-alive')
         .setDescription('Check the bot\'s current status in the server')
         .setDescriptionLocalizations({ vi: 'Kiểm tra trạng thái hiện tại của bot trong server' }),
 

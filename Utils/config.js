@@ -62,7 +62,7 @@ const Config = {
                 '900747360450277456', // Staff
                 '900747529384247336'  // PCB Team ID Card
             ],
-            // /howgay roles
+            // /how-gay roles
             Gay: '1162944612508377088',      // ﹝🌈﹞ I'M GAY
             GigaChad: '1171750121109733438', // ﹝🔥﹞Giga CHAD
             // /announcement pings this role when the "message" box is left empty
@@ -77,7 +77,7 @@ const Config = {
                 '1467188095228313682', // All Factor Member Management
                 '1473742089543090246'  // All Factor Chunithm Leader
             ],
-            // /howgay roles (copied from Lazy Gang, right above "Member" so their color shows)
+            // /how-gay roles (copied from Lazy Gang, right above "Member" so their color shows)
             Gay: '1568176762825871512',      // ﹝🌈﹞ I'M GAY
             GigaChad: '1568176764897853560'  // ﹝🔥﹞Giga CHAD
         }

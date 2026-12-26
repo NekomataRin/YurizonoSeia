@@ -32,7 +32,7 @@ function SpecialDbKey(key) {
     return key.replace('.', '_')
 }
 
-// Everything /howgay needs to know about one result
+// Everything /how-gay needs to know about one result
 function Evaluate(ticks) {
     const value = ticks / SCALE
     const { NormalCases, GayFactorRates, ChadFactorRates, FactorValues } = HowgayConfig

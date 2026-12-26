@@ -2,7 +2,7 @@ const path = require('path')
 const Img = (...p) => path.join(__dirname, 'CaseImg', ...p)
 
 /*
-/howgay settings (shared by every language)
+/how-gay settings (shared by every language)
 Comments of each range: Texts/allcases.js (en-US) + Texts/allcases-vn.js (vi)
 Easter eggs: special-cases.js | Users that can't be checked: rejected.js
 */
@@ -46,7 +46,7 @@ const HowgayConfig = {
         Gay: ['gay-0.gif', 'gay-1.gif', 'gay-2.gif', 'gay-3.gif'].map(f => Img('Special', 'GayCases', f))
     },
 
-    // How many rolls /howgay avg:True makes
+    // How many rolls /how-gay avg:True makes
     AvgRolls: 3,
     // How many recent results are kept per user for the max/min stats
     KeepRecent: 100

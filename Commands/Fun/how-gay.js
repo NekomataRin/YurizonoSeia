@@ -42,7 +42,7 @@ function RoleNote(LangKey, result, tuser, target) {
 
 module.exports = {
     data: new SlashCommandBuilder()
-        .setName('howgay')
+        .setName('how-gay')
         .setDescription('Checking a user is gay or not in the server')
         .setDescriptionLocalizations({
             vi: "Kiểm tra người dùng nào đó có bị gay hay không trong server"
@@ -80,7 +80,7 @@ module.exports = {
             Denied = { desc: Rejected[target.id].desc[LangKey], img: HowgayConfig.Images.Rejected(Rejected[target.id].img) }
         } else if (target.bot && target.id !== Config.BotID) {
             Denied = {
-                desc: vi ? `<a:YaeSlap:1251733720600412240> Oi, bạn không thể dùng lệnh \`/howgay\` lên bot! (${target}), làm ơn hãy check người khác đi!` : `<a:YaeSlap:1251733720600412240> Oi, you can't check \`/howgay\` command on a bot! (${target}), please go check someone else!`,
+                desc: vi ? `<a:YaeSlap:1251733720600412240> Oi, bạn không thể dùng lệnh \`/how-gay\` lên bot! (${target}), làm ơn hãy check người khác đi!` : `<a:YaeSlap:1251733720600412240> Oi, you can't check \`/how-gay\` command on a bot! (${target}), please go check someone else!`,
                 img: HowgayConfig.Images.Bot
             }
         }
