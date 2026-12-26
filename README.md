@@ -3,7 +3,12 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.9.0 (heh.)
+> v1.9.1 (heh.)
+
+## Changelog - v1.9.1
+
+- All Factor: `/changelog send-to:[Publish]` now posts in its #tay-roi channel instead of the level up channel (level up messages stay where they are)
+- The version in the bot's bio (About Me) is updated at startup, the rest of the bio is never changed
 
 ## Changelog - v1.9.0
 

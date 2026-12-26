@@ -517,7 +517,7 @@ Một lần cập nhật có cả hai loại thì lấy loại lớn hơn. Sau `
    ```
    Trong chuỗi `` `...` `` muốn hiện dấu `` ` `` thì viết `` \` ``.
 2. **README.md**: thêm mục `## Changelog - vX.Y.Z` (tiếng Anh) lên đầu danh sách changelog, sửa dòng `> vX.Y.Z (heh.)`.
-3. **Version**: sửa `"version"` trong `package.json` **và 2 chỗ** trong `package-lock.json` (dòng 3 và dòng 9, phần `"yurizono-seia"`). `/help` và `/changelog` đọc version từ đây.
+3. **Version**: sửa `"version"` trong `package.json` **và 2 chỗ** trong `package-lock.json` (dòng 3 và dòng 9, phần `"yurizono-seia"`). `/help` và `/changelog` đọc version từ đây, và lúc khởi động Seia tự thay số phiên bản trong bio (About Me) của bot theo số này (`Functions/Server/bio.js`, chữ khác trong bio giữ nguyên).
 4. Khởi động bot → `/changelog send-to:test` (đăng thử ở kênh test) → xem ổn thì `/changelog send-to:publish` (đăng ở kênh thông báo của mọi server, có nút xác nhận).
 5. **Commit**: `YYYYMMDD-HHMM vX.Y.Z - tóm tắt` (ngày giờ lúc commit), vd `YYYYMMDD-HHMM vX.Y.Z - New /hello command`.
 6. Ảnh footer embed lấy từ GitHub nhánh `droid_ver`, nên ảnh mới chỉ hiện sau khi **push**.

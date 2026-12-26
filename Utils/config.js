@@ -38,8 +38,8 @@ const Config = {
         Announcements: {
             // Lazy Gang - #announcement
             '900742301373042809': '900752742228844564',
-            // 2nd server (same channel as its level up messages)
-            '1466822964350812222': '1472646633945563300'
+            // All Factor - #tay-roi (same channel as its welcome / goodbye messages)
+            '1466822964350812222': '1466822965596258518'
         },
         // Moderation log (/ban, /kick, /timeout, /warn...) by guild ID, no entry = no log
         ModLog: {
