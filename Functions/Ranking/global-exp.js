@@ -56,7 +56,7 @@ async function ResetGlobalExp(By) {
 }
 
 // The global board, same order as a server board: higher total first, same total = whoever reached it first.
-// background / restrict = the ones of the server where the user earned the most, Servers = [{ GuildID, total }] best first
+// background / restrict = the ones of the server where the user earned the most
 async function GlobalRanking() {
     const [Users, Docs] = await Promise.all([
         GlobalExp.find({ total: { $gt: 0 } }).sort({ total: -1, ReachedAt: 1, _id: 1 }).lean(),
@@ -64,9 +64,8 @@ async function GlobalRanking() {
     ])
     const DocOf = new Map(Docs.map(d => [`${d.GuildID}-${d.UserID}`, d]))
     return Users.map(u => {
-        const Servers = Object.entries(u.Servers || {}).filter(([, total]) => total > 0).sort((a, b) => b[1] - a[1]).map(([GuildID, total]) => ({ GuildID, total }))
-        const Best = Servers.map(s => DocOf.get(`${s.GuildID}-${u.UserID}`)).find(Boolean)
-        return { UserID: u.UserID, total: u.total, ...GlobalFromTotal(u.total), background: Best?.background, restrict: Best?.restrict, Servers }
+        const Best = Object.entries(u.Servers || {}).filter(([, exp]) => exp > 0).sort((a, b) => b[1] - a[1]).map(([GuildID]) => DocOf.get(`${GuildID}-${u.UserID}`)).find(Boolean)
+        return { UserID: u.UserID, total: u.total, ...GlobalFromTotal(u.total), background: Best?.background, restrict: Best?.restrict }
     })
 }
 

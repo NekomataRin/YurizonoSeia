@@ -9,7 +9,7 @@ const { ReqExp, GlobalReqExp } = require('../../Utils/Ranking/lvlcalc')
 const { LeaderboardPages } = require('../../Functions/Fun/leaderboard')
 const { GlobalRanking } = require('../../Functions/Ranking/global-exp')
 const { RankingImage, PlayersOf } = require('../../Functions/Images/ranking')
-const { Num, PlainName } = require('../../Functions/Images/panels')
+const { Num } = require('../../Functions/Images/panels')
 const Level = require('../../Database/Ranking/Leveling')
 const { FindCard } = require('../../Assets/RankCards')
 
@@ -59,9 +59,6 @@ module.exports = {
                 : (vi ? '-# Sensei chưa có EXP ở server này, chat để lên bảng nhé!' : '-# You have no EXP on this server yet, chat to get on the board!')
         const Label = (i, n) => `| ${vi ? 'Trang' : 'Page'} ${i + 1}/${n} |`
 
-        // Global board: where the EXP comes from, "Lazy Gang 45,000  ·  All Factor 7,200" (only the name when it's one server)
-        const ServerName = (id) => PlainName(interaction.client.guilds.cache.get(id)?.name ?? '?')
-        const Sources = (u) => (u.Servers.length === 1) ? ServerName(u.Servers[0].GuildID) : u.Servers.map(s => `${ServerName(s.GuildID)} ${Num(s.total)}`).join('  ·  ')
         // EXP penalties belong to one server, so the global board doesn't show them
         const Penalty = (u) => !Global && Penalties.includes(u.restrict)
 
@@ -76,7 +73,6 @@ module.exports = {
                 Value: u.total,
                 Line: `• [${FindCard(u.background).Emoji}] **${vi ? 'Tổng PP' : 'Total PP'}:** \`${u.total}\` • **Level:** \`${u.level}\` • **${vi ? 'Tiến độ' : 'Progress'}:** \`[${(u.exp / Req(u.level) * 100).toFixed(2)}%] ${u.exp}/${Req(u.level)}\``
                     + ((Penalty(u)) ? `\n-# ${vi ? 'Người dùng này đang bị phạt EXP' : 'This user has an EXP penalty'} (\`${u.restrict}\`)` : '')
-                    + ((Global) ? `\n-# ${Sources(u)}` : '')
             })),
             Empty: vi ? '<:seiaconcerned:1244128341540208793> Hmm... bảng xếp hạng vẫn còn trống trơn... Chắc thời gian sẽ trả lời thôi?' : '<:seiaconcerned:1244128341540208793> Hmm... looks like the leaderboard\'s so empty right now... Maybe time will tell the answer?',
             You: () => MeLine,
@@ -84,16 +80,17 @@ module.exports = {
         })
         if (!Ranked.length) return SendPages(interaction, TextPages(), Label)
 
-        //One picture per page: 10 players, each on their rank card background (global: the one of their best server)
+        //One picture per page: 10 players, each on their rank card background. Global rows show the account (username, own avatar)
+        //and the title of the rank card of their best server, no server details (owner's choice)
         const Render = async (i) => {
             try {
                 const docs = Ranked.slice(i * PerPage, (i + 1) * PerPage)
-                const Players = await PlayersOf(interaction.guild, docs.map(d => d.UserID), docs)
+                const Players = await PlayersOf(interaction.guild, docs.map(d => d.UserID), docs, Global)
                 const rows = docs.map(d => {
                     const p = Players.get(d.UserID)
                     return {
                         rank: d.Rank, name: p.name, avatarUrl: p.avatarUrl, card: p.card, color: p.card.Color,
-                        sub: (Global) ? Sources(d) : (Penalty(d)) ? (vi ? `Đang bị phạt EXP (${d.restrict})` : `EXP penalty (${d.restrict})`) : p.card.Title,
+                        sub: (Penalty(d)) ? (vi ? `Đang bị phạt EXP (${d.restrict})` : `EXP penalty (${d.restrict})`) : p.card.Title,
                         subColor: (Penalty(d)) ? '#ff6b6b' : undefined,
                         stat: { label: `Level ${d.level}`, value: `${Num(d.exp)} / ${Num(Req(d.level))}`, ratio: d.exp / Req(d.level) },
                         score: Num(d.total)

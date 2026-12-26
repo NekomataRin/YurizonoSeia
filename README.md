@@ -3,7 +3,12 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.6.0 (heh.)
+> v1.6.1 (heh.)
+
+## Changelog - v1.6.1
+
+- Global `/leaderboard`: each row only shows the username and the rank card title, no more EXP details of each server
+- Names and avatars on the global board are the ones of the Discord account, not the server's nickname / avatar
 
 ## Changelog - v1.6.0
 

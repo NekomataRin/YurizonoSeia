@@ -90,9 +90,10 @@ function CardOf(doc) {
 
 /*
 Names, avatars (server avatar first) and rank cards of players of a server -> Map(id -> { name, avatarUrl, card, doc })
-Players who left the server keep their username; docs = their ranking documents when the caller already has them
+Players who left the server keep their username; docs = their ranking documents when the caller already has them.
+Account = true: username + the account's own avatar, nothing of the server (global board)
 */
-async function PlayersOf(guild, ids, docs = null) {
+async function PlayersOf(guild, ids, docs = null, Account = false) {
     ids = [...new Set(ids)]
     const [members, found] = await Promise.all([
         (ids.length) ? guild.members.fetch({ user: ids }).catch(() => null) : null,
@@ -104,8 +105,8 @@ async function PlayersOf(guild, ids, docs = null) {
         const member = members?.get(id)
         const user = member?.user ?? await guild.client.users.fetch(id).catch(() => null)
         out.set(id, {
-            name: P.NameOf(member, user, id),
-            avatarUrl: (member ?? user)?.displayAvatarURL(AvatarSize) ?? null,
+            name: (Account) ? user?.username ?? id : P.NameOf(member, user, id),
+            avatarUrl: ((Account) ? user : member ?? user)?.displayAvatarURL(AvatarSize) ?? null,
             card: CardOf(DocOf.get(id)),
             doc: DocOf.get(id) ?? null
         })
