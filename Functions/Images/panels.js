@@ -5,7 +5,7 @@ const Clock = require('../../Utils/clock')
 Pieces shared by the pictures drawn in the format of Iochi Mari's (/gacha-stats, /song-guess ranking), so both bots look the same:
 plain black ground (owner's choice: nothing fancy behind), panels with their top right + bottom left corners cut, outlined text,
 Oxanium for numbers, "<title>  ·  Yurizono Seia" + "Generated: <date>" at the bottom.
-Only /leaderboard (each player's rank card) and the welcome / goodbye card (Hifumi, Noa, Hoshino) put a picture in their panels. Used by /leaderboard, the /quick-math multiplayer ranking, /omikuji-stats, /how-gay-stats and member-card.js.
+Only /rank, /leaderboard (each player's rank card) and the welcome / goodbye card (Hifumi, Noa, Hoshino) put a picture in their panels. Used by /rank, /leaderboard, the /quick-math multiplayer ranking, /omikuji-stats, /how-gay-stats and member-card.js.
 */
 const NUM_FONT = 'Oxanium, Ubuntu'
 // Panels are a bit lighter than the black ground so they stand out
@@ -28,6 +28,14 @@ function Bright(hex, min = 0.28) {
     const Light = () => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
     for (let i = 0; i < 12 && Light() < min; i++) [r, g, b] = [r, g, b].map(v => Math.round(v + (255 - v) * 0.15))
     return `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')}`
+}
+
+// Vertical gradient of [top, bottom] colours for a text between two heights, light enough for the dark ground
+function Fade(ctx, y1, y2, [top, bottom], min = 0.45) {
+    const fade = ctx.createLinearGradient(0, y1, 0, y2)
+    fade.addColorStop(0, Bright(top, min))
+    fade.addColorStop(1, Bright(bottom, min))
+    return fade
 }
 
 // Picture of a custom emoji ('<:name:id>' / '<a:name:id>'), static
@@ -216,6 +224,6 @@ const Encode = (canvas) => canvas.encode('jpeg', 90)
 
 module.exports = {
     FONT, NUM_FONT, GROUND, GREY, TRACK, PANEL, DARK, GOLD, SILVER, FOOTER_H,
-    Num, DateTime, PlainName, NameOf, Bright, EmojiURL, polygon, cover, panel, outlinedText, fitText, text, number, bar,
+    Num, DateTime, PlainName, NameOf, Bright, Fade, EmojiURL, polygon, cover, panel, outlinedText, fitText, text, number, bar,
     drawAvatar, LoadImage, LoadCached, NewPicture, drawSection, drawFooter, Encode
 }

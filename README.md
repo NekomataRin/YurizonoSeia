@@ -3,7 +3,23 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.6.2 (heh.)
+> v1.7.0 (heh.)
+
+## Changelog - v1.7.0
+
+The `/rank` card gets its 3rd layout, in the same style as every other picture, and a global version.
+
+- The owner's design stays (slanted side with the avatar, name box, EXP bar starting at the level hexagon), now with cut corners, outlined text, Oxanium numbers and the footer
+- The whole art of the rank card shows, in a bigger picture (1200px wide)
+- The left side is one block with a single slanted line, no borders crossing each other; the total PP sits right under a bigger avatar
+- The rank moved to the top left corner, on a ribbon that gets longer with more digits and never touches the avatar
+- The block takes the color of the equipped rank card, the server's icon sits on the bottom right corner of the avatar
+- **`/rank scope:[Global]`**: global rank, EXP and level, without a server icon or EXP penalty
+- Global pictures (`/rank`, `/leaderboard`) use the card equipped on the server where the user earned the most among those with a card; without any card there's no title
+- New: EXP left to the next level, thousands separators
+- **Level tiers like osu!**: the border of the hexagon changes with the level: Iron (0), Bronze (8), Silver (16), Gold (24), Platinum (32), Rhodium (40), Radiant (48), Lustrous (60); the last two glow
+- **Rank tiers like osu!** on `/rank` and `/leaderboard`: Lustrous (#4 - 10), Radiant (to #25), Rhodium (#50), Platinum (#100), Gold (#250), Silver (#500), Bronze (#1000), then Iron; the top 3 stay gold / silver / bronze, an EXP penalty keeps its own color
+- When the picture can't be drawn, `/rank` answers with text
 
 ## Changelog - v1.6.2
 

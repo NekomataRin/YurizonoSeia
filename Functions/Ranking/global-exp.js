@@ -5,6 +5,7 @@ const Log = require('../../Utils/logger')
 const { SaveBackup } = require('../../Utils/backup')
 const { Guilds } = require('../../Utils/Ranking/guilds')
 const { GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
+const { FindCard, RankCards } = require('../../Assets/RankCards')
 
 // Every write of the global EXP goes through this file, so `Servers` always adds up to `total`
 
@@ -55,18 +56,39 @@ async function ResetGlobalExp(By) {
     return { file, deletedCount }
 }
 
-// The global board, same order as a server board: higher total first, same total = whoever reached it first.
-// background / restrict = the ones of the server where the user earned the most
+/*
+Rank card of a user on the global pictures (/rank and /leaderboard scope:Global, always the same one): the card equipped on one
+of their servers, the one where they earned the most among those that have a card. No card anywhere = the default one without
+its title. docs = ranking documents of the user, a Code-1 penalty (default card forced) counts as no card on that server
+*/
+const NoCard = { ...RankCards[0], Title: '' }
+function GlobalCard(Servers, docs) {
+    const Earned = (doc) => Servers?.[doc.GuildID] || 0
+    const Best = docs.filter(doc => doc.restrict !== 'Code-1' && FindCard(doc.background) !== RankCards[0]).sort((a, b) => Earned(b) - Earned(a))[0]
+    return (Best) ? FindCard(Best.background) : NoCard
+}
+
+// The global board, same order as a server board: higher total first, same total = whoever reached it first
 async function GlobalRanking() {
     const [Users, Docs] = await Promise.all([
         GlobalExp.find({ total: { $gt: 0 } }).sort({ total: -1, ReachedAt: 1, _id: 1 }).lean(),
         Level.find({ GuildID: { $in: Object.keys(Guilds) } }).select('GuildID UserID background restrict').lean()
     ])
-    const DocOf = new Map(Docs.map(d => [`${d.GuildID}-${d.UserID}`, d]))
-    return Users.map(u => {
-        const Best = Object.entries(u.Servers || {}).filter(([, exp]) => exp > 0).sort((a, b) => b[1] - a[1]).map(([GuildID]) => DocOf.get(`${GuildID}-${u.UserID}`)).find(Boolean)
-        return { UserID: u.UserID, total: u.total, ...GlobalFromTotal(u.total), background: Best?.background, restrict: Best?.restrict }
-    })
+    const DocsOf = new Map()
+    for (const doc of Docs) DocsOf.set(doc.UserID, [...(DocsOf.get(doc.UserID) ?? []), doc])
+    return Users.map(u => ({ UserID: u.UserID, total: u.total, ...GlobalFromTotal(u.total), card: GlobalCard(u.Servers, DocsOf.get(u.UserID) ?? []) }))
+}
+
+// One user of that board: { Rank, total, level, exp, card }, null = no global EXP yet
+async function GlobalRankOf(UserID) {
+    const Me = await GlobalExp.findOne({ UserID }).lean()
+    if (!(Me?.total > 0)) return null
+    const [Ahead, Tied, Docs] = await Promise.all([
+        GlobalExp.countDocuments({ total: { $gt: Me.total } }),
+        GlobalExp.find({ total: Me.total }).sort({ ReachedAt: 1, _id: 1 }).select('-_id UserID').lean(),
+        Level.find({ UserID, GuildID: { $in: Object.keys(Guilds) } }).select('GuildID UserID background restrict').lean()
+    ])
+    return { Rank: Ahead + Math.max(Tied.findIndex(d => d.UserID === UserID), 0) + 1, total: Me.total, ...GlobalFromTotal(Me.total), card: GlobalCard(Me.Servers, Docs) }
 }
 
 // Migration v7: ranking documents of every server -> the first global EXP of each user { UserID, total, Servers, ReachedAt? }
@@ -84,4 +106,4 @@ function MergeServers(docs) {
     return [...Users.values()]
 }
 
-module.exports = { AddGlobalExp, SetGlobalExp, MoveGlobalExp, ResetGlobalExp, GlobalRanking, MergeServers, ShareOut }
+module.exports = { AddGlobalExp, SetGlobalExp, MoveGlobalExp, ResetGlobalExp, GlobalRanking, GlobalRankOf, GlobalCard, MergeServers, ShareOut }

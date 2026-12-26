@@ -3,18 +3,20 @@ const { AttachmentBuilder } = require('discord.js')
 const P = require('./panels')
 const Level = require('../../Database/Ranking/Leveling')
 const { FindCard, RankCards } = require('../../Assets/RankCards')
+const { Medals } = require('../../Assets/RankCards/tiers')
 
 /*
 Ranking picture in the format of Iochi Mari's /song-guess ranking (up to 10 rows), used by /leaderboard (one picture per page)
 and the /quick-math multiplayer ranking: the top 3 ranks are taller rows with a gold / silver / bronze frame, the others have
 a coloured strip on the left. Only /leaderboard rows have a `card`: the player's rank card background (equipped on this
 server) is shown behind their row; the other rankings are plain panels.
-rows: [{ rank, name, sub, subColor?, stat: { label, value, ratio }, score, avatar, background, color? }]
+rows: [{ rank, rankColors?, name, sub?, subColor?, stat: { label, value, ratio }, score, avatar, background, color? }]
   sub = small line under the name, stat = block in the middle (label + value over a bar filled to `ratio`),
-  score = big number on the right (text), avatar / background = loaded images or null, color = strip colour of ranks 4+
+  score = big number on the right (text), avatar / background = loaded images or null, color = strip colour of ranks 4+,
+  rankColors = [top, bottom] colours of the "#rank" of ranks 4+ (none = grey). No sub = the name in the middle of the row
 */
 const W = 1200, M = 44, GAP = 12
-const Medals = ['#ffd84a', '#d5dce8', '#e0935a'], OTHER = '#6f7391'
+const OTHER = '#6f7391'
 const IsBig = (row) => row.rank <= 3
 const HeightOf = (row) => IsBig(row) ? 112 : 80
 const AvatarSize = { extension: 'png', forceStatic: true, size: 128 }
@@ -54,11 +56,12 @@ function drawRow(ctx, y, row, scoreW = SCORE_W) {
         ctx.fillStyle = color
         ctx.fillRect(x, y, 5, h - 16)
     }
-    P.number(ctx, `#${row.rank}`, x + 62, mid + (big ? 14 : 10), { size: big ? 40 : 28, color: big ? color : P.GREY, align: 'center', maxW: 92 })
+    const rankColor = (big) ? color : (row.rankColors) ? P.Fade(ctx, mid - 10, mid + 10, row.rankColors) : P.GREY
+    P.number(ctx, `#${row.rank}`, x + 62, mid + (big ? 14 : 10), { size: big ? 40 : 28, color: rankColor, align: 'center', maxW: 92 })
 
     const s = h - 24, ax = x + 122, nx = ax + s + 22, nameW = x + 630 - shift - nx
     P.drawAvatar(ctx, ax, y + 12, s, row.avatar, row.name, color)
-    P.text(ctx, P.PlainName(row.name), nx, mid - (big ? 6 : 3), { size: big ? 32 : 25, min: 17, line: 5, maxW: nameW })
+    P.text(ctx, P.PlainName(row.name), nx, (row.sub) ? mid - (big ? 6 : 3) : mid + (big ? 11 : 9), { size: big ? 32 : 25, min: 17, line: 5, maxW: nameW })
     if (row.sub) P.text(ctx, row.sub, nx, mid + (big ? 30 : 24), { size: big ? 21 : 18, color: row.subColor ?? P.GREY, maxW: nameW })
 
     drawStat(ctx, x + 650 - shift, mid, row.stat, big, color)
@@ -91,7 +94,7 @@ function CardOf(doc) {
 /*
 Names, avatars (server avatar first) and rank cards of players of a server -> Map(id -> { name, avatarUrl, card, doc })
 Players who left the server keep their username; docs = their ranking documents when the caller already has them.
-Account = true: username + the account's own avatar, nothing of the server (global board)
+Account = true: username + the account's own avatar, nothing of the server (global board, its docs bring their own `card`)
 */
 async function PlayersOf(guild, ids, docs = null, Account = false) {
     ids = [...new Set(ids)]
@@ -107,7 +110,7 @@ async function PlayersOf(guild, ids, docs = null, Account = false) {
         out.set(id, {
             name: (Account) ? user?.username ?? id : P.NameOf(member, user, id),
             avatarUrl: ((Account) ? user : member ?? user)?.displayAvatarURL(AvatarSize) ?? null,
-            card: CardOf(DocOf.get(id)),
+            card: DocOf.get(id)?.card ?? CardOf(DocOf.get(id)),
             doc: DocOf.get(id) ?? null
         })
     }))
@@ -128,4 +131,4 @@ async function RankingImage({ rows, title, vi, more = 0, file = 'ranking.jpg' })
     return [new AttachmentBuilder(buffer, { name: file }), `attachment://${file}`]
 }
 
-module.exports = { RankingImage, RenderRanking, PlayersOf, CardOf, Medals }
+module.exports = { RankingImage, RenderRanking, PlayersOf, CardOf }
