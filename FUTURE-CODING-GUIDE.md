@@ -209,7 +209,8 @@ Mô tả lệnh (cả tiếng Anh lẫn tiếng Việt) **bắt đầu bằng nh
 | `-Mod Only-` | Role Mod của server (owner cũng phải có role Mod) | `RequireMod(interaction, LangKey)` | 🛡️ Mod |
 | `-Mod/Owner Only-` | Role Mod **hoặc** chủ bot | `RequireMod(interaction, LangKey, true)` | 🛡️ Mod / Owner |
 | `-Owner Only-` | Chủ bot (`Utils/owners.js`) | `RequireOwner(interaction, LangKey)` | 👑 Owner |
-| `-NekoRin's Only-` | 2 acc đầu trong `owners.js` | `BotOwner.slice(0, 2).includes(id)` | 👑 Owner (ghi chú NekoRin) |
+
+Lệnh `-Owner Only-` đặt trong `Commands/Owner/`, `/help` xếp thành nhóm **Chủ bot** riêng (giống Mari). Riêng `/exp-set` và `/restart` chỉ 2 acc đầu trong `owners.js` dùng được: kiểm tra bằng `BotOwner.slice(0, 2).includes(id)`.
 
 ```js
 const { RequireMod, RequireOwner } = require('../../Functions/Moderation/mod')

@@ -18,7 +18,8 @@ const Categories = {
     Server: { Emoji: '<a:ShirokoSparkle:1230151011205648504>', vi: 'Server & người dùng', en: 'Server & users', Color: '#F90000' },
     Ranking: { Emoji: '<:MikaSurprised:1416618240720900167>', vi: 'Xếp hạng', en: 'Ranking', Color: '#B3FFF6' },
     Utils: { Emoji: '<:momoishock:1230898036205682778>', vi: 'Tiện ích', en: 'Utils', Color: '#EFFFB3' },
-    Moderation: { Emoji: '<a:ShirokoAlert:1230150424334438421>', vi: 'Quản lí (Mod)', en: 'Moderation (Mod)', Color: '#a1a7a7' }
+    Moderation: { Emoji: '<a:ShirokoAlert:1230150424334438421>', vi: 'Quản lí (Mod)', en: 'Moderation (Mod)', Color: '#a1a7a7' },
+    Owner: { Emoji: '<:typhoYahoo:1568985448762843237>', vi: 'Chủ bot', en: 'Owner', Color: '#DCC3E3' }
 }
 const CategoryOf = (Folder) => Categories[Folder] || { Emoji: Sparkle, vi: Folder, en: Folder, Color: 'White' }
 
@@ -26,8 +27,7 @@ const CategoryOf = (Folder) => Categories[Folder] || { Emoji: Sparkle, vi: Folde
 const Labels = [
     { Text: '-Mod/Owner Only-', Group: 'modowner' },
     { Text: '-Mod Only-', Group: 'mod' },
-    { Text: '-Owner Only-', Group: 'owner' },
-    { Text: '-NekoRin\'s Only-', Group: 'owner', Note: 'NekoRin' }
+    { Text: '-Owner Only-', Group: 'owner' }
 ]
 const Groups = [
     { Key: 'all', vi: '<:arona:1245354648651563101> Mọi người', en: '<:arona:1245354648651563101> Everyone' },
@@ -47,7 +47,7 @@ function Describe(command, vi) {
     const Opts = (json.options || []).map(o => (o.required) ? `[${o.name}]` : `(${o.name})`).join(' ')
     return {
         Group: Label?.Group || 'all',
-        Line: `${Mention(command)}${(Opts) ? ` \`${Opts}\`` : ''}${(Label?.Note) ? ` · *${Label.Note}*` : ''}\n└ ${(Label) ? Raw.replace(Label.Text, '').trim() : Raw}`
+        Line: `${Mention(command)}${(Opts) ? ` \`${Opts}\`` : ''}\n└ ${(Label) ? Raw.replace(Label.Text, '').trim() : Raw}`
     }
 }
 

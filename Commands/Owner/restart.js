@@ -30,8 +30,8 @@ function LibrariesText(vi, missing) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('restart')
-        .setDescription('-NekoRin\'s Only- Update Seia from GitHub if there is a new version, then restart her')
-        .setDescriptionLocalizations({ vi: '-NekoRin\'s Only- Cập nhật Seia từ GitHub nếu có bản mới, rồi khởi động lại' }),
+        .setDescription('-Owner Only- Update Seia from GitHub if there is a new version, then restart her')
+        .setDescriptionLocalizations({ vi: '-Owner Only- Cập nhật Seia từ GitHub nếu có bản mới, rồi khởi động lại' }),
 
     async execute(interaction) {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral })

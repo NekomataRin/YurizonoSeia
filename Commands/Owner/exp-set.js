@@ -13,8 +13,8 @@ const { SetGlobalExp } = require('../../Functions/Ranking/global-exp')
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('exp-set')
-        .setDescription('-NekoRin\'s Only- Set the total EXP of a user (or yours)')
-        .setDescriptionLocalizations({ vi: '-NekoRin\'s Only- Đặt tổng EXP cho một người dùng (hoặc cho bạn)' })
+        .setDescription('-Owner Only- Set the total EXP of a user (or yours)')
+        .setDescriptionLocalizations({ vi: '-Owner Only- Đặt tổng EXP cho một người dùng (hoặc cho bạn)' })
         .addIntegerOption(option =>
             option.setName('total-exp')
                 .setDescription('Set the total exp of that user')

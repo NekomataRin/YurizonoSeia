@@ -22,7 +22,8 @@ const Answer = (interaction, payload) => (interaction.deferred || interaction.re
     : interaction.reply({ ...payload, flags: MessageFlags.Ephemeral })
 
 // Mod commands: only the Mod roles of the server (Utils/config.js Roles[guildId].Mod).
-// - Commands/Moderation: Mod only, bot owners need a Mod role too. Exceptions: /restrict, /unrestrict (RequireOwner) and /mod-afk
+// - Commands/Moderation: Mod only, bot owners need a Mod role too. Exceptions: /mod-afk and /announcement
+// - Commands/Owner (/restrict, /unrestrict...): RequireOwner
 // - OwnerToo = true (ranking / leaderboard commands, "-Mod/Owner Only-"): bot owners can always use them
 // Returns the member, or null after telling them they can't
 async function RequireMod(interaction, LangKey, OwnerToo = false) {
