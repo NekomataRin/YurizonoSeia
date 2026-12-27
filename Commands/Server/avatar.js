@@ -3,6 +3,7 @@ const { SlashCommandBuilder } = require('discord.js')
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
 const { OnCooldown } = require('../../Utils/cooldown')
+const { V2 } = require('../../Utils/container')
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -51,30 +52,28 @@ module.exports = {
         if (Guild && !member) AvatarNote = vi ? '\n-# Người này không có trong server, đây là avatar chung' : '\n-# Not in this server, this is their global avatar'
         else if (Guild && !member.avatar) AvatarNote = vi ? '\n-# Không có avatar riêng trong server, đây là avatar chung' : '\n-# No server avatar, this is their global one'
 
-        await interaction.editReply({
-            embeds: [SeiaEmbed(interaction, 'Blue')
-                .setTitle(`<:seiaehem:1244128370669650060> **Avatar Displayer** (${(member?.avatar) ? 'Guild' : 'Global'})`)
-                .setDescription(`${Links.join(' • ')}\n${Peek}${AvatarNote}`)
-                .setImage(Source.displayAvatarURL({ size: 2048 }))]
-        })
-        if (!ShowBanner) return
-
-        //Server banner first ([Guild + Banner]), then the global one
-        const GuildBanner = (member) ? member.bannerURL({ size: 2048 }) : null
-        const Banner = GuildBanner || user.bannerURL({ size: 2048 })
-        if (!Banner) {
-            return interaction.followUp({
-                embeds: [SeiaEmbed(interaction, 'Grey')
-                    .setTitle('<:seiaehem:1244128370669650060> **Banner Displayer**')
-                    .setDescription(vi ? `${Peek}\n${target} không có banner nào cả${(Guild) ? ' (cả banner trong server lẫn banner chung)' : ''}` : `${Peek}\n${target} has no banner${(Guild) ? ' (neither a server banner nor a global one)' : ''}`)]
+        const Kind = (own) => (own) ? 'Guild' : 'Global', Picture = Source.displayAvatarURL({ size: 2048 })
+        if (!ShowBanner) {
+            return interaction.editReply({
+                embeds: [SeiaEmbed(interaction, 'Blue')
+                    .setTitle(`<:seiaehem:1244128370669650060> **Avatar Displayer** (${Kind(member?.avatar)})`)
+                    .setDescription(`${Links.join(' • ')}\n${Peek}${AvatarNote}`)
+                    .setImage(Picture)]
             })
         }
-        const BannerNote = (Guild && !GuildBanner) ? (vi ? '\n-# Không có banner riêng trong server, đây là banner chung' : '\n-# No server banner, this is their global one') : ''
-        await interaction.followUp({
+
+        //Server banner first ([Guild + Banner]), then the global one. An embed only holds one picture:
+        //both are in one V2 box, the banner under the avatar
+        const GuildBanner = (member) ? member.bannerURL({ size: 2048 }) : null
+        const Banner = GuildBanner || user.bannerURL({ size: 2048 })
+        let BannerLine = vi ? `không có banner nào cả${(Guild) ? ' (cả trong server lẫn chung)' : ''}` : `none${(Guild) ? ' (neither a server banner nor a global one)' : ''}`
+        if (Banner) BannerLine = `[Banner_URL](${Banner})${(Guild && !GuildBanner) ? (vi ? '\n-# Không có banner riêng trong server, đây là banner chung' : '\n-# No server banner, this is their global one') : ''}`
+
+        await interaction.editReply(V2({
             embeds: [SeiaEmbed(interaction, 'Blue')
-                .setTitle(`<:seiaehem:1244128370669650060> **Banner Displayer** (${(GuildBanner) ? 'Guild' : 'Global'})`)
-                .setDescription(`[Banner_URL](${Banner})\n${Peek}${BannerNote}`)
-                .setImage(Banner)]
-        })
+                .setTitle('<:seiaehem:1244128370669650060> **Avatar + Banner Displayer**')
+                .setDescription(`${Peek}\n**Avatar** (${Kind(member?.avatar)}): ${Links.join(' • ')}${AvatarNote}\n**Banner**${(Banner) ? ` (${Kind(GuildBanner)})` : ''}: ${BannerLine}`)],
+            stacked: [Picture, Banner].filter(Boolean)
+        }))
     }
 }

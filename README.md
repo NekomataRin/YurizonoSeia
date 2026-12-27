@@ -3,11 +3,15 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.14.1 (heh.)
+> v1.14.2 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.14.2
+
+- `/avatar` with `[Banner]` / `[Guild + Banner]`: the avatar and the banner are in one box, one under the other, instead of two messages
 
 ## Changelog - v1.14.1
 
