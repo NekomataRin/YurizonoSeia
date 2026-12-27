@@ -160,10 +160,11 @@ module.exports = {
         //Stats: 1 doc per checked user + 1 doc per server, no hard-coded keys
         //User: the last 100 results of each kind (Single / Average) + all time (count per range, sum, min, max)
         const GuildID = interaction.guild.id, Kind = (AvgChr) ? 'Average' : 'Single'
+        const SpecialInc = (result.special) ? { Special: 1, [`${Kind}Special.${SpecialDbKey(result.special)}`]: 1 } : {}
         await HowgayUser.updateOne(
             { GuildID, UserID: target.id },
             {
-                $inc: { Total: 1, Special: (result.special) ? 1 : 0, [`${Kind}Counts.${result.tier}`]: 1, [`${Kind}SumTicks`]: result.ticks },
+                $inc: { Total: 1, ...SpecialInc, [`${Kind}Counts.${result.tier}`]: 1, [`${Kind}SumTicks`]: result.ticks },
                 $min: { [`${Kind}Min`]: result.value },
                 $max: { [`${Kind}Max`]: result.value },
                 $push: { [Kind]: { $each: [result.value], $position: 0, $slice: HowgayConfig.KeepRecent } }

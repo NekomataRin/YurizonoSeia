@@ -3,11 +3,25 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.13.2 (heh.)
+> v1.14.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.14.0
+
+**`/how-gay-stats`**
+- A user's picture has the layout of the server's: the ranges with the real / set rate, the luck of the two extreme ones, every special case
+- **[Details]** button: the 4 charts of before (single / average checks, the last 100 / all time) + the special cases split into single and average checks
+- Which special cases a user got is saved now. The older ones come from the 100 recent results of each kind that are kept (migration `v8`); what is older than that is only a number ("case unknown")
+- The ranges have names instead of Type-0 to Type-7: Giga Chad, Straight, NPC, Bi, Sus, Denial, Rainbow, MAX GAY (`Name` in `Assets/Howgay/config.js`). Texts in the dark colours are lighter
+
+**`/exp-event multiplier`** (2 to 5, whole numbers): the EXP of every message x that while the event runs, with the normal cooldown. Not set = 2, or what the current event has. The old fixed event rate (5 - 24) is gone
+
+**Fixes**
+- `/how-gay-stats`: the picture is back. Since v1.6.2 the message asked for a file with another name than the one sent, Discord refused it and only the text was shown
+- Errors, in the chat and in the log channel, are in the language the person chose with `/setup-language` (not set = the one of their Discord app). Background work: the language of the owner
 
 ## Changelog - v1.13.2
 

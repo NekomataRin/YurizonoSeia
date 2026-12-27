@@ -4,7 +4,7 @@ const Clock = require('../../Utils/clock')
 
 const Key = 'event'
 
-// { Start, End } in ms. Kept in memory: every message that gives EXP asks for it. null = none set (or not loaded yet)
+// { Start, End } in ms + Multiplier. Kept in memory: every message that gives EXP asks for it. null = none set (or not loaded yet)
 let Current = null
 
 const GetEvent = () => Current
@@ -16,19 +16,20 @@ function EventState() {
     return (now < Current.Start) ? 'soon' : 'running'
 }
 
-// EXP per message + cooldown to use right now (Utils/Ranking/guilds.js Exp)
-const ExpRates = () => (EventState() === 'running') ? Exp.Event : Exp.Normal
+// The EXP of a message is multiplied by this right now (1 = no event)
+const ExpMultiplier = () => (EventState() === 'running') ? Current.Multiplier : 1
 
-// Startup: the event saved in the database goes on after a restart
+// Startup: the event saved in the database goes on after a restart. Events from before v1.14.0 have no multiplier: they gave
+// about 5 times the normal EXP
 async function LoadEvent() {
     const saved = await ExpEvent.findOne({ Key }).lean()
-    Current = (saved) ? { Start: saved.Start, End: saved.End } : null
+    Current = (saved) ? { Start: saved.Start, End: saved.End, Multiplier: saved.Multiplier ?? Exp.EventMultiplier.Max } : null
 }
 
 // Saved first: when the database refuses, nothing changes
-async function SetEvent(Start, End, UserID) {
-    await ExpEvent.updateOne({ Key }, { $set: { Start, End, SetBy: UserID } }, { upsert: true })
-    Current = { Start, End }
+async function SetEvent(Start, End, Multiplier, UserID) {
+    await ExpEvent.updateOne({ Key }, { $set: { Start, End, Multiplier, SetBy: UserID } }, { upsert: true })
+    Current = { Start, End, Multiplier }
 }
 
-module.exports = { GetEvent, EventState, ExpRates, LoadEvent, SetEvent }
+module.exports = { GetEvent, EventState, ExpMultiplier, LoadEvent, SetEvent }

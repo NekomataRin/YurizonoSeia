@@ -421,7 +421,7 @@ Thêm một server = thêm 1 mục:
 }
 ```
 - Role rank phải **tạo sẵn** trên Discord và nằm **dưới role của Seia**. Lúc khởi động, log sẽ báo role nào Seia không quản lý được.
-- `Exp.Normal` / `Exp.Event` = EXP mỗi tin nhắn lúc thường / lúc có event. Mở event bằng lệnh `/exp-event end:20261231-2359` (chủ bot), không sửa code nữa.
+- `Exp.Normal` = EXP mỗi tin nhắn + thời gian chờ. Event nhân EXP đó lên 2 - 5 lần (`Exp.EventMultiplier`), mở bằng lệnh `/exp-event end:20261231-2359 multiplier:3` (chủ bot), không sửa code nữa.
 - Lệnh nào cho nhập ngày giờ thì dùng `ParseDate` / `FormatDate` (`Utils/date.js`): `YYYYMMDD-HHMM` theo giờ VN, hoặc epoch.
 - `Restrictions` = hệ số EXP của `/exp-penalty`.
 - Công thức level ở `Utils/Ranking/lvlcalc.js` (`ReqExp`, `FromTotal`). **Đừng đổi công thức**: level của mọi người tính theo nó.
@@ -464,6 +464,7 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 - Mảnh dùng chung ở `Functions/Images/panels.js`: `panel`, `text` (chữ dài tự thu nhỏ rồi mới cắt), `number`, `bar`, `drawAvatar`, `Bright` (làm sáng màu quá tối trong config để đọc được trên nền đen).
 - Chữ trong ảnh theo ngôn ngữ người dùng, nhưng **kích thước ảnh không đổi theo ngôn ngữ** (chiều ngang cố định, chiều cao chỉ theo dữ liệu: số hàng, số case).
 - Ảnh lỗi (canvas hỏng...) thì lệnh tự trả lời bằng chữ như cũ, có dòng `[ERROR]` trong log.
+- Tên file ảnh và `attachment://` phải lấy từ **cùng một biến**: lệch tên là Discord từ chối cả tin (lỗi `50035`), người dùng chỉ thấy bản chữ.
 - Case đặc biệt `/how-gay` hiện thành **hàng** như các Type (2 cột): thêm case mới chỉ là thêm 1 hàng, ảnh tự dài ra.
 - `/how-gay-stats` của 1 người: **4 biểu đồ** = check đơn / check trung bình × 100 lần gần nhất / toàn bộ (trung bình, min, max + 1 hàng mỗi Type). Dữ liệu toàn bộ lưu ở `HowgayUser` (`SingleCounts`, `SingleSumTicks`, `SingleMin`, `SingleMax`, tương tự `Average...`); migration `v6` khởi tạo nó từ 100 lần gần nhất của mỗi người.
 - Sửa ảnh xong: vẽ thử bằng dữ liệu giả (các hàm `Render...` không cần Discord / database), **cả tiếng Việt lẫn tiếng Anh**, mở ảnh ra xem.

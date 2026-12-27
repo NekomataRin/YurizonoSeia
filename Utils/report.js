@@ -9,6 +9,7 @@ or none, what differs comes in with WatchErrors.
 - in the chat (commands, buttons, menus): one small line, the standard code of the error + what it says, hidden when the answer was hidden
 - in the log channel: the same, with what was used, who, where, when and the lines of the bot's own code. Pings nobody. Errors of normal
   messages (EXP...) and of background work only go there, they must not interrupt a conversation
+- both in the language of the person it happened to (background work: the owner's)
 It hears everything given to Log.Error, so errors that were caught count too, and the messages Discord refused because they were built
 wrong, which a .catch(() => {}) would hide forever. The channel is known even in buttons and collectors: every event runs in its own
 context, and what it starts keeps it. The same error is told once in 10 minutes, its message in the log channel counts the next ones
@@ -89,28 +90,44 @@ function Describe(args) {
 const ErrorLine = (vi, { code, short }) => `-# ${vi ? 'Lỗi' : 'Error'}${(code) ? ` \`${code}\`` : ''}: \`${short}\``
 const DISCORD_CODES = 'https://discord.com/developers/docs/topics/opcodes-and-status-codes#json'
 
-// ---------- the log channel ----------
-
-// '/rank user:123 scope:global', 'nút / menu stats-user', 'tin nhắn trong kênh'
-function Used(context) {
-    if (context.isChatInputCommand?.()) return `/${context.commandName} ${context.options.data.map(o => `${o.name}:${o.value ?? ''}`).join(' ')}`.trim()
-    if (context.isAutocomplete?.()) return `/${context.commandName} (gợi ý khi gõ)`
-    return (context.customId) ? `nút / menu ${context.customId}` : 'tin nhắn trong kênh'
+// true = Vietnamese. isVi can be async (a bot that reads the language from its database); not known = the one of their Discord app
+async function InVietnamese(context) {
+    const who = (context) ? (context.user) ? context : { user: context.author } : { user: { id: bot.owner }, locale: 'vi' }
+    try {
+        return !!await bot.isVi(who)
+    } catch {
+        return who.locale === 'vi'
+    }
 }
 
-function Payload({ code, what, full, stack, context, count, at }) {
+// ---------- the log channel ----------
+
+const Words = {
+    vi: { Error: 'Lỗi', Used: 'Dùng', Background: 'chạy nền, không từ lệnh nào', Typing: 'gợi ý khi gõ', Press: 'nút / menu', Message: 'tin nhắn trong kênh', Who: 'Ai', Where: 'Ở đâu', Link: 'tới tin nhắn', During: 'Lúc', Code: 'Mã của Discord', Meaning: 'tra nghĩa', Again: (n) => `**Lặp lại:** \`${n}\` lần` },
+    en: { Error: 'Error', Used: 'Used', Background: 'background work, no command', Typing: 'suggestions while typing', Press: 'button / menu', Message: 'message in the channel', Who: 'Who', Where: 'Where', Link: 'to the message', During: 'During', Code: 'Discord code', Meaning: 'look it up', Again: (n) => `**Repeated:** \`${n}\` times` }
+}
+
+// '/rank user:123 scope:global', 'button / menu stats-user', 'message in the channel'
+function Used(context, T) {
+    if (context.isChatInputCommand?.()) return `/${context.commandName} ${context.options.data.map(o => `${o.name}:${o.value ?? ''}`).join(' ')}`.trim()
+    if (context.isAutocomplete?.()) return `/${context.commandName} (${T.Typing})`
+    return (context.customId) ? `${T.Press} ${context.customId}` : T.Message
+}
+
+function Payload({ vi, code, what, full, stack, context, count, at }) {
+    const T = Words[(vi) ? 'vi' : 'en']
     const user = context?.user ?? context?.author, url = context?.url ?? context?.message?.url
     const lines = [
-        `▸ **Dùng:** ${(context) ? `\`${Line(Used(context), 200)}\`` : 'chạy nền, không từ lệnh nào'}`,
-        user && `▸ **Ai:** <@${user.id}> \`${Line(user.username, 40)}\``,
-        context?.channelId && `▸ **Ở đâu:** <#${context.channelId}> • ${Line(context.guild?.name ?? '', 60)}${(url) ? ` • [tới tin nhắn](${url})` : ''}`,
-        what && `▸ **Lúc:** \`${what}\``,
-        /^\d{5,6}$/.test(code) && `▸ **Mã của Discord:** \`${code}\` • [tra nghĩa](${DISCORD_CODES})`,
+        `▸ **${T.Used}:** ${(context) ? `\`${Line(Used(context, T), 200)}\`` : T.Background}`,
+        user && `▸ **${T.Who}:** <@${user.id}> \`${Line(user.username, 40)}\``,
+        context?.channelId && `▸ **${T.Where}:** <#${context.channelId}> • ${Line(context.guild?.name ?? '', 60)}${(url) ? ` • [${T.Link}](${url})` : ''}`,
+        what && `▸ **${T.During}:** \`${what}\``,
+        /^\d{5,6}$/.test(code) && `▸ **${T.Code}:** \`${code}\` • [${T.Meaning}](${DISCORD_CODES})`,
         `\`\`\`js\n${[full, ...stack.map(line => `  ${line}`)].join('\n').replace(/```/g, '\'\'\'').slice(0, 1500)}\n\`\`\``,
-        count > 1 && `▸ **Lặp lại:** \`${count}\` lần`
+        count > 1 && `▸ ${T.Again(count)}`
     ]
     const icon = (typeof bot.icon === 'function') ? bot.icon() : bot.icon
-    const embed = new EmbedBuilder().setColor('Red').setTitle(`${(icon) ? `${icon} • ` : ''}Lỗi ${code ?? ''}`.trim()).setDescription(lines.filter(Boolean).join('\n'))
+    const embed = new EmbedBuilder().setColor('Red').setTitle(`${(icon) ? `${icon} • ` : ''}${T.Error} ${code ?? ''}`.trim()).setDescription(lines.filter(Boolean).join('\n'))
         .setFooter({ text: `${bot.name} v${bot.version}` }).setTimestamp(at)
     return { embeds: [embed], allowedMentions: { parse: [] } }
 }
@@ -121,6 +138,7 @@ const Waiting = []                  // from before the bot is online
 async function ToLog(entry) {
     if (!bot.channelId) return
     if (!bot.client.isReady()) return void ((Waiting.length < MAX_WAITING) && Waiting.push(entry))
+    entry.vi = await InVietnamese(entry.context)
     const channel = await bot.client.channels.fetch(bot.channelId)
     entry.message = await channel.send(Payload(entry))
 }
@@ -146,7 +164,7 @@ async function ToChat(context, entry) {
     InChat.set(context.channelId, [...recent, now])
     // What was hidden stays hidden. A button or menu of a hidden message: the message is hidden, not the press
     const hidden = !!context.ephemeral || !!context.message?.flags?.has(MessageFlags.Ephemeral)
-    const payload = { content: ErrorLine(bot.isVi(context), entry), allowedMentions: { parse: [] }, ...((hidden) ? { flags: MessageFlags.Ephemeral } : {}) }
+    const payload = { content: ErrorLine(await InVietnamese(context), entry), allowedMentions: { parse: [] }, ...((hidden) ? { flags: MessageFlags.Ephemeral } : {}) }
     // An interaction only takes answers for 15 minutes, a long game goes on in the channel
     if (context.deferred || context.replied) {
         return context.followUp(payload).catch(err => {
@@ -204,7 +222,7 @@ function WatchRequests(rest) {
             if (BUILT_WRONG.includes(err?.code) && !EXPECTED.test(err.message)) setTimeout(() => {
                 if (Told.has(err) || Texts.some(text => text.includes(err.message))) return
                 bot.Log.Print('Refused by Discord, and nobody said so:', err.message)
-                Report([`Discord từ chối ${err.method} ${String(err.url).replace(/^https?:\/\/[^/]+\/api(\/v\d+)?/, '')}`, err])
+                Report([`Discord refused ${err.method} ${String(err.url).replace(/^https?:\/\/[^/]+\/api(\/v\d+)?/, '')}`, err])
             }, 1000).unref?.()
             throw err
         }
@@ -218,7 +236,8 @@ const About = { interactionCreate: 0, messageCreate: 0, messageUpdate: 1, messag
 
 /*
 Called once, before the commands and events are loaded. Log needs Print (only the console) and calls Log.OnError(args) in Log.Error.
-options: { Log, name + version (of the bot), root (its folder), channelId (null = no log channel), icon (emoji, or a function that gives it), isVi(interaction) }
+options: { Log, name + version (of the bot), root (its folder), channelId (null = no log channel), icon (emoji, or a function that gives it),
+isVi({ user, locale }) (can be async: the language they chose, not the one of their Discord app), owner (user ID, for background work) }
 */
 function WatchErrors(client, options) {
     bot = { icon: '', isVi: () => true, ...options, root: path.resolve(options.root), client }

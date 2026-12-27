@@ -2,7 +2,7 @@ const { MessageFlags } = require('discord.js')
 const Log = require('../../Utils/logger')
 const Clock = require('../../Utils/clock')
 const { BlockRestricted } = require('../../Functions/Moderation/restrict')
-const { SavedLanguage, LocaleLang } = require('../../Utils/language')
+const { IsVi } = require('../../Utils/language')
 const { V2 } = require('../../Utils/container')
 const { Report, ErrorLine } = require('../../Utils/report')
 
@@ -38,7 +38,7 @@ module.exports = async (client, interaction) => {
         const bug = Report(args, { chat: false, context: interaction })
 
         //Tell the user instead of leaving "Seia is thinking..." forever, with the error in short
-        const vi = ((await SavedLanguage(interaction.user.id).catch(() => null)) || LocaleLang(interaction)) === 'vi'
+        const vi = await IsVi(interaction)
         const content = `${(vi)
             ? '<a:SeiaMuted:1336385867136241705> Sensei... có lỗi gì đó khi chạy lệnh này rồi. Sensei thử lại sau nhé!'
             : '<a:SeiaMuted:1336385867136241705> Sensei... something went wrong while running this command. Please try again later!'}\n${ErrorLine(vi, bug)}`

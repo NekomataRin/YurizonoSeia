@@ -9,15 +9,16 @@ const { Exp } = require('../../Utils/Ranking/guilds')
 const { RequireOwner } = require('../../Functions/Moderation/mod')
 const { GetEvent, EventState, SetEvent } = require('../../Functions/Ranking/exp-event')
 
-// Rates are [min, max): max itself is never given
-const Range = ([min, max]) => `${min} - ${max - 1}`
+const { Min, Max } = Exp.EventMultiplier
+// EXP of a message. The rates are [min, max): max itself is never given
+const Range = (multiplier = 1) => `${Exp.Normal.Exp[0] * multiplier} - ${(Exp.Normal.Exp[1] - 1) * multiplier}`
 const Time = (ms) => `<t:${Math.floor(ms / 1000)}:F> (<t:${Math.floor(ms / 1000)}:R>)`
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('exp-event')
-        .setDescription('-Owner Only- Set the dates of the EXP event (every server), or see the current one')
-        .setDescriptionLocalizations({ vi: '-Owner Only- Đặt ngày cho event EXP (mọi server), hoặc xem event hiện tại' })
+        .setDescription('-Owner Only- Set the EXP event (every server): dates and multiplier, or see the current one')
+        .setDescriptionLocalizations({ vi: '-Owner Only- Đặt event EXP (mọi server): ngày giờ, hệ số nhân, hoặc xem event hiện tại' })
         .addStringOption(option =>
             option.setName('end')
                 .setDescription('When it ends: 20261231-2359 (UTC+7) or epoch, "off" = stop now - Default: just look')
@@ -29,6 +30,13 @@ module.exports = {
                 .setDescription('When it starts, same format - Default: now, or the start of the current event')
                 .setDescriptionLocalizations({ vi: 'Lúc bắt đầu, cùng cách ghi - Mặc định: ngay bây giờ, hoặc giữ của event hiện tại' })
                 .setMaxLength(30)
+                .setRequired(false))
+        .addIntegerOption(option =>
+            option.setName('multiplier')
+                .setDescription(`EXP of every message x this (${Min} - ${Max}) - Default: ${Min}, or the one of the current event`)
+                .setDescriptionLocalizations({ vi: `EXP mỗi tin nhắn nhân lên mấy lần (${Min} - ${Max}) - Mặc định: ${Min}, hoặc giữ của event hiện tại` })
+                .setMinValue(Min)
+                .setMaxValue(Max)
                 .setRequired(false)),
 
     async execute(interaction) {
@@ -45,41 +53,42 @@ module.exports = {
                 .setDescription(`<:seiaehem:1244128370669650060> • ${text}`)]
         })
         const Show = (Title) => {
-            const { Start, End } = GetEvent(), Running = (EventState() === 'running')
+            const { Start, End, Multiplier } = GetEvent(), Running = (EventState() === 'running')
             return interaction.editReply({
                 embeds: [SeiaEmbed(interaction, (Running) ? 'Green' : 'Yellow')
                     .setTitle(`<:seiaheh:1244128244664504392> • ${Title}`)
                     .setDescription([
-                        (Running) ? (vi ? '**Đang diễn ra** ở mọi server có EXP' : '**Running** on every server that gives EXP') : (vi ? '**Sắp diễn ra** ở mọi server có EXP' : '**Coming soon** on every server that gives EXP'),
+                        (Running) ? (vi ? `**Đang diễn ra: x${Multiplier} EXP** ở mọi server có EXP` : `**Running: x${Multiplier} EXP** on every server that gives EXP`) : (vi ? `**Sắp diễn ra: x${Multiplier} EXP** ở mọi server có EXP` : `**Coming soon: x${Multiplier} EXP** on every server that gives EXP`),
                         `> **${vi ? 'Bắt đầu' : 'Start'}:** ${Time(Start)}`,
                         `> **${vi ? 'Kết thúc' : 'End'}:** ${Time(End)}`,
                         `> **${vi ? 'Kéo dài' : 'Length'}:** ${FormatDuration(End - Start, LangKey)}`,
-                        `> **${vi ? 'EXP mỗi tin nhắn' : 'EXP per message'}:** ${Range(Exp.Event.Exp)} (${vi ? 'bình thường' : 'normally'} ${Range(Exp.Normal.Exp)})`
+                        `> **${vi ? 'EXP mỗi tin nhắn' : 'EXP per message'}:** ${Range(Multiplier)} (${vi ? 'bình thường' : 'normally'} ${Range()})`
                     ].join('\n'))]
             })
         }
 
         const now = Clock.Now(), State = EventState()
         const TypedEnd = interaction.options.getString('end')?.trim(), TypedStart = interaction.options.getString('start')?.trim()
+        const TypedMultiplier = interaction.options.getInteger('multiplier')
 
         //Nothing typed: just look
-        if (!TypedEnd && !TypedStart) {
+        if (!TypedEnd && !TypedStart && !TypedMultiplier) {
             if (State !== 'none') return Show(vi ? 'Event EXP hiện tại' : 'Current EXP event')
             return interaction.editReply({
                 embeds: [SeiaEmbed(interaction, 'Grey')
                     .setTitle(`<:SeiaSip:1244890166116618340> • ${vi ? 'Không có event EXP nào' : 'No EXP event'}`)
-                    .setDescription(vi ? `Đặt event mới bằng \`end\`, ví dụ \`end:${FormatDate(now + 7 * 86400000)}\` = 7 ngày kể từ bây giờ.` : `Start one with \`end\`, e.g. \`end:${FormatDate(now + 7 * 86400000)}\` = 7 days from now.`)]
+                    .setDescription(vi ? `Đặt event mới bằng \`end\`, ví dụ \`end:${FormatDate(now + 7 * 86400000)}\` = 7 ngày kể từ bây giờ, thêm \`multiplier\` để nhân ${Min} tới ${Max} lần EXP.` : `Start one with \`end\`, e.g. \`end:${FormatDate(now + 7 * 86400000)}\` = 7 days from now, + \`multiplier\` for ${Min} to ${Max} times the EXP.`)]
             })
         }
 
         //Stop it (or drop the one that hasn't started)
         if (TypedEnd?.toLowerCase() === 'off') {
             if (State === 'none') return Refuse(vi ? 'Đang không có event nào để dừng cả.' : 'There is no event to stop.')
-            await SetEvent(Math.min(GetEvent().Start, now), now, interaction.user.id)
+            await SetEvent(Math.min(GetEvent().Start, now), now, GetEvent().Multiplier, interaction.user.id)
             return interaction.editReply({
                 embeds: [SeiaEmbed(interaction, 'Grey')
                     .setTitle(`<:SeiaSip:1244890166116618340> • ${vi ? 'Đã dừng event EXP' : 'EXP event stopped'}`)
-                    .setDescription(vi ? `EXP về lại mức bình thường: ${Range(Exp.Normal.Exp)} mỗi tin nhắn.` : `EXP is back to normal: ${Range(Exp.Normal.Exp)} per message.`)]
+                    .setDescription(vi ? `EXP về lại mức bình thường: ${Range()} mỗi tin nhắn.` : `EXP is back to normal: ${Range()} per message.`)]
             })
         }
 
@@ -96,7 +105,8 @@ module.exports = {
         if (End <= now) return Refuse(vi ? `Lúc kết thúc đã qua rồi: ${Time(End)}` : `That end is already over: ${Time(End)}`)
         if (End <= Start) return Refuse(vi ? `Event kết thúc trước khi bắt đầu mất rồi:\n> **Bắt đầu:** ${Time(Start)}\n> **Kết thúc:** ${Time(End)}` : `It would end before it starts:\n> **Start:** ${Time(Start)}\n> **End:** ${Time(End)}`)
 
-        await SetEvent(Start, End, interaction.user.id)
+        const Multiplier = TypedMultiplier ?? ((State === 'none') ? Min : GetEvent().Multiplier)
+        await SetEvent(Start, End, Multiplier, interaction.user.id)
         await Show((State === 'none') ? (vi ? 'Đã đặt event EXP' : 'EXP event set') : (vi ? 'Đã đổi event EXP' : 'EXP event changed'))
     }
 }

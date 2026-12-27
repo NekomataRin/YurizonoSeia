@@ -16,6 +16,10 @@ async function SavedLanguage(UserID) {
 // Discord app language of the user, for messages shown before they chose one
 const LocaleLang = (interaction) => (interaction.locale === 'vi') ? 'vi' : 'en-US'
 
+// true = Vietnamese, for things that are shown whether a language is set or not (errors, Utils/report.js):
+// the saved one, else their Discord app's. Never throws. who = an interaction, or { user, locale }
+const IsVi = async (who) => ((await SavedLanguage(who.user.id).catch(() => null)) || LocaleLang(who)) === 'vi'
+
 // "Please use /setup-language" (in their Discord language). Works before deferReply too, then only they see it
 async function AskLanguage(interaction) {
     const vi = (LocaleLang(interaction) === 'vi')
@@ -37,4 +41,4 @@ async function GetLanguage(interaction) {
     return null
 }
 
-module.exports = { GetLanguage, SavedLanguage, AskLanguage, LocaleLang }
+module.exports = { GetLanguage, SavedLanguage, AskLanguage, LocaleLang, IsVi }

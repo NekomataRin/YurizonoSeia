@@ -11,7 +11,7 @@ const UserCards = require('./Ranking/usercards')
 const GlobalExp = require('./Ranking/global-exp')
 const OmikujiConfig = require('../Assets/Omikuji/config')
 const RankingGuilds = require('../Utils/Ranking/guilds')
-const { Evaluate: HowgayEvaluate } = require('../Functions/Fun/howgay')
+const { Evaluate: HowgayEvaluate, SpecialDbKey } = require('../Functions/Fun/howgay')
 const { MergeServers } = require('../Functions/Ranking/global-exp')
 
 /*
@@ -31,7 +31,9 @@ const Steps = [
     // /how-gay all-time stats per user (count per range, sum, min, max): started from the 100 recent results of each kind
     { Key: 'v6-2026-12-howgay-alltime', Run: MigrateV6 },
     // Global EXP is saved on its own now: it starts from the EXP every user has on the ranking servers
-    { Key: 'v7-2026-12-global-exp', Run: MigrateV7 }
+    { Key: 'v7-2026-12-global-exp', Run: MigrateV7 },
+    // /how-gay: which special cases each user got, started from the 100 recent results of each kind
+    { Key: 'v8-2026-12-howgay-special', Run: MigrateV8 }
 ]
 
 async function RunMigrations() {
@@ -287,6 +289,27 @@ async function MigrateV7() {
         .map(({ UserID, ...global }) => ({ updateOne: { filter: { UserID }, update: { $set: { ...global, Seeded: true } }, upsert: true } }))
     if (ops.length) await GlobalExp.collection.bulkWrite(ops, { ordered: false })
     return { globalUsers: ops.length }
+}
+
+// /how-gay special cases of each checked user (<Kind>Special), from the 100 recent results of each kind: before, only how many
+// there were in total was saved. Users who already have them are skipped, nothing is counted twice
+async function MigrateV8() {
+    const docs = await HowgayUser.collection.find({ SingleSpecial: { $exists: false }, AverageSpecial: { $exists: false } }).toArray()
+    const ops = []
+    for (const doc of docs) {
+        const set = {}
+        for (const Kind of ['Single', 'Average']) {
+            const counts = {}
+            for (const value of (doc[Kind] || []).map(Number).filter(Number.isFinite)) {
+                const { special } = HowgayEvaluate(Math.round(value * 10000))
+                if (special) counts[SpecialDbKey(special)] = (counts[SpecialDbKey(special)] || 0) + 1
+            }
+            if (Object.keys(counts).length) set[`${Kind}Special`] = counts
+        }
+        if (Object.keys(set).length) ops.push({ updateOne: { filter: { _id: doc._id }, update: { $set: set } } })
+    }
+    if (ops.length) await HowgayUser.collection.bulkWrite(ops, { ordered: false })
+    return { howgayUsers: ops.length }
 }
 
 // createIndexes only adds missing indexes, it never drops anything

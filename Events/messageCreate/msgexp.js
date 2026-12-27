@@ -2,9 +2,9 @@ const { Footer } = require('../../Utils/embed')
 const { EmbedBuilder } = require('discord.js')
 const Level = require('../../Database/Ranking/Leveling')
 const { ReqExp } = require('../../Utils/Ranking/lvlcalc')
-const { Guilds, Restrictions } = require('../../Utils/Ranking/guilds')
+const { Guilds, Exp, Restrictions } = require('../../Utils/Ranking/guilds')
 const { GivesExp } = require('../../Functions/Ranking/exp-channels')
-const { ExpRates } = require('../../Functions/Ranking/exp-event')
+const { ExpMultiplier } = require('../../Functions/Ranking/exp-event')
 const { UpdateRankRoles } = require('../../Functions/Ranking/rank-roles')
 const { AddGlobalExp } = require('../../Functions/Ranking/global-exp')
 
@@ -27,10 +27,9 @@ module.exports = async (client, message) => {
     const cdKey = `${message.guild.id}-${message.author.id}`
     if (cd.has(cdKey)) return
 
-    //Event EXP lol (/exp-event)
-    const Rates = ExpRates()
-    let xpToGive = Random(...Rates.Exp)
-    const expCD = Random(...Rates.Cooldown) * 1000
+    //Event EXP lol (/exp-event): x2 to x5
+    let xpToGive = Random(...Exp.Normal.Exp) * ExpMultiplier()
+    const expCD = Random(...Exp.Normal.Cooldown) * 1000
 
     //Cooldown starts right away, so 2 fast messages can't both give EXP
     cd.add(cdKey)

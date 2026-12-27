@@ -5,6 +5,8 @@ const { Schema, model } = require('mongoose')
 // All time, for each kind of check: <Kind>Counts = range index -> count, <Kind>SumTicks = sum of the results in 0.0001%
 // (whole numbers: no float drift), <Kind>Min / <Kind>Max = lowest / highest result (%). Migration v6 started them from
 // the 100 recent results, so a user with more checks of a kind before it has fewer all-time results than Total
+// Special = every special case together, <Kind>Special = which ones: special key ('72_7' = 72.7%) -> count. Those started with
+// v1.14.0 (migration v8, from the 100 recent results too), so together they can be fewer than Special
 const HowgayUser = new Schema({
     GuildID: { type: String, required: true },
     UserID: { type: String, required: true },
@@ -14,6 +16,8 @@ const HowgayUser = new Schema({
     Average: { type: [Number], default: undefined },
     SingleCounts: { type: Map, of: Number, default: undefined },
     AverageCounts: { type: Map, of: Number, default: undefined },
+    SingleSpecial: { type: Map, of: Number, default: undefined },
+    AverageSpecial: { type: Map, of: Number, default: undefined },
     SingleSumTicks: Number,
     AverageSumTicks: Number,
     SingleMin: Number,

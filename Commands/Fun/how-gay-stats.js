@@ -1,9 +1,9 @@
-const { SlashCommandBuilder, AttachmentBuilder } = require('discord.js')
+const { SlashCommandBuilder, AttachmentBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
 const path = require('path')
 
 const { SeiaEmbed, AvatarOf } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
-const { SendPages } = require('../../Utils/pages')
+const { SendPages, SendRenderedPages } = require('../../Utils/pages')
 const Log = require('../../Utils/logger')
 const HowgayConfig = require('../../Assets/Howgay/config')
 const SpecialCases = require('../../Assets/Howgay/special-cases')
@@ -43,14 +43,27 @@ module.exports = {
         })
         if (!Picked) return
 
-        // The stats picture under a short line; null when it can't be drawn (the caller shows the old text then)
-        const Picture = async (Title, Head, Args) => {
+        // The stats picture under a short line, with a button for the details of a user (4 charts + special cases) and back.
+        // false when it can't be drawn (the caller shows the old text then)
+        const Button = (i) => new ActionRowBuilder().addComponents(new ButtonBuilder()
+            .setCustomId((i) ? 'prev' : 'next').setStyle(ButtonStyle.Secondary).setEmoji((i) ? '1086297531379613767' : '1244890461592621147')
+            .setLabel((i) ? (vi ? '| Quay lại' : '| Back') : (vi ? '| Chi tiết' : '| Details')))
+        const Picture = async (Title, Head, Args, Details = false) => {
+            const Render = async (i) => {
+                try {
+                    const [File, Ref] = await HowgayStatsImage({ vi, ...Args, ...((Details) ? { details: i === 1 } : {}) })
+                    return { embeds: [SeiaEmbed(interaction).setTitle(Title).setDescription(Head).setImage(Ref)], files: [File] }
+                } catch (err) {
+                    if (i) Log.Error('/how-gay-stats: details picture failed:', err)
+                    throw err
+                }
+            }
             try {
-                const [File, Ref] = await HowgayStatsImage({ vi, ...Args })
-                return await interaction.editReply(V2({ embeds: [SeiaEmbed(interaction).setTitle(Title).setDescription(Head).setImage(Ref)], files: [File] }))
+                await SendRenderedPages(interaction, (Details) ? 2 : 1, Render, undefined, undefined, Button)
+                return true
             } catch (err) {
                 Log.Error('/how-gay-stats: picture failed, text instead:', err)
-                return null
+                return false
             }
         }
 
@@ -91,7 +104,7 @@ module.exports = {
                 name: NameOf(member, user, targetid),
                 avatarUrl: (member ?? user)?.displayAvatarURL(AvatarSize),
                 guildName: interaction.guild.name
-            })
+            }, true)
             if (Shown) return
 
             const Total = UserObj.Total || 0, Special = UserObj.Special || 0
@@ -136,7 +149,7 @@ module.exports = {
         HowgayConfig.NormalCases.forEach((Case, i) => {
             const min = (i === 0) ? 0 : HowgayConfig.NormalCases[i - 1].Max
             const max = Math.min(Case.Max - 0.1, HowgayConfig.MaxValue)
-            NormalDesc += `▸ ${Case.Emoji} \`Type-${i}\` **(${min.toFixed(1)}% - ${max.toFixed(1)}%)**: **\`[${Normal[i] || 0}]\`**\n`
+            NormalDesc += `▸ ${Case.Emoji} \`${Case.Name ?? `Type-${i}`}\` **(${min.toFixed(1)}% - ${max.toFixed(1)}%)**: **\`[${Normal[i] || 0}]\`**\n`
         })
 
         //Every special case of special-cases.js (the total only counts those, so it matches the list)

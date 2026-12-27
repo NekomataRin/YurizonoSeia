@@ -15,8 +15,9 @@ const { LoadCommands, RegisterCommands } = require('./Handlers/commandHandler')
 const eventHandler = require('./Handlers/eventHandler')
 const { StopGames } = require('./Functions/Fun/running-games')
 const { WatchErrors } = require('./Utils/report')
-const { LocaleLang } = require('./Utils/language')
+const { IsVi } = require('./Utils/language')
 const Config = require('./Utils/config')
+const BotOwner = require('./Utils/owners')
 
 // Keep the bot alive no matter what (errors are logged instead of killing the process)
 process.on('unhandledRejection', (err) => Log.Error('Unhandled Rejection:', err))
@@ -42,10 +43,10 @@ const client = new Client({
 client.on('error', (err) => Log.Error('Client Error:', err))
 client.on('shardError', (err) => Log.Warn('Websocket Error:', err.message))
 
-// Bugs are told in the chat and in the log channel
+// Bugs are told in the chat and in the log channel, in the language the person set (background work: the owner's)
 WatchErrors(client, {
     Log, name: 'Yurizono Seia', version: require('./package.json').version, root: __dirname, channelId: Config.Channels.ErrorLog,
-    icon: '<:seiaconcerned:1244128341540208793>', isVi: (interaction) => LocaleLang(interaction) === 'vi'
+    icon: '<:seiaconcerned:1244128341540208793>', isVi: IsVi, owner: BotOwner[0]
 })
 LoadCommands(client)
 eventHandler(client)
