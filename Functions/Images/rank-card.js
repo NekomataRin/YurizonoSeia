@@ -65,7 +65,14 @@ function drawLevel(ctx, cx, cy, r, level) {
     ctx.lineWidth = 2
     ctx.stroke()
     ctx.restore()
-    P.number(ctx, String(level), cx, cy + 16, { size: 46, min: 26, align: 'center', maxW: r * 1.35, line: 6 })
+    // More digits shrink so they never touch the thin line (6 digits = the most /exp-set can give), always in the middle
+    const digits = String(level), maxW = (r - 12) * 1.44
+    let size = 46
+    for (; ; size--) {
+        ctx.font = `800 ${size}px ${P.NUM_FONT}`
+        if (ctx.measureText(digits).width <= maxW || size <= 14) break
+    }
+    P.number(ctx, digits, cx, cy + ctx.measureText('0').actualBoundingBoxAscent / 2, { size, align: 'center', line: (size > 30) ? 6 : 4 })
     return tier
 }
 
