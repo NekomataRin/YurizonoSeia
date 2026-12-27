@@ -12,8 +12,8 @@ then
 - server and user, the same layout (owner's choice): one row per normal range (real rate / set rate), the luck of the 2 extreme
   ranges, then every special case as a row like the ranges
   (2 columns: a new case in special-cases.js is one more row, the picture grows by itself)
-- user, [Details] button, 2 pictures one under the other (owner's choice): 4 charts, one row per normal range each: single / average
-  checks x the last 100 / all time (+ mean, min, max); the special cases split into single / average checks
+- user, [Details] button, 2 pictures one under the other (owner's choice), charts with one row per normal range (+ mean, min, max):
+  the last 100 single / average checks; then all time: single / average checks + the special cases split the same way
 */
 const W = 1486, M = 44, COL_GAP = 22
 const TABLE_Y = 232, TABLE_W = 900, HEAD = 34, ROW = 44, ROW_GAP = 6
@@ -89,7 +89,7 @@ function drawTable(ctx, counts, total, header, icons, vi) {
 }
 
 // ---------- user, details: 4 charts (Single / Average x last 100 / all time) ----------
-const CHART_W = (W - M * 2 - COL_GAP) / 2, CHART_GAP = 26, CHART_HEAD = 78, CHART_ROW = 38, CHART_ROW_GAP = 5
+const CHART_W = (W - M * 2 - COL_GAP) / 2, CHART_HEAD = 78, CHART_ROW = 38, CHART_ROW_GAP = 5
 const CHART_H = CHART_HEAD + Cases.length * CHART_ROW + (Cases.length - 1) * CHART_ROW_GAP
 
 // A chart's numbers: { counts (per range), total, mean, min, max } (mean / min / max null when there is nothing)
@@ -111,8 +111,11 @@ function AllTimeChart(data, Kind) {
     }
 }
 
-// Title (+ how many results) on the first line, mean / min / max on the second, then one row per range
-function drawChart(ctx, x, y, { title, count, color, chart }, icons, vi) {
+// Title (+ how many results) on the first line, mean / min / max on the second, then one row per range (row = height of one, its texts follow)
+function drawChart(ctx, x, y, { title, count, color, chart }, icons, vi, row = CHART_ROW) {
+    const k = Math.min(row / CHART_ROW, 1.2), size = Math.round(19 * k), bar = Math.round(12 * k)
+    //Bigger names need more room before the range, the bar gives it
+    const wide = (k > 1) ? 20 : 0
     P.text(ctx, title, x + 4, y + 28, { size: 24, color, maxW: CHART_W - 170, weight: 'italic 700' })
     P.text(ctx, count, x + CHART_W - 4, y + 28, { size: 19, color: P.GREY, align: 'right', maxW: 160 })
     const stats = (chart.mean === null)
@@ -122,15 +125,15 @@ function drawChart(ctx, x, y, { title, count, color, chart }, icons, vi) {
     //Bars follow the biggest range of this chart (the shape shows better), the % is still the share of every result
     const top = Math.max(...chart.counts, 1)
     Ranges.forEach((r, i) => {
-        const ry = y + CHART_HEAD + i * (CHART_ROW + CHART_ROW_GAP), mid = ry + CHART_ROW / 2, base = mid + 7
-        P.panel(ctx, x, ry, CHART_W, CHART_ROW, null, 9)
+        const ry = y + CHART_HEAD + i * (row + CHART_ROW_GAP), mid = ry + row / 2, base = mid + Math.round(7 * k)
+        P.panel(ctx, x, ry, CHART_W, row, null, 9)
         ctx.fillStyle = r.color
-        ctx.fillRect(x, ry, 5, CHART_ROW - 9)
-        drawRangeName(ctx, r, x + 14, base, icons, 19, 98)
-        P.number(ctx, `${r.min.toFixed(1)} - ${r.top.toFixed(1)}%`, x + 150, base, { size: 15, color: P.GREY, maxW: 112 })
-        P.bar(ctx, x + 272, mid - 6, 230, 12, chart.counts[i] / top, r.color)
-        P.number(ctx, P.Num(chart.counts[i]), x + 516, base, { size: 19, maxW: 64 })
-        P.number(ctx, `${RateText(chart.total ? chart.counts[i] / chart.total * 100 : 0)}%`, x + CHART_W - 16, base, { size: 19, color: r.tint, align: 'right', maxW: 84 })
+        ctx.fillRect(x, ry, 5, row - 9)
+        drawRangeName(ctx, r, x + 14, base, icons, size, 98 + wide)
+        P.number(ctx, `${r.min.toFixed(1)} - ${r.top.toFixed(1)}%`, x + 150 + wide, base, { size: Math.round(15 * k), color: P.GREY, maxW: 112 })
+        P.bar(ctx, x + 272 + wide, mid - bar / 2, 230 - wide, bar, chart.counts[i] / top, r.color)
+        P.number(ctx, P.Num(chart.counts[i]), x + 516, base, { size, maxW: 64 })
+        P.number(ctx, `${RateText(chart.total ? chart.counts[i] / chart.total * 100 : 0)}%`, x + CHART_W - 16, base, { size, color: r.tint, align: 'right', maxW: 84 })
     })
 }
 
@@ -265,19 +268,23 @@ const UserColor = (data) => {
 }
 
 // Pure renderers, [Details] of a user: data = HowgayUser document (Total, Special, last 100 Single / Average, all-time <Kind>Counts...)
-// 1st picture, 4 charts: top = the last 100 of each kind, bottom = all time; left = single checks, right = average checks.
-// The footer is on the 2nd picture, right under it
-async function RenderUserCharts({ data, name, notes, avatar = null, vi = false }) {
-    const CHARTS_Y = TABLE_Y, H = CHARTS_Y + CHART_H * 2 + CHART_GAP + 22
-    const Average = vi ? `TRUNG BÌNH (x${HowgayConfig.AvgRolls})` : `AVERAGE (x${HowgayConfig.AvgRolls})`, Single = vi ? 'CHECK ĐƠN' : 'SINGLE'
-    const charts = [
-        { kind: Single, scope: vi ? 'GẦN NHẤT' : 'RECENT', color: P.GOLD, chart: RecentChart(data.Single), recent: true },
-        { kind: Average, scope: vi ? 'GẦN NHẤT' : 'RECENT', color: P.GOLD, chart: RecentChart(data.Average), recent: true },
-        { kind: Single, scope: vi ? 'TOÀN BỘ' : 'ALL TIME', color: P.SILVER, chart: AllTimeChart(data, 'Single') },
-        { kind: Average, scope: vi ? 'TOÀN BỘ' : 'ALL TIME', color: P.SILVER, chart: AllTimeChart(data, 'Average') }
-    ]
+// 1st picture = the last 100 checks of each kind, 2nd = all time + the special cases; left = single checks, right = average checks.
+// Both have exactly the same width AND height: Discord on a computer limits the height of a picture, so the taller one of two
+// was shown narrower than the other (fine on a phone). The rows of the 1st one take the room that is left
+const ALLTIME_Y = 14, CASES_Y = ALLTIME_Y + CHART_H + 22
+const DETAILS_H = CASES_Y + SpecialHeight(Object.keys(SpecialCases).length) + 22 + P.FOOTER_H
+const RECENT_ROW = Math.floor((DETAILS_H - TABLE_Y - 22 - P.FOOTER_H - CHART_HEAD - (Cases.length - 1) * CHART_ROW_GAP) / Cases.length)
+
+// The 2 charts of a picture, single checks on the left, average ones on the right
+function drawPair(ctx, y, [single, average], { scope, color, Count }, icons, vi, row) {
+    const Average = `${vi ? 'TRUNG BÌNH' : 'AVERAGE'} (x${HowgayConfig.AvgRolls})`
+    ;[[vi ? 'CHECK ĐƠN' : 'SINGLE', single], [Average, average]].forEach(([kind, chart], i) =>
+        drawChart(ctx, M + i * (CHART_W + COL_GAP), y, { title: `${kind}  ·  ${scope}`, count: Count(chart.total), color, chart }, icons, vi, row))
+}
+
+async function RenderUserRecent({ data, name, notes, avatar = null, vi = false }) {
     const counts = UserCounts(data)
-    const { canvas, ctx } = await P.NewPicture(W, H)
+    const { canvas, ctx } = await P.NewPicture(W, DETAILS_H)
     const icons = await Icons(Ranges.map(r => r.emoji))
     drawHeader(ctx, {
         name: P.PlainName(name), notes, avatar, counts, total: counts.reduce((a, b) => a + b, 0), color: UserColor(data),
@@ -287,22 +294,23 @@ async function RenderUserCharts({ data, name, notes, avatar = null, vi = false }
             [vi ? 'Đặc biệt' : 'Special', P.Num(data.Special || 0), 240]
         ]
     })
-    charts.forEach((c, i) => {
-        const count = (c.recent)
-            ? (vi ? `${c.chart.total} lần gần nhất` : `last ${c.chart.total}`)
-            : (vi ? `${P.Num(c.chart.total)} lần` : `${P.Num(c.chart.total)} checks`)
-        drawChart(ctx, M + (i % 2) * (CHART_W + COL_GAP), CHARTS_Y + Math.floor(i / 2) * (CHART_H + CHART_GAP), { title: `${c.kind}  ·  ${c.scope}`, count, color: c.color, chart: c.chart }, icons, vi)
-    })
+    drawPair(ctx, TABLE_Y, [RecentChart(data.Single), RecentChart(data.Average)], {
+        scope: vi ? 'GẦN NHẤT' : 'RECENT', color: P.GOLD, Count: (n) => vi ? `${n} lần gần nhất` : `last ${n}`
+    }, icons, vi, RECENT_ROW)
+    P.drawFooter(ctx, W, DETAILS_H, vi ? 'Thống Kê Howgay' : 'Howgay Stats', vi, M)
     return P.Encode(canvas)
 }
 
-// 2nd picture: the special cases
-async function RenderUserCases({ data, vi = false }) {
-    const cases = UserCasesOf(data), CASES_Y = 14, H = CASES_Y + SpecialHeight(cases.length) + 22 + P.FOOTER_H
-    const { canvas, ctx } = await P.NewPicture(W, H)
+async function RenderUserAllTime({ data, vi = false }) {
+    const cases = UserCasesOf(data)
+    const { canvas, ctx } = await P.NewPicture(W, DETAILS_H)
+    const [icons, caseIcons] = await Promise.all([Icons(Ranges.map(r => r.emoji)), Icons(cases.map(c => c.emoji))])
+    drawPair(ctx, ALLTIME_Y, [AllTimeChart(data, 'Single'), AllTimeChart(data, 'Average')], {
+        scope: vi ? 'TOÀN BỘ' : 'ALL TIME', color: P.SILVER, Count: (n) => vi ? `${P.Num(n)} lần` : `${P.Num(n)} checks`
+    }, icons, vi)
     drawSpecialTitle(ctx, CASES_Y, Math.max((data.Special || 0) - SumOf(cases), 0), vi)
-    drawSpecialKinds(ctx, CASES_Y + 52, cases, await Icons(cases.map(c => c.emoji)), vi)
-    P.drawFooter(ctx, W, H, vi ? 'Thống Kê Howgay' : 'Howgay Stats', vi, M)
+    drawSpecialKinds(ctx, CASES_Y + 52, cases, caseIcons, vi)
+    P.drawFooter(ctx, W, DETAILS_H, vi ? 'Thống Kê Howgay' : 'Howgay Stats', vi, M)
     return P.Encode(canvas)
 }
 
@@ -367,11 +375,11 @@ async function HowgayStatsImage({ data, name, avatarUrl, guildName = null, playe
 // The 2 pictures of a user's [Details] -> [[attachment, image reference], [attachment, image reference]]
 async function HowgayDetailsImages({ data, name, avatarUrl, guildName = null, vi = false }) {
     const notes = [`Server: ${guildName}`, vi ? `Gần nhất = ${HowgayConfig.KeepRecent} lần cuối của mỗi loại` : `Recent = the last ${HowgayConfig.KeepRecent} of each kind`]
-    const [charts, cases] = await Promise.all([
-        P.LoadImage(avatarUrl).then(avatar => RenderUserCharts({ data, name, notes, avatar, vi })),
-        RenderUserCases({ data, vi })
+    const [recent, allTime] = await Promise.all([
+        P.LoadImage(avatarUrl).then(avatar => RenderUserRecent({ data, name, notes, avatar, vi })),
+        RenderUserAllTime({ data, vi })
     ])
-    return [Attach(charts, 'how-gay-charts.jpg'), Attach(cases, 'how-gay-cases.jpg')]
+    return [Attach(recent, 'how-gay-recent.jpg'), Attach(allTime, 'how-gay-all-time.jpg')]
 }
 
-module.exports = { HowgayStatsImage, HowgayDetailsImages, RenderUserStats, RenderUserCharts, RenderUserCases, RenderServerStats, Ranges }
+module.exports = { HowgayStatsImage, HowgayDetailsImages, RenderUserStats, RenderUserRecent, RenderUserAllTime, RenderServerStats, Ranges }

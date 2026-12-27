@@ -3,11 +3,15 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.14.2 (heh.)
+> v1.14.3 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.14.3
+
+- `/how-gay-stats` **[Details]**: on a computer the two pictures were not equally wide (Discord shrinks a tall one). They have exactly the same size now: the last 100 checks on the first, all time + the special cases on the second
 
 ## Changelog - v1.14.2
 
