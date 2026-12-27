@@ -10,7 +10,7 @@ const SpecialCases = require('../../Assets/Howgay/special-cases')
 const Rejected = require('../../Assets/Howgay/rejected')
 const { SpecialDbKey } = require('../../Functions/Fun/howgay')
 const { HowgayUser, HowgayGuild } = require('../../Database/Fun/howgay')
-const { HowgayStatsImage } = require('../../Functions/Images/howgay-stats')
+const { HowgayStatsImage, HowgayDetailsImages } = require('../../Functions/Images/howgay-stats')
 const { PickStatsUser } = require('../../Functions/Fun/stats-menu')
 const { NameOf } = require('../../Functions/Images/panels')
 const { V2 } = require('../../Utils/container')
@@ -43,7 +43,7 @@ module.exports = {
         })
         if (!Picked) return
 
-        // The stats picture under a short line, with a button for the details of a user (4 charts + special cases) and back.
+        // The stats picture under a short line, with a button for the details of a user (4 charts + special cases, 2 pictures) and back.
         // false when it can't be drawn (the caller shows the old text then)
         const Button = (i) => new ActionRowBuilder().addComponents(new ButtonBuilder()
             .setCustomId((i) ? 'prev' : 'next').setStyle(ButtonStyle.Secondary).setEmoji((i) ? '1086297531379613767' : '1244890461592621147')
@@ -51,8 +51,8 @@ module.exports = {
         const Picture = async (Title, Head, Args, Details = false) => {
             const Render = async (i) => {
                 try {
-                    const [File, Ref] = await HowgayStatsImage({ vi, ...Args, ...((Details) ? { details: i === 1 } : {}) })
-                    return { embeds: [SeiaEmbed(interaction).setTitle(Title).setDescription(Head).setImage(Ref)], files: [File] }
+                    const Pictures = (i) ? await HowgayDetailsImages({ vi, ...Args }) : [await HowgayStatsImage({ vi, ...Args })]
+                    return { embeds: [SeiaEmbed(interaction).setTitle(Title).setDescription(Head)], stacked: Pictures.map(([, Ref]) => Ref), files: Pictures.map(([File]) => File) }
                 } catch (err) {
                     if (i) Log.Error('/how-gay-stats: details picture failed:', err)
                     throw err

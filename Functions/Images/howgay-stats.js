@@ -12,8 +12,8 @@ then
 - server and user, the same layout (owner's choice): one row per normal range (real rate / set rate), the luck of the 2 extreme
   ranges, then every special case as a row like the ranges
   (2 columns: a new case in special-cases.js is one more row, the picture grows by itself)
-- user, [Details] button: 4 charts, one row per normal range each: single / average checks x the last 100 / all time
-  (+ mean, min, max), then the special cases split into single / average checks
+- user, [Details] button, 2 pictures one under the other (owner's choice): 4 charts, one row per normal range each: single / average
+  checks x the last 100 / all time (+ mean, min, max); the special cases split into single / average checks
 */
 const W = 1486, M = 44, COL_GAP = 22
 const TABLE_Y = 232, TABLE_W = 900, HEAD = 34, ROW = 44, ROW_GAP = 6
@@ -264,11 +264,11 @@ const UserColor = (data) => {
     return ((mean === null) ? Ranges[Ranges.length - 1] : RangeOf(mean)).color
 }
 
-// Pure renderer, [Details] of a user: data = HowgayUser document (Total, Special, last 100 Single / Average, all-time <Kind>Counts...)
-// 4 charts: top = the last 100 of each kind, bottom = all time; left = single checks, right = average checks. Then the special cases
-async function RenderUserDetails({ data, name, notes, avatar = null, vi = false }) {
-    const cases = UserCasesOf(data), CHARTS_Y = TABLE_Y, CASES_Y = CHARTS_Y + CHART_H * 2 + CHART_GAP + 22
-    const H = CASES_Y + SpecialHeight(cases.length) + 22 + P.FOOTER_H
+// Pure renderers, [Details] of a user: data = HowgayUser document (Total, Special, last 100 Single / Average, all-time <Kind>Counts...)
+// 1st picture, 4 charts: top = the last 100 of each kind, bottom = all time; left = single checks, right = average checks.
+// The footer is on the 2nd picture, right under it
+async function RenderUserCharts({ data, name, notes, avatar = null, vi = false }) {
+    const CHARTS_Y = TABLE_Y, H = CHARTS_Y + CHART_H * 2 + CHART_GAP + 22
     const Average = vi ? `TRUNG BÌNH (x${HowgayConfig.AvgRolls})` : `AVERAGE (x${HowgayConfig.AvgRolls})`, Single = vi ? 'CHECK ĐƠN' : 'SINGLE'
     const charts = [
         { kind: Single, scope: vi ? 'GẦN NHẤT' : 'RECENT', color: P.GOLD, chart: RecentChart(data.Single), recent: true },
@@ -278,7 +278,7 @@ async function RenderUserDetails({ data, name, notes, avatar = null, vi = false 
     ]
     const counts = UserCounts(data)
     const { canvas, ctx } = await P.NewPicture(W, H)
-    const [icons, caseIcons] = await Promise.all([Icons(Ranges.map(r => r.emoji)), Icons(cases.map(c => c.emoji))])
+    const icons = await Icons(Ranges.map(r => r.emoji))
     drawHeader(ctx, {
         name: P.PlainName(name), notes, avatar, counts, total: counts.reduce((a, b) => a + b, 0), color: UserColor(data),
         blocks: [
@@ -293,8 +293,15 @@ async function RenderUserDetails({ data, name, notes, avatar = null, vi = false 
             : (vi ? `${P.Num(c.chart.total)} lần` : `${P.Num(c.chart.total)} checks`)
         drawChart(ctx, M + (i % 2) * (CHART_W + COL_GAP), CHARTS_Y + Math.floor(i / 2) * (CHART_H + CHART_GAP), { title: `${c.kind}  ·  ${c.scope}`, count, color: c.color, chart: c.chart }, icons, vi)
     })
+    return P.Encode(canvas)
+}
+
+// 2nd picture: the special cases
+async function RenderUserCases({ data, vi = false }) {
+    const cases = UserCasesOf(data), CASES_Y = 14, H = CASES_Y + SpecialHeight(cases.length) + 22 + P.FOOTER_H
+    const { canvas, ctx } = await P.NewPicture(W, H)
     drawSpecialTitle(ctx, CASES_Y, Math.max((data.Special || 0) - SumOf(cases), 0), vi)
-    drawSpecialKinds(ctx, CASES_Y + 52, cases, caseIcons, vi)
+    drawSpecialKinds(ctx, CASES_Y + 52, cases, await Icons(cases.map(c => c.emoji)), vi)
     P.drawFooter(ctx, W, H, vi ? 'Thống Kê Howgay' : 'Howgay Stats', vi, M)
     return P.Encode(canvas)
 }
@@ -346,17 +353,25 @@ function RenderUserStats({ data, name, guildName = '', avatar = null, vi = false
     })
 }
 
-// -> [attachment, image reference]. user: data = HowgayUser + guildName (details = the picture of the button); server: data = HowgayGuild + players
-async function HowgayStatsImage({ data, name, avatarUrl, guildName = null, players = null, details = false, vi = false }) {
+// Picture -> [attachment, image reference]. One name for both: Discord refuses the whole message when they differ
+const Attach = (buffer, file) => [new AttachmentBuilder(buffer, { name: file }), `attachment://${file}`]
+
+// -> [attachment, image reference]. user: data = HowgayUser + guildName; server: data = HowgayGuild + players
+async function HowgayStatsImage({ data, name, avatarUrl, guildName = null, players = null, vi = false }) {
     const avatar = await P.LoadImage(avatarUrl)
-    const buffer = await ((players !== null)
+    return Attach(await ((players !== null)
         ? RenderServerStats({ data, name, players, avatar, vi })
-        : (details)
-            ? RenderUserDetails({ data, name, avatar, vi, notes: [`Server: ${guildName}`, vi ? `Gần nhất = ${HowgayConfig.KeepRecent} lần cuối của mỗi loại` : `Recent = the last ${HowgayConfig.KeepRecent} of each kind`] })
-            : RenderUserStats({ data, name, guildName, avatar, vi }))
-    //One name for both: Discord refuses the whole message when they differ
-    const file = (details) ? 'how-gay-details.jpg' : 'how-gay-stats.jpg'
-    return [new AttachmentBuilder(buffer, { name: file }), `attachment://${file}`]
+        : RenderUserStats({ data, name, guildName, avatar, vi })), 'how-gay-stats.jpg')
 }
 
-module.exports = { HowgayStatsImage, RenderUserStats, RenderUserDetails, RenderServerStats, Ranges }
+// The 2 pictures of a user's [Details] -> [[attachment, image reference], [attachment, image reference]]
+async function HowgayDetailsImages({ data, name, avatarUrl, guildName = null, vi = false }) {
+    const notes = [`Server: ${guildName}`, vi ? `Gần nhất = ${HowgayConfig.KeepRecent} lần cuối của mỗi loại` : `Recent = the last ${HowgayConfig.KeepRecent} of each kind`]
+    const [charts, cases] = await Promise.all([
+        P.LoadImage(avatarUrl).then(avatar => RenderUserCharts({ data, name, notes, avatar, vi })),
+        RenderUserCases({ data, vi })
+    ])
+    return [Attach(charts, 'how-gay-charts.jpg'), Attach(cases, 'how-gay-cases.jpg')]
+}
+
+module.exports = { HowgayStatsImage, HowgayDetailsImages, RenderUserStats, RenderUserCharts, RenderUserCases, RenderServerStats, Ranges }

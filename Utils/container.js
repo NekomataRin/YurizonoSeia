@@ -11,6 +11,7 @@ and draws each embed the same way Discord draws a classic one, inside a containe
   description
   **field name** / field value
   [big image, + the pictures of `gallery` as a grid]
+  [each picture of `stacked` under the other, full width]
   [files of `attached`]
   [Seia icon] footer • time
   [buttons / menus of the message: only in the last box]
@@ -18,7 +19,8 @@ and draws each embed the same way Discord draws a classic one, inside a containe
   (update after a click, the final result, the edit that removes the buttons when the time is up...)
 - A V2 message has no `content` / `embeds` and at most 4000 characters of text in total
   (the longest description is cut to fit)
-- gallery (URLs or attachment://name) and attached (names of `files`) go in the last box. Discord doesn't show
+- gallery / stacked (URLs or attachment://name) and attached (names of `files`) go in the last box. In a gallery Discord cuts
+  2 pictures or more into squares next to each other: pictures with text go in `stacked`. Discord doesn't show
   a file at all when no component names it
 - V2 can't draw small inline pictures: the author icon is left out, a small Seia emoji stands for the footer icon
 */
@@ -44,7 +46,7 @@ function Parts(embed) {
     }
 }
 
-function Box(p, Rows, Gallery, Attached) {
+function Box(p, Rows, { Gallery = [], Stacked = [], Attached = [] } = {}) {
     const box = new ContainerBuilder()
     if (p.Color != null) box.setAccentColor(p.Color)
     //Author + title + description in one block (tight lines, like the top of an embed)
@@ -57,17 +59,18 @@ function Box(p, Rows, Gallery, Attached) {
         box.addTextDisplayComponents(Text(Top || '​'))
     }
     if (p.Fields) box.addTextDisplayComponents(Text(p.Fields))
-    const Pictures = [p.Image, ...Gallery].filter(Boolean).map(url => new MediaGalleryItemBuilder().setURL(url))
-    if (Pictures.length) box.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(...Pictures))
+    for (const urls of [[p.Image, ...Gallery].filter(Boolean), ...Stacked.map(url => [url])]) {
+        if (urls.length) box.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(...urls.map(url => new MediaGalleryItemBuilder().setURL(url))))
+    }
     if (Attached.length) box.addFileComponents(...Attached.map(name => new FileBuilder().setURL(`attachment://${name}`)))
     if (p.Footer) box.addTextDisplayComponents(Text(p.Footer))
     if (Rows.length) box.addActionRowComponents(...Rows)
     return box
 }
 
-// { embeds, components (rows), gallery, attached, content, flags, files, ... } -> Components V2 message
+// { embeds, components (rows), gallery, stacked, attached, content, flags, files, ... } -> Components V2 message
 function V2(payload = {}) {
-    const { embeds = [], components = [], gallery = [], attached = [], content, flags, ...rest } = payload
+    const { embeds = [], components = [], gallery = [], stacked = [], attached = [], content, flags, ...rest } = payload
     const parts = embeds.map(Parts)
 
     //Too much text: the longest descriptions are cut first
@@ -81,7 +84,7 @@ function V2(payload = {}) {
 
     const out = []
     if (content) out.push(Text(content))
-    parts.forEach((p, i) => out.push((i === parts.length - 1) ? Box(p, components, gallery, attached) : Box(p, [], [], [])))
+    parts.forEach((p, i) => out.push((i === parts.length - 1) ? Box(p, components, { Gallery: gallery, Stacked: stacked, Attached: attached }) : Box(p, [])))
     if (!parts.length) out.push(...components)
     return { ...rest, components: out, flags: (Number(flags) || 0) | MessageFlags.IsComponentsV2 }
 }
