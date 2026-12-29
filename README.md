@@ -3,11 +3,16 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.14.3 (heh.)
+> v1.14.4 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+## Changelog - v1.14.4
+
+- `/help` Credits: one more name in Special Thanks, for the ideas and the art style reference of 2024 behind the `/omikuji` characters
+- `/help` Credits: new part "Lore LazyTale" for the authors of the lore's characters (Kinomiya Youko, Nakao Mitsuo)
 
 ## Changelog - v1.14.3
 
