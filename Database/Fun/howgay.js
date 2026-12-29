@@ -26,6 +26,7 @@ const HowgayUser = new Schema({
     AverageMax: Number
 })
 HowgayUser.index({ GuildID: 1, UserID: 1 }, { unique: true })
+HowgayUser.index({ UserID: 1 })      // every server of a user (/stamp-book)
 
 // One document per server.
 // Normal: tier index -> count, Special: special key ('72_7' = 72.7%) -> count

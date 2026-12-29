@@ -14,5 +14,6 @@ const Game2048Best = new Schema({
 
 Game2048Best.index({ guildID: 1, userID: 1, mode: 1 }, { unique: true })
 Game2048Best.index({ guildID: 1, mode: 1, score: -1 })
+Game2048Best.index({ userID: 1 })      // every server of a user (/stamp-book)
 
 module.exports = model('Game2048Best', Game2048Best)

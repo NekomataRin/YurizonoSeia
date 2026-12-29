@@ -1,6 +1,6 @@
 const { AttachmentBuilder, MessageFlags } = require('discord.js')
 
-const { Stamps, Colors } = require('../../Assets/Achievements/stamps')
+const { Stamps, Groups, Colors } = require('../../Assets/Achievements/stamps')
 const OmikujiConfig = require('../../Assets/Omikuji/config')
 const Rejected = require('../../Assets/Howgay/rejected')
 const StampBook = require('../../Database/Fun/stamp-book')
@@ -26,7 +26,10 @@ Stamp book (/stamp-book): who gets which stamp of Assets/Achievements/stamps.js,
 - Stamps a user can't get aren't counted in their total: `Why` = 'exempt' when /how-gay refuses to check them (Assets/Howgay/rejected.js),
   'over' when it can't be earned anymore (`Limited`) and they don't have it (only known by BookOf: the first look can still give it)
 - A group that doesn't exist on a server isn't in its books at all: /omikuji only belongs to the main server (owner's choice)
+- `Shared` groups (stamps.js, v2.1.0) count over every server. Still one document per server + user: a stamp / a used command is
+  written on the server where it happened, ReadBook puts them together
 */
+const Shared = Groups.filter(g => g.Shared).map(g => g.Key), Everywhere = new Set(Stamps.filter(s => Shared.includes(s.Group)).map(s => s.Key))
 const WhyNot = { howgay: (UserID) => (Rejected[UserID]) ? 'exempt' : null }
 const OnlyOn = { omikuji: (GuildID) => GuildID === process.env.GUILD_ID }
 const StampsFor = (GuildID, UserID) => Stamps.filter(s => OnlyOn[s.Group]?.(GuildID) ?? true).map(s => ({ ...s, Why: WhyNot[s.Group]?.(UserID) ?? null }))
@@ -37,17 +40,35 @@ const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'quick-math': [
 
 const LastSeasonOf = (doc) => OmikujiConfig.Key.reduce((n, tier) => n + (doc?.Counts?.[tier] || 0), 0)
 
-// What the user did on that server, for the `Of` of every stamp. Only reads what `groups` need
+// The user's book on a server: its own document + what counts everywhere (Shared) from their documents of the other servers.
+// -> { Checked (this server), Stamps: Key -> when they first got it, Uses: commands on every server, Untold: Keys to tell them about }
+async function ReadBook(GuildID, UserID) {
+    const Mine = {}, Untold = new Set(), Docs = await StampBook.find({ UserID }).lean()
+    for (const doc of Docs) {
+        const Counts = (key) => doc.GuildID === GuildID || Everywhere.has(key)
+        for (const [key, at] of Object.entries(doc.Stamps ?? {})) if (Counts(key)) Mine[key] = Math.min(Mine[key] ?? Infinity, at)
+        for (const key of doc.Untold ?? []) if (Counts(key)) Untold.add(key)
+    }
+    return { Checked: Docs.some(doc => doc.GuildID === GuildID && doc.Checked), Stamps: Mine, Uses: Docs.reduce((n, doc) => n + (doc.Uses || 0), 0), Untold: [...Untold] }
+}
+
+// Several documents (one per server) as one: key -> the numbers added up / the best one
+const Sum = (maps) => maps.reduce((all, map) => { for (const [key, n] of Object.entries(map ?? {})) all[key] = (all[key] ?? 0) + n; return all }, {})
+const Best = (list) => list.reduce((all, [key, n]) => ({ ...all, [key]: Math.max(all[key] ?? 0, Number(n) || 0) }), {})
+
+// What the user did (Book = ReadBook), for the `Of` of every stamp: on that server for its level + /omikuji, on every server for the
+// Shared groups. Only reads what `groups` need
 async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
     const Need = (group, Read) => (groups.includes(group)) ? Read() : null, Me = { GuildID, UserID }
-    const [Rank, World, Gay, Draws, Scores, Games] = await Promise.all([
+    const [Rank, World, Checks, Draws, Scores, Games] = await Promise.all([
         Need('level', () => Level.findOne(Me).select('-_id total').lean()),
         Need('global', () => GlobalExp.findOne({ UserID }).select('-_id total').lean()),
-        Need('howgay', () => HowgayUser.findOne(Me).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
+        Need('howgay', () => HowgayUser.find({ UserID }).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
         Need('omikuji', () => OmikujiUser.findOne(Me).select('-_id Cards Counts').lean()),
-        Need('games', () => QuickMathDb.find(Me).select('-_id GameKey Score').lean()),
-        Need('games', () => Game2048Best.find({ guildID: GuildID, userID: UserID }).select('-_id mode tile').lean())
+        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Score').lean()),
+        Need('games', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean())
     ])
+    const Gay = Checks ?? [], Averages = Sum(Gay.map(d => d.AverageCounts))
     return {
         owned: Book?.Stamps ?? {},
         level: FromTotal(Rank?.total).level,
@@ -58,32 +79,32 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         cards: Draws?.Cards ?? {},
         lastSeason: LastSeasonOf(Draws),
         howgay: {
-            Min: Math.min(Gay?.SingleMin ?? Infinity, Gay?.AverageMin ?? Infinity),
-            Max: Math.max(Gay?.SingleMax ?? -Infinity, Gay?.AverageMax ?? -Infinity),
-            Total: Gay?.Total || 0,
-            Averages: Object.values(Gay?.AverageCounts ?? {}).reduce((n, v) => n + v, 0),
-            Ranges: new Set([...Object.keys(Gay?.SingleCounts ?? {}), ...Object.keys(Gay?.AverageCounts ?? {})]).size,
-            Middle: (Gay?.Average ?? []).some(v => v >= 50 && v < 51),
-            Special: { ...Gay?.SingleSpecial, ...Gay?.AverageSpecial }
+            Min: Math.min(...Gay.flatMap(d => [d.SingleMin ?? Infinity, d.AverageMin ?? Infinity])),
+            Max: Math.max(...Gay.flatMap(d => [d.SingleMax ?? -Infinity, d.AverageMax ?? -Infinity])),
+            Total: Gay.reduce((n, d) => n + (d.Total || 0), 0),
+            Averages: Object.values(Averages).reduce((n, v) => n + v, 0),
+            Ranges: Object.keys(Sum([Averages, ...Gay.map(d => d.SingleCounts)])).length,
+            Middle: Gay.some(d => (d.Average ?? []).some(v => v >= 50 && v < 51)),
+            Special: Sum(Gay.flatMap(d => [d.SingleSpecial, d.AverageSpecial]))
         },
-        math: Object.fromEntries((Scores ?? []).map(d => [d.GameKey, Number(d.Score) || 0])),
-        tiles: Object.fromEntries((Games ?? []).map(d => [d.mode, d.tile || 0]))
+        math: Best((Scores ?? []).map(d => [d.GameKey, d.Score])),
+        tiles: Best((Games ?? []).map(d => [d.mode, d.tile]))
     }
 }
 
-// Changes a book (made when there is none). -> the document before / after it
-async function Write(GuildID, UserID, update, after = false) {
-    const Run = () => StampBook.findOneAndUpdate({ GuildID, UserID }, update, { upsert: true, new: after }).lean()
+// Changes the document of that server (made when there is none). -> the document before it
+async function Write(GuildID, UserID, update) {
+    const Run = () => StampBook.findOneAndUpdate({ GuildID, UserID }, update, { upsert: true }).lean()
     //Made by something else at the same moment: once more is enough
     return Run().catch(err => { if (err.code !== 11000) throw err; return Run() })
 }
 
-// First look at a user: their old draws of /omikuji were commands too
+// First look at a user on that server: their old draws of /omikuji there were commands too
 async function Start(GuildID, UserID) {
     const old = LastSeasonOf(await OmikujiUser.findOne({ GuildID, UserID }).select('-_id Counts').lean())
     await StampBook.updateOne({ GuildID, UserID, Checked: { $ne: true } }, { $set: { Checked: true }, $inc: { Uses: old } }, { upsert: true })
         .catch(err => { if (err.code !== 11000) throw err })      // checked meanwhile
-    return StampBook.findOne({ GuildID, UserID }).lean()
+    return ReadBook(GuildID, UserID)
 }
 
 /*
@@ -92,11 +113,11 @@ groups = what can have changed, own = something they did themselves (only then t
 whole past because somebody else checked them with /how-gay)
 */
 async function GiveStamps(GuildID, UserID, groups, { own = true, Book, Did } = {}) {
-    Book ??= await StampBook.findOne({ GuildID, UserID }).lean()
-    const First = own && !Book?.Checked
+    Book ??= await ReadBook(GuildID, UserID)
+    const First = own && !Book.Checked
     if (First) Book = await Start(GuildID, UserID)
 
-    const Open = StampsFor(GuildID, UserID).filter(s => !s.Why && (First || groups.includes(s.Group)) && !Book?.Stamps?.[s.Key])
+    const Open = StampsFor(GuildID, UserID).filter(s => !s.Why && (First || groups.includes(s.Group)) && !Book.Stamps[s.Key])
     if (!Open.length) return { New: [], First }
     const p = await ProgressOf(GuildID, UserID, [...new Set(Open.map(s => s.Group))], Book, Did)
     const Reached = Open.filter(s => s.Of(p) >= s.Goal)
@@ -109,17 +130,20 @@ async function GiveStamps(GuildID, UserID, groups, { own = true, Book, Did } = {
 
 // Everything /stamp-book shows: every stamp with At (when it was given, null = not yet) and Now (how far they are)
 async function BookOf(GuildID, UserID) {
-    const Book = await StampBook.findOne({ GuildID, UserID }).lean(), All = StampsFor(GuildID, UserID)
+    const Book = await ReadBook(GuildID, UserID), All = StampsFor(GuildID, UserID)
     const p = await ProgressOf(GuildID, UserID, [...new Set(All.filter(s => !s.Why).map(s => s.Group))], Book)
-    return All.map(s => ({ ...s, At: Book?.Stamps?.[s.Key] ?? null, Now: (s.Why) ? 0 : Math.min(s.Of(p), s.Goal) }))
+    return All.map(s => ({ ...s, At: Book.Stamps[s.Key] ?? null, Now: (s.Why) ? 0 : Math.min(s.Of(p), s.Goal) }))
         .map(s => (s.Limited && !s.At && s.Now < s.Goal) ? { ...s, Why: 'over' } : s)
 }
 
-// How many people of the server have each stamp: Key -> number
-async function OwnersOf(GuildID) {
-    const Owners = {}
-    for (const { Stamps: Mine } of await StampBook.find({ GuildID }).select('-_id Stamps').lean()) for (const key of Object.keys(Mine ?? {})) Owners[key] = (Owners[key] ?? 0) + 1
-    return Owners
+// How many people of the server have each stamp: Key -> number. People of the server = who has a book there + UserID (the one
+// looked at: they can have stamps from another server without a book here)
+async function OwnersOf(GuildID, UserID) {
+    const People = new Set([UserID, ...(await StampBook.find({ GuildID }).select('-_id UserID').lean()).map(doc => doc.UserID)]), Owners = {}
+    for (const doc of await StampBook.find({ UserID: { $in: [...People] } }).select('-_id GuildID UserID Stamps').lean()) {
+        for (const key of Object.keys(doc.Stamps ?? {})) if (doc.GuildID === GuildID || Everywhere.has(key)) (Owners[key] ??= new Set()).add(doc.UserID)
+    }
+    return Object.fromEntries(Object.entries(Owners).map(([key, who]) => [key, who.size]))
 }
 
 // "▸ **Kim Đan** ★★ · Đạt level 10"
@@ -135,6 +159,11 @@ function StampLines(New, vi) {
 
 // Stamps the user can't be told about right now (Discord only shows private messages under their own command): next time
 const TellLater = (GuildID, UserID, New) => StampBook.updateOne({ GuildID, UserID }, { $addToSet: { Untold: { $each: New.map(s => s.Key) } } })
+// They know now. The Shared ones may wait on another server, a level stamp there is another one than here
+const Told = (GuildID, UserID, keys) => Promise.all([
+    StampBook.updateOne({ GuildID, UserID }, { $pull: { Untold: { $in: keys } } }),
+    StampBook.updateMany({ UserID }, { $pull: { Untold: { $in: keys.filter(key => Everywhere.has(key)) } } })
+])
 
 // "New stamp!" message under a command, only the user sees it (owner's choice, under /stamp-book too: the book itself is public).
 // -> false when it couldn't be shown
@@ -167,12 +196,13 @@ interaction.Did = what just happened and isn't in the database, set by the comma
 async function AfterCommand(interaction) {
     const { guild, user, commandName } = interaction
     if (!DbReady()) return
-    const Book = await Write(guild.id, user.id, { $inc: { Uses: 1 } }, true)
+    await Write(guild.id, user.id, { $inc: { Uses: 1 } })
+    const Book = await ReadBook(guild.id, user.id), late = Book.Untold
     const { New, First } = await GiveStamps(guild.id, user.id, ['uses', 'global', ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did })
-    const late = Book.Untold ?? [], News = [...New, ...Stamps.filter(s => late.includes(s.Key))]
+    const News = [...New, ...Stamps.filter(s => late.includes(s.Key))]
     if (News.length) {
         const told = await Announce(interaction, News, First)
-        if (told && late.length) await StampBook.updateOne({ GuildID: guild.id, UserID: user.id }, { $pull: { Untold: { $in: late } } })
+        if (told && late.length) await Told(guild.id, user.id, late)
         if (!told && New.length) await TellLater(guild.id, user.id, New)
     }
 

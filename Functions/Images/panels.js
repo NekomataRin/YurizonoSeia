@@ -13,6 +13,10 @@ const GROUND = '#0b0b0e', PANEL = '#1b1d27', DARK = '#14151c'
 const GREY = '#aeb1c4', TRACK = 'rgba(255, 255, 255, 0.13)'
 const GOLD = '#ffd84a', SILVER = '#e6ebf2'
 const FOOTER_H = 70
+// Size of a picture that can be read without opening it (v2.1.0, owner's wish: PC and phone). Discord on PC shows a picture inside about
+// 550 x 350, so a higher one also gets narrower (1486 x 2194 was 237 px wide there). In this shape a PC shows it at 37% and a
+// phone at about 25%: texts that matter from 26 px on, and more pictures / pages instead of a higher one
+const SCREEN_W = 1486, SCREEN_H = 945
 
 const Num = (n) => Math.round(n).toLocaleString('en-US')
 // "25 Dec 2026 | 18:20" (Discord's clock, the phone's time zone)
@@ -38,9 +42,9 @@ function Fade(ctx, y1, y2, colors, min = 0.45) {
 }
 
 // Picture of a custom emoji ('<:name:id>' / '<a:name:id>'), static
-const EmojiURL = (emoji) => {
+const EmojiURL = (emoji, size = 96) => {
     const id = String(emoji ?? '').match(/:(\d+)>$/)?.[1]
-    return (id) ? `https://cdn.discordapp.com/emojis/${id}.png?size=96` : null
+    return (id) ? `https://cdn.discordapp.com/emojis/${id}.png?size=${size}` : null
 }
 
 function polygon(ctx, points) {
@@ -190,19 +194,39 @@ async function NewPicture(w, h) {
 }
 
 // Section title with a thin rule after it, e.g. "SPECIAL CARDS", from margin to right
-function drawSection(ctx, y, title, color, right, margin) {
+function drawSection(ctx, y, title, color, right, margin, size = 28) {
+    const font = `italic 700 ${size}px ${FONT}`, base = y + 32 + (size - 28) * 0.7
     ctx.save()
     ctx.textAlign = 'left'
-    outlinedText(ctx, title, margin + 4, y + 32, `italic 700 28px ${FONT}`, color, 5)
-    ctx.font = `italic 700 28px ${FONT}`
+    outlinedText(ctx, title, margin + 4, base, font, color, 5)
+    ctx.font = font
     const tw = ctx.measureText(title).width
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.moveTo(margin + tw + 24, y + 22)
-    ctx.lineTo(right, y + 22)
+    ctx.moveTo(margin + tw + 24, base - size * 0.36)
+    ctx.lineTo(right, base - size * 0.36)
     ctx.stroke()
     ctx.restore()
+}
+
+// Top of a SCREEN picture (/stamp-book, /omikuji-stats): avatar, name, up to 2 small lines, numbers on the right
+// (blocks: [label, value, width, colour, a text instead of a number]). Ends at HEADER_END
+const HEADER_END = 184
+function drawHeader(ctx, { w, margin, name, notes, avatar, color, blocks }) {
+    const s = 148, y = 30, nx = margin + s + 26, gap = 12
+    drawAvatar(ctx, margin, y, s, avatar, name, color)
+    let x = w - margin - blocks.reduce((n, b) => n + b[2] + gap, -gap)
+    const maxW = x - nx - 22
+    text(ctx, name, nx, y + ((notes.length > 1) ? 52 : 68), { size: 54, min: 24, line: 6, maxW })
+    notes.forEach((note, i) => text(ctx, note, nx, y + ((notes.length > 1) ? 96 : 114) + i * 37, { size: 28, min: 21, color: GREY, maxW }))
+    for (const [label, value, bw, c, words] of blocks) {
+        panel(ctx, x, y + 6, bw, 136)
+        text(ctx, label, x + bw / 2, y + 52, { size: 27, color: GREY, align: 'center', maxW: bw - 20 })
+        const write = (words) ? text : number
+        write(ctx, value, x + bw / 2, y + 113, { size: (words) ? 40 : 48, min: 22, color: c, align: 'center', maxW: bw - 26, line: 6 })
+        x += bw + gap
+    }
 }
 
 // "<title>  ·  Yurizono Seia" on the left, "Generated: <date>" on the right
@@ -222,7 +246,7 @@ function drawFooter(ctx, w, h, title, vi, margin) {
 const Encode = (canvas) => canvas.encode('jpeg', 90)
 
 module.exports = {
-    FONT, NUM_FONT, GROUND, GREY, TRACK, PANEL, DARK, GOLD, SILVER, FOOTER_H,
+    FONT, NUM_FONT, GROUND, GREY, TRACK, PANEL, DARK, GOLD, SILVER, FOOTER_H, SCREEN_W, SCREEN_H, HEADER_END,
     Num, DateTime, PlainName, NameOf, Bright, Fade, EmojiURL, polygon, cover, panel, outlinedText, fitText, text, number, bar,
-    drawAvatar, LoadImage, LoadCached, NewPicture, drawSection, drawFooter, Encode
+    drawAvatar, LoadImage, LoadCached, NewPicture, drawSection, drawHeader, drawFooter, Encode
 }

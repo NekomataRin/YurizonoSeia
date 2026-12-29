@@ -24,13 +24,16 @@ The stamps of /stamp-book (achievements, v2.0.0). One entry = one stamp, nothing
 // Same colours as the stars of Iochi Mari's /song-gacha (Arknights: Endfield), 1 star first
 const Colors = ['#a3a6bd', '#2fbf8f', '#4a9df2', '#b76bff', '#ffc83d', '#ff5a4d']
 
-// Sections of the pictures and pages of the menu, in this order (Functions/Images/stamp-book.js shares them between the 2 pictures)
+// Sections of the pictures and pages of the menu, in this order (Functions/Images/stamp-book.js shares them between the 2 pictures).
+// Shared = counted over every server Seia is in (owner's choice, v2.1.0: nobody has to use 10,000 commands on each server): numbers are
+// added up, of scores the best one counts, and a stamp got on one server is in their book everywhere.
+// Not Shared = only what they did on that server: its own level, and /omikuji (only Lazy Gang has it)
 const Groups = [
-    { Key: 'level', vi: 'Trò chuyện', en: 'Chatting', Emote: '<:arona:1245354648651563101>' },
-    { Key: 'global', vi: 'Toàn cầu', en: 'Global', Emote: '<a:LYG_Planet:1084085941821513789>' },
-    { Key: 'uses', vi: 'Dùng lệnh', en: 'Commands', Emote: '<:SeiaPeek:1244890461592621147>' },
-    { Key: 'games', vi: 'Minigame', en: 'Minigames', Emote: Emotes['math-asian'] },
-    { Key: 'howgay', vi: '/how-gay', en: '/how-gay', Emote: Emotes['howgay-max'] },
+    { Key: 'level', vi: 'Level server', en: 'Server level', Emote: '<:arona:1245354648651563101>' },
+    { Key: 'global', Shared: true, vi: 'Level toàn cầu', en: 'Global level', Emote: '<a:LYG_Planet:1084085941821513789>' },
+    { Key: 'uses', Shared: true, vi: 'Dùng lệnh', en: 'Commands', Emote: '<:SeiaPeek:1244890461592621147>' },
+    { Key: 'games', Shared: true, vi: 'Minigame', en: 'Minigames', Emote: Emotes['math-asian'] },
+    { Key: 'howgay', Shared: true, vi: '/how-gay', en: '/how-gay', Emote: Emotes['howgay-max'] },
     { Key: 'omikuji', vi: '/omikuji', en: '/omikuji', Emote: '<:LYG_Omikuji:1084322622491344937>' }
 ]
 

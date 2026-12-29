@@ -3,13 +3,19 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.0.1 (heh.)
+> v2.1.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.1.0
+
+- `/stamp-book`: the stamps for the global level, commands used, minigames and `/how-gay` are counted over every server now. Numbers are added up (6000 commands here + 4000 there = 10,000), of scores and tiles the best one counts, and a stamp got on one server is in the book on all of them. Only the server level and `/omikuji` (Lazy Gang only) stay per server. Nobody loses a stamp; leaderboards and stats stay per server
+- `/stamp-book` + `/omikuji-stats`: pictures in a new shape with much bigger texts, readable on PC and phone without opening them. The first page of the book shows every seal, the details show 10 stamps per page. Long numbers never run into the text next to them
+- `/omikuji-stats`: a character card that was never drawn is a "?" now, no more spoilers
 
 ## Changelog - v2.0.1
 

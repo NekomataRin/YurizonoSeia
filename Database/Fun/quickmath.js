@@ -13,5 +13,6 @@ const QuickMathDb = new Schema({
 
 QuickMathDb.index({ GuildID: 1, UserID: 1, GameKey: 1 })
 QuickMathDb.index({ GuildID: 1, GameKey: 1, Score: -1 })
+QuickMathDb.index({ UserID: 1 })      // every server of a user (/stamp-book)
 
 module.exports = model('QuickMathDb', QuickMathDb)
