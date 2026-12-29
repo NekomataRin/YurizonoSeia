@@ -417,6 +417,7 @@ Thêm một server = thêm 1 mục:
     LevelUpChannel: 'ID_KÊNH',            // nơi gửi thông báo lên level ('' = gửi ngay kênh vừa chat)
     ExpCategories: ['Server Lobby'],      // (tuỳ chọn) chỉ các danh mục này mới cho EXP, ghi tên hoặc ID
     NoExpChannels: ['ID_KÊNH', ...],      // kênh không bao giờ cho EXP
+    Lang: 'vi',                           // ngôn ngữ tin lên level cho người chưa dùng /setup-language
     RankRoles: { Levels: [{ Level: 4, Role: 'ID' }], TotalExp: [{ Total: 10000, Role: 'ID' }] }   // (tuỳ chọn)
 }
 ```

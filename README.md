@@ -3,13 +3,18 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.0.0 (heh.)
+> v2.0.1 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.0.1
+
+- Level up messages rewritten in Seia's words, in the language the person chose (never chosen = Vietnamese, with a small line about `/setup-language`). The levels with a stamp (1, 5, 10, 20...) are a "breakthrough" with its seal, the others show the realm of cultivation (early, middle, late, peak) and Seia's opinion about it; new tier, roles, stamps and the EXP left to the next level below
+- `/stamp-book`: 6 stamps per row instead of 4, as upright cards (seal, name, stars, condition). The sections are shared more evenly between the two pictures, the numbers per star go under the one with room left
 
 ## Changelog - v2.0.0
 

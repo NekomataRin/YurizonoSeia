@@ -12,9 +12,11 @@ Servers where chatting gives EXP. To add a server, add one entry here:
     (again when they change here), so what is changed on Discord by hand stays. See Functions/Ranking/level-roles.js
   - TotalExp: permanent, never removed (not even by /leaderboard-reset)
 */
+// Lang ('vi' / 'en-US'): language of the level up messages for people who never chose one (they only chat, no command used yet)
 const Guilds = {
     // Lazy Gang (main server, GUILD_ID in .env)
     '900742301373042809': {
+        Lang: 'vi',
         LevelUpChannel: '900760973953093664',
         ExpCategories: ['Server Lobby', 'LazyTown', 'Voice', 'PCB HQ'],
         NoExpChannels: [
@@ -107,6 +109,7 @@ const Guilds = {
     },
     // All Factor (no ranking roles)
     '1466822964350812222': {
+        Lang: 'vi',
         LevelUpChannel: '1472646633945563300',
         NoExpChannels: [
             "1481132414121152645",

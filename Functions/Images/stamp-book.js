@@ -18,25 +18,26 @@ The details pages (menu under them): one picture per section, 2 bigger tiles per
 secret one that isn't found yet only gives a hint) and how many people of the server have it.
 Star = the rarity mark of Iochi Mari's /song-gacha (Arknights: Endfield), the same picture file.
 */
-const W = 1486, M = 44, COLS = 4, GAP = 16, TILE_W = (W - M * 2 - GAP * (COLS - 1)) / COLS, TILE_H = 118, STEP = TILE_H + 14
-const HEADER_H = 222, TITLE_H = 54, SECTION_GAP = 12, SEAL = 82
+const W = 1486, M = 44, COLS = 6, GAP = 12, TILE_W = (W - M * 2 - GAP * (COLS - 1)) / COLS, TILE_H = 178, STEP = TILE_H + 12      // 6 per row = owner's choice
+const HEADER_H = 222, TITLE_H = 54, SECTION_GAP = 12, SEAL = 80
 const AssetFile = (name) => path.join(__dirname, '..', '..', 'Assets', 'Achievements', name)
 // Picture of a stamp's emote, null = it has none, or it can't be loaded right now (the icon is drawn then)
 const EmoteOf = ({ Emote }) => (Emote) ? P.LoadCached(P.EmojiURL(Emote) ?? AssetFile(Emote), 96) : null
 const OFF = '#6b6f83'
 
-const RARITY_H = 100, RARITY = TITLE_H + RARITY_H + SECTION_GAP      // the numbers per star at the end of picture 2
+const RARITY_H = 100, RARITY = TITLE_H + RARITY_H + SECTION_GAP      // the numbers per star, under the shorter picture
 const Rows = (list) => Math.ceil(list.length / COLS)
-// Sections of each picture (the first one always under the header), shared so both pictures come out as low as possible
-// (a server without /omikuji has fewer). -> { pages: [groups, groups], height }
+// Sections of each picture (the first one always under the header) and which one ends with the numbers per star, shared so both
+// pictures come out as low as possible (a server without /omikuji has fewer). -> { pages: [groups, groups], rarity: 0 / 1, height }
 function Pages(stamps) {
     const [first, ...rest] = Groups.filter(g => stamps.some(s => s.Group === g.Key))
     const Height = (list, top) => list.reduce((h, g) => h + TITLE_H + Rows(stamps.filter(s => s.Group === g.Key)) * STEP + SECTION_GAP, top)
     let best = null
     for (let split = 0; split < 2 ** rest.length; split++) {
         const pages = [[first, ...rest.filter((_, i) => !(split >> i & 1))], rest.filter((_, i) => split >> i & 1)]
-        const height = Math.max(Height(pages[0], HEADER_H), Height(pages[1], 26 + RARITY))
-        if (!best || height < best.height) best = { pages, height }
+        const h = [Height(pages[0], HEADER_H), Height(pages[1], 26)], rarity = (h[0] < h[1]) ? 0 : 1
+        const height = Math.max(h[rarity] + RARITY, h[1 - rarity])
+        if (!best || height < best.height) best = { pages, rarity, height }
     }
     return best
 }
@@ -96,20 +97,21 @@ function drawStars(ctx, star, n, x, y, h, owned) {
 
 const DayOf = (at) => P.DateTime(new Date(at)).split(' | ')[0]
 
+// Upright like a card: seal, name, stars, how to get it, then the day it was given or how far the user is
 function drawTile(ctx, x, y, stamp, star, vi) {
-    const owned = !!stamp.At, color = P.Bright(Colors[stamp.Stars - 1], 0.45), hidden = stamp.Secret && !owned
+    const owned = !!stamp.At, color = P.Bright(Colors[stamp.Stars - 1], 0.45), hidden = stamp.Secret && !owned, cx = x + TILE_W / 2, maxW = TILE_W - 18
     const [name, how] = (hidden) ? ['???', (stamp.Why) ? '' : (vi ? 'Ấn bí mật' : 'Secret stamp')] : stamp[(vi) ? 'vi' : 'en']
     P.panel(ctx, x, y, TILE_W, TILE_H, (owned) ? color : null, 14)
-    drawSeal(ctx, x + 16, y + (TILE_H - SEAL) / 2, SEAL, stamp, owned)
-    const tx = x + SEAL + 32, maxW = TILE_W - SEAL - 46
-    P.text(ctx, name, tx, y + 33, { size: 23, min: 15, color: (owned) ? '#ffffff' : P.GREY, maxW })
-    drawStars(ctx, star, stamp.Stars, tx - 1, y + 42, 19, owned)
-    if (how) P.text(ctx, how, tx, y + 81, { size: 16, min: 11, color: P.GREY, line: 3, maxW })
-    if (owned) return P.number(ctx, DayOf(stamp.At), tx, y + 104, { size: 16, color, line: 3 })
+    drawSeal(ctx, cx - SEAL / 2, y + 11, SEAL, stamp, owned)
+    P.text(ctx, name, cx, y + 112, { size: 20, min: 13, color: (owned) ? '#ffffff' : P.GREY, align: 'center', maxW })
+    const h = 16
+    drawStars(ctx, star, stamp.Stars, cx - ((stamp.Stars - 1) * h * 0.97 + star.width * h / star.height) / 2, y + 119, h, owned)
+    if (how) P.text(ctx, how, cx, y + 151, { size: 15, min: 11, color: P.GREY, align: 'center', line: 3, maxW })
+    if (owned) return P.number(ctx, DayOf(stamp.At), cx, y + 169, { size: 14, color, align: 'center', line: 3 })
     if (hidden || stamp.Goal === 1) return
     //How far: a bar and "n / goal"
-    const label = `${P.Num(Math.floor(stamp.Now))} / ${P.Num(stamp.Goal)}`, lw = P.number(ctx, label, x + TILE_W - 14, y + 104, { size: 15, color: P.GREY, align: 'right', line: 3 })
-    P.bar(ctx, tx, y + 94, maxW - lw - 10, 9, stamp.Now / stamp.Goal, color)
+    const label = `${P.Num(Math.floor(stamp.Now))} / ${P.Num(stamp.Goal)}`, lw = P.number(ctx, label, x + TILE_W - 12, y + 169, { size: 13, color: P.GREY, align: 'right', line: 3 })
+    P.bar(ctx, x + 16, y + 160, TILE_W - lw - 38, 8, stamp.Now / stamp.Goal, color)
 }
 
 // Diagonal stripes filling the current clip
@@ -138,7 +140,8 @@ const drawHatch = (ctx, x, y, w, h) => Clipped(ctx, x, y, w, h, () => {
 
 // A stamp that can't be earned anymore: small tape across its tile
 function drawOver(ctx, stamp, x, y, w, h, vi) {
-    const th = 44, ty = y + (h - th) / 2
+    //On the small tiles over the seal, so the name can still be read
+    const th = 44, ty = (w > TILE_W) ? y + (h - th) / 2 : y + 29
     drawHatch(ctx, x, y, w, h)
     ctx.fillStyle = '#120c10'
     ctx.fillRect(x, ty, w, th)
@@ -189,7 +192,7 @@ function drawTape(ctx, y, h, n, vi) {
     P.text(ctx, line, ix + icon + 28, mid + 34, { size: 22, color: '#ffffff' })
 }
 
-// Stamps owned per number of stars, the end of picture 2
+// Stamps owned per number of stars, the end of the shorter picture
 function drawRarity(ctx, y, stamps, star, vi) {
     const n = Colors.length, w = (W - M * 2 - GAP * (n - 1)) / n
     P.drawSection(ctx, y, vi ? 'TỔNG KẾT THEO SAO' : 'BY STARS', P.GOLD, W - M, M)
@@ -229,7 +232,7 @@ function drawHeader(ctx, { name, notes, avatar, stamps, vi }) {
 async function RenderStampBook({ stamps: Book, name, notes = [], avatar = null, vi = false }) {
     //A secret stamp that isn't found yet stays a "?"
     const stamps = await Promise.all(Book.map(async s => ({ ...s, Picture: (s.Secret && !s.At) ? null : await EmoteOf(s) })))
-    const star = await P.LoadCached(AssetFile('star.png')), { pages, height } = Pages(stamps), H = height + P.FOOTER_H
+    const star = await P.LoadCached(AssetFile('star.png')), { pages, rarity, height } = Pages(stamps), H = height + P.FOOTER_H
     const Draw = async (page) => {
         const { canvas, ctx } = await P.NewPicture(W, H)
         let y = (page) ? 26 : HEADER_H
@@ -249,7 +252,7 @@ async function RenderStampBook({ stamps: Book, name, notes = [], avatar = null, 
             if (why) drawTape(ctx, y, h, list.length, vi)
             y += h + 14 + SECTION_GAP
         }
-        if (page) drawRarity(ctx, y, stamps, star, vi)
+        if (page === rarity) drawRarity(ctx, y, stamps, star, vi)
         P.drawFooter(ctx, W, H, vi ? 'Sổ Ấn' : 'Stamp Book', vi, M)
         return P.Encode(canvas)
     }

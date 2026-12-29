@@ -1,13 +1,12 @@
-const { Footer } = require('../../Utils/embed')
-const { EmbedBuilder } = require('discord.js')
 const Level = require('../../Database/Ranking/Leveling')
 const { FromTotal } = require('../../Utils/Ranking/lvlcalc')
 const Log = require('../../Utils/logger')
-const { LevelTier } = require('../../Assets/RankCards/tiers')
 const { Guilds, Exp, Restrictions } = require('../../Utils/Ranking/guilds')
 const { GivesExp } = require('../../Functions/Ranking/exp-channels')
 const { ExpMultiplier } = require('../../Functions/Ranking/exp-event')
 const { UpdateRankRoles } = require('../../Functions/Ranking/rank-roles')
+const { LevelUpMessage, NewRoleMessage } = require('../../Functions/Ranking/level-up')
+const { SavedLanguage } = require('../../Utils/language')
 const { AddGlobalExp } = require('../../Functions/Ranking/global-exp')
 const { GiveStamps, TellLater } = require('../../Functions/Fun/stamp-book')
 
@@ -61,50 +60,20 @@ module.exports = async (client, message) => {
     //Global EXP: its own number, saved apart from the server's
     await AddGlobalExp(message.author.id, message.guild.id, xpToGive, message.createdTimestamp)
 
-    //Milestone roles (servers with RankRoles) -> "> Granted @user role - @role" lines
-    const Granted = await UpdateRankRoles(message.member, total)
-    const GrantedNotes = Granted.map(id => `\n> Granted ${message.member} role - <@&${id}>`).join('')
-    if (level === oldLevel && !GrantedNotes) return
+    //Milestone roles (servers with RankRoles)
+    const Roles = await UpdateRankRoles(message.member, total)
+    if (level === oldLevel && !Roles.length) return
 
-    const Channel = client.channels.cache.get(GuildConfig.LevelUpChannel) || message.channel
+    //In the language they chose with /setup-language. Never chosen (null: many people only chat) = the server's (Lang in guilds.js),
+    //with a small line about how to change it. (undefined = the database didn't answer)
+    const Channel = client.channels.cache.get(GuildConfig.LevelUpChannel) || message.channel, Saved = await SavedLanguage(message.author.id).catch(() => undefined)
+    const vi = (Saved ?? GuildConfig.Lang ?? 'vi') === 'vi', Who = { member: message.member, user: message.author, vi, Hint: Saved === null }
+    if (level === oldLevel) return Channel.send(NewRoleMessage({ ...Who, Roles }))
 
-    //New role without a level up (10000 total EXP, or a role they should already have)
-    if (level === oldLevel) {
-        const RoleEmbed = new EmbedBuilder()
-            .setColor('Yellow')
-            .setTitle(`<:seiaheh:1244128244664504392> **Ranking - New Role**`)
-            .setAuthor({ name: message.author.username, iconURL: (message.member || message.author).displayAvatarURL({ size: 512 }) })
-            .setDescription(`<:SeiaPeek:1244890461592621147> **${message.member}** reached a new ranking milestone!${GrantedNotes}`)
-            .setTimestamp()
-            .setFooter(Footer())
-        return Channel.send({ content: `<@${message.author.id}>`, embeds: [RoleEmbed] })
-    }
-
-    //Level up message
-    const LevelUpMsg = [
-        `<:SeiaPeek:1244890461592621147> Eh... looks like **${message.member}** has ~~Ascended To Heaven~~, I mean, ascended to a higher level...\n> **Current level:** \`${oldLevel}\` >>> \`${level}\``,
-        `<:SeiaPeek:1244890461592621147> **${message.member}** has raised their sword, raising their level to a whole new one...\n> **Current level:** \`${oldLevel}\` >>> \`${level}\``,
-        `<:seiaehem:1244128370669650060> **${message.member} Sensei**, in the past, I dreamed you level up and now, you've done it so quickly... don't give up your work, Sensei!\n> **Current level:** \`${oldLevel}\` >>> \`${level}\``,
-        `<:seiaehem:1244128370669650060> Hmm... i wonder what **${message.member} Sensei** is doing right now... Ah, Sensei got level up recently, so i want to cheer Sensei then...\n> **Current level:** \`${oldLevel}\` >>> \`${level}\``,
-        `<:seiaheh:1244128244664504392> **${message.member} Sensei** has successfully raised his gyatt level! Now Sensei's gyatt level is ${level}\n> **Current level:** \`${oldLevel}\` >>> \`${level}\` `,
-        `<:SeiaPeek:1244890461592621147> Embraced by the flame **${message.member}** can not see anything right now... But the memories of their levels forever remains... They got level up to that higher level, to their top of this server, you know?\n> **Current Level:** \`${oldLevel}\` >>> \`${level}\``,
-    ]
-
-    //Colour of the level's osu! tier, and one more line when a new tier begins
-    const Tier = LevelTier(level)
-    const TierNote = (Tier !== LevelTier(oldLevel)) ? `\n> **New tier:** \`${Tier.Name}\`` : ''
     //Stamps of that level (/stamp-book). The first look can give others too: those are told in private, after their next command
     const { New } = await GiveStamps(message.guild.id, message.author.id, ['level', 'global']).catch(err => { Log.Error('Stamp book:', err); return { New: [] } })
-    const Here = New.filter(s => ['level', 'global'].includes(s.Group)).sort((a, b) => b.Stars - a.Stars), Others = New.filter(s => !Here.includes(s))
+    const Here = New.filter(s => ['level', 'global'].includes(s.Group)), Others = New.filter(s => !Here.includes(s))
     if (Others.length) await TellLater(message.guild.id, message.author.id, Others).catch(err => Log.Error('Stamp book:', err))
-    const StampNote = Here.slice(0, 3).map(s => `\n> **New stamp:** ${s.en[0]} ${'★'.repeat(s.Stars)}`).join('') + ((Here.length > 3) ? `\n> **... and ${Here.length - 3} more**, see \`/stamp-book\`` : '')
-    const LevelUpEmbed = new EmbedBuilder()
-        .setColor(Tier.Colors[0])
-        .setTitle(`<:seiaheh:1244128244664504392> **Ranking - Level Up**`)
-        .setAuthor({ name: message.author.username, iconURL: (message.member || message.author).displayAvatarURL({ size: 512 }) })
-        .setDescription(LevelUpMsg[Math.floor(Math.random() * LevelUpMsg.length)] + TierNote + StampNote + GrantedNotes)
-        .setTimestamp()
-        .setFooter(Footer())
 
-    await Channel.send({ content: `<@${message.author.id}>`, embeds: [LevelUpEmbed] })
+    await Channel.send(await LevelUpMessage({ ...Who, total, oldLevel, Roles, New: Here }))
 }
