@@ -23,12 +23,15 @@ const Fonts = [
     { name: 'Arial', folder: 'Arial', variants: ['arial.ttf', 'arialbd.ttf', 'arialbi.ttf', 'ariali.ttf'] },
     { name: 'Inter Tight', folder: 'Inter_Tight', variants: ['InterTight-VariableFont_wght.ttf'] },
     // Numbers (scores, counts, rates) of the pictures in Functions/Images, like Iochi Mari's (static TTFs: a variable font renders thin)
-    { name: 'Oxanium', folder: 'Oxanium', variants: ['Oxanium-Bold.ttf', 'Oxanium-ExtraBold.ttf'] }
+    { name: 'Oxanium', folder: 'Oxanium', variants: ['Oxanium-Bold.ttf', 'Oxanium-ExtraBold.ttf'] },
+    // Brush kanji of the /omikuji cards (name plates, seals), SIL Open Font License
+    { name: 'Yuji Boku', folder: 'Yuji_Boku', variants: ['YujiBoku-Regular.ttf'] }
 ]
 
 // Font list of every text in every picture: a character missing in one font is taken from the next one of the list.
 // Fonts that are not in the list are never used as a fallback, so always write `700 30px ${FONT}`, not just Ubuntu
-const FONT = Fonts.map(f => f.name).filter(name => !['Inter Tight', 'Oxanium'].includes(name)).join(', ')
+const FONT = Fonts.map(f => f.name).filter(name => !['Inter Tight', 'Oxanium', 'Yuji Boku'].includes(name)).join(', ')
+const BRUSH = `Yuji Boku, ${FONT}`
 
 let Canvas = null
 
@@ -126,4 +129,4 @@ function PlainName(name) {
     return shown.replace(/\s+/g, ' ').trim() || '?'
 }
 
-module.exports = { GetCanvas, FONT, PlainName, CanDraw }
+module.exports = { GetCanvas, FONT, BRUSH, PlainName, CanDraw }

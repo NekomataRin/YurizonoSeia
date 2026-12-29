@@ -52,7 +52,8 @@ async function SendPages(interaction, Embeds, Label = (i, n) => `| Page ${i + 1}
 Same buttons, for pages with a picture (/leaderboard): Render(i) -> { embeds, files } of page i, made the first time
 that page is shown (then kept). A press is acknowledged at once (drawing can take more than Discord's 3 seconds), then the
 page is drawn and shown. Every edit sends the page's files again (attachments: [] drops the previous picture).
-Buttons(i, total, Label) = another row than the arrows, its buttons use the same IDs ('next', 'prev'): the Details button of /how-gay-stats.
+Buttons(i, total, Label) = another row than the arrows, its buttons use the same IDs ('next', 'prev'): the Details button of /how-gay-stats,
+or a select menu whose values are page numbers (/stamp-book).
 */
 async function SendRenderedPages(interaction, Count, Render, Label = (i, n) => `| Page ${i + 1}/${n} |`, Time = 120000, Buttons = PageButtons) {
     const Rendered = new Map()
@@ -68,7 +69,8 @@ async function SendRenderedPages(interaction, Count, Render, Label = (i, n) => `
 
     const collector = message.createMessageComponentCollector({ filter: i => i.user.id === interaction.user.id, time: Time })
     collector.on('collect', async (i) => {
-        current = PageAfter(i.customId, current, Count)
+        //A menu (the page number is its value) or the arrows
+        current = (i.values?.length) ? Number(i.values[0]) : PageAfter(i.customId, current, Count)
         const shown = current
         await i.deferUpdate().catch(() => {})
         const payload = await Page(shown).catch(() => null)

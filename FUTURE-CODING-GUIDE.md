@@ -404,7 +404,7 @@ Seia vẫn chạy khi MongoDB rớt. Code kiểm tra trước khi Discord hết 
   ```
 - `Channels.MessageLog[guildId]` = kênh log chung của server (tin nhắn bị xoá / sửa + `/ban`, `/kick`, `/warn`...), không khai báo = không ghi log: ID kênh có sẵn, hoặc `{ Name, Category, Topic }` để Seia tự tạo kênh một lần lúc khởi động, chỉ admin thấy (`#seia-log` ở All Factor, code ở `Functions/Server/message-log.js`). Admin đổi tên hay dời kênh đều được; admin xoá kênh thì Seia không tạo lại. Lời nhắn đầu tiên trong kênh nằm ở `Assets/MessageLog/notices.js` (cấu trúc như changelog), chỉ gửi một lần rồi forward sang `ForwardNote` để chủ bot biết là đã xong.
 - `Roles[guildId]`: `Mod` (danh sách role Mod), `Gay` / `GigaChad` (cho `/how-gay`)...
-- `OwnerRoles[guildId]`: role chỉ owner được có (Typhoeus ở All Factor). **Seia không bao giờ tạo role ở Lazy Gang.**
+- `OwnerRoles[guildId]`: role chỉ owner được có (Typhoeus ở All Factor). **Seia không tạo role ở Lazy Gang, trừ role level** (mục 9.3).
 - Ghi chú tên role/kênh bằng comment bên cạnh ID để sau này đọc còn hiểu.
 
 ### 9.2 `Utils/owners.js`
@@ -424,8 +424,10 @@ Thêm một server = thêm 1 mục:
 - `Exp.Normal` = EXP mỗi tin nhắn + thời gian chờ. Event nhân EXP đó lên 2 - 5 lần (`Exp.EventMultiplier`), mở bằng lệnh `/exp-event end:20261231-2359 multiplier:3` (chủ bot), không sửa code nữa.
 - Lệnh nào cho nhập ngày giờ thì dùng `ParseDate` / `FormatDate` (`Utils/date.js`): `YYYYMMDD-HHMM` theo giờ VN, hoặc epoch.
 - `Restrictions` = hệ số EXP của `/exp-penalty`.
-- Công thức level ở `Utils/Ranking/lvlcalc.js` (`ReqExp`, `FromTotal`). **Đừng đổi công thức**: level của mọi người tính theo nó.
-- **EXP toàn cầu** (`/leaderboard scope:[Global]`) là **số riêng**, lưu ở `Database/Ranking/global-exp.js`, không phải cộng từ EXP server lúc hiện. Chat thì cộng vào cả hai; `/leaderboard-reset` và `/exp-set` (server) không đụng tới nó, muốn sửa thì `/exp-set scope:[Global]`, muốn xoá của mọi người thì `/leaderboard-reset scope:[Global]` (chỉ chủ bot, lưu backup bằng `SaveBackup` trong `Utils/backup.js` trước). Code nào muốn đổi EXP toàn cầu thì gọi hàm trong `Functions/Ranking/global-exp.js`, đừng tự ghi database. Level có công thức riêng `GlobalReqExp` trong `lvlcalc.js` (lên level kế cần `1000 + 25 × level + 5 × level²`), chỉ lưu EXP nên công thức này đổi được.
+- **Database chỉ lưu tổng EXP (`total`)**, level và EXP lẻ luôn tính ra bằng `FromTotal(total)` trong `Utils/Ranking/lvlcalc.js` (từ v2.0.0). Đừng lưu `level` / `exp` nữa, và cộng EXP thì dùng `$inc`, đừng đọc ra - cộng - ghi lại.
+- Công thức level (`ReqExp`): lên level kế cần `500 + 30 × level` EXP (vài level đầu rẻ hơn), level 100 = 198,070 EXP. Đổi công thức không cần migrate, nhưng công thức mới **không được đắt hơn cũ** ở bất kỳ level nào, nếu không sẽ có người bị tụt level.
+- **Role level** (Lazy Gang, 4 → 100, cách nhau 4 level): mốc nào trong `RankRoles.Levels` chưa có `Role` thì Seia tự tạo lúc khởi động (`Functions/Ranking/level-roles.js`), đặt ngay trên mốc trước nó. Muốn đổi tên thì sửa `Name` trong `guilds.js` rồi khởi động lại; màu lấy theo tier trong `Assets/RankCards/tiers.js`. Admin sửa tay trên Discord thì Seia để yên.
+- **EXP toàn cầu** (`/leaderboard scope:[Global]`) là **số riêng**, lưu ở `Database/Ranking/global-exp.js`, không phải cộng từ EXP server lúc hiện. Chat thì cộng vào cả hai; `/leaderboard-reset` và `/exp-set` (server) không đụng tới nó, muốn sửa thì `/exp-set scope:[Global]`, muốn xoá của mọi người thì `/leaderboard-reset scope:[Global]` (chỉ chủ bot, lưu backup bằng `SaveBackup` trong `Utils/backup.js` trước). Code nào muốn đổi EXP toàn cầu thì gọi hàm trong `Functions/Ranking/global-exp.js`, đừng tự ghi database. Level có công thức riêng `GlobalReqExp` trong `lvlcalc.js` (lên level kế cần `1000 + 25 × level + 5 × level²`), cố ý khó hơn server, đỉnh là level 50 (mốc tier `Global` trong `tiers.js` và 10 ấn toàn cầu đều dừng ở đó).
 - **Thứ hạng** (`/leaderboard`, `/rank`): tổng EXP cao hơn đứng trên; **bằng EXP thì ai đạt tới trước đứng trên** (không có 2 người chung hạng). "Đạt tới lúc nào" lưu ở `ReachedAt` của `Database/Ranking/Leveling.js`: chat (`msgexp.js`) và `/exp-set` ghi, `/leaderboard-reset` xoá. Code mới nào đổi `total` cũng phải ghi `ReachedAt` (giờ Discord: `message.createdTimestamp` hoặc `Clock.Now()`).
 
 ---
@@ -479,9 +481,11 @@ Khởi động bot mà card thiếu ảnh / trùng key thì log có dòng `[WARN
 | Thêm easter egg `/how-gay` | `Assets/Howgay/special-cases.js`: key = kết quả **cắt** còn 1 chữ số thập phân, không làm tròn (`"72.7"` = 72.7000% → 72.7999%), + ảnh trong `Assets/Howgay/CaseImg/Special/NumberCases/`. Không cần sửa database |
 | Thêm người không check được `/how-gay` | `Assets/Howgay/rejected.js`: ID người dùng + ảnh trong `CaseImg/Rejected/` + câu `en-US` / `vi`. Comment phía trên = tên hiển thị (@username). `/how-gay-stats` cũng tự dùng câu và ảnh này khi có người chọn họ |
 | Câu nhận xét `/how-gay` theo khoảng % | `Assets/Howgay/Texts/allcases.js` (tiếng Anh) + `allcases-vn.js` (tiếng Việt) |
-| Câu `/omikuji` | `Assets/Omikuji/Texts/cases.js` + `cases-vn.js`, cấu hình ở `Assets/Omikuji/config.js` |
+| Lời quẻ `/omikuji` | `Assets/Omikuji/Texts/cases.js` + `cases-vn.js`: mỗi thẻ 1 dòng = tựa tiếng Nhật, tựa, 1 câu ngắn, 8 câu đáp (theo thứ tự `Topics` trong `config.js`). Mỗi lần rút chỉ hiện ngẫu nhiên 4 câu đáp (`TopicsShown`). Viết thật ngắn, không đụng tới bệnh tật |
+| Tỉ lệ `/omikuji` | `Chances` trong `Assets/Omikuji/config.js`: chỉ ghi % của **mỗi** thẻ hiếm (nhân vật 1, Yukizora Rin 0.7), phần còn lại tự chia đều cho thẻ thường |
 | Xoá thống kê omikuji / howgay | `/omikuji-stats-reset`, `/how-gay-stats-reset` (Mod / owner): cả server, hoặc 1 người (`user`, tổng của server giữ nguyên). Luôn lưu backup JSON vào `backups/` trước khi xoá, backup lỗi thì không xoá. Logic chung ở `Functions/Fun/stats-reset.js` |
-| Thêm thẻ có ảnh `/omikuji` (SS, EX) | Ảnh vào `Image` + tên thẻ vào `Cards` trong `Assets/Omikuji/config.js` (cùng thứ tự với câu chữ). Ảnh `/omikuji-stats` tự hiện thẻ mới |
+| Thêm ấn (thành tựu) `/stamp-book` | 1 dòng trong `Assets/Achievements/stamps.js`: `Key` (lưu trong database, **không đổi tên, không có dấu chấm**), nhóm, icon, số sao, tên + điều kiện hai thứ tiếng, `Of(p)` = người đó làm được bao nhiêu, `Goal` = mốc. Icon mới: chép `d` của thẻ `<path>` trên game-icons.net vào `icons.js`. Emote hiện thay icon nằm trong `emotes.js` (mỗi ấn 1 dòng, vẫn phải có icon để dùng khi mất mạng). Lời mô tả ở trang chi tiết nằm trong `notes.js` (Việt + Anh, tối đa 2 dòng; ấn bí mật thêm 1 câu gợi ý mỗi thứ tiếng, đừng nói thẳng đáp án). Easter egg mới của `/how-gay` tự có ấn bí mật, muốn tên riêng thì thêm vào `HiddenNames`. Nhóm nào có người được miễn thì khai trong `WhyNot` của `Functions/Fun/stamp-book.js` (hiện băng cấm sọc đỏ, không tính vào tổng), nhóm chỉ có ở một server thì khai trong `OnlyOn` (server khác ẩn hẳn); ấn hết thời hạn thì để `Limited: true` (ai chưa có sẽ thấy ô mờ với dải "Đã hết hạn", không tính vào tổng) |
+| Thêm thẻ `/omikuji` | Thêm dòng vào `Deck` (hoặc `Characters`) trong `Assets/Omikuji/cards.js`, ảnh cảnh **không có chữ** vào `Scenes/<Key>.jpg` (1152 x 896) và bản nhỏ `Thumbs/<Key>.jpg` (288 x 224), lời quẻ vào 2 file `Texts/`. `Key` (ví dụ `4b-dawn`) là thứ database lưu: không bao giờ đổi. Khung, biển tên, con dấu và chữ do `Functions/Images/omikuji-card.js` + `omikuji-plates.js` tự vẽ |
 | Độ khó / thời gian / hệ số điểm `/quick-math` | `Assets/QuickMath/config.js` (`Profiles`, `Timer`, `MultiList`...). Hệ số nhân cho **toàn bộ** điểm ở cả 2 chế độ, dễ nhất 0.5, khó nhất 10: điểm mỗi câu đúng = (số câu đúng + 1 + thời gian còn lại) × hệ số (`AnswerPoints` trong `Functions/Fun/quick-math.js`) |
 | `/quick-math` nhiều người | `Assets/QuickMath/config.js`: `Times` (thời gian mỗi câu chủ phòng chọn được), `Questions` (số câu), `DefaultQuestions`, `MaxScore` (điểm ván hoàn hảo ở hệ số x1 = 1000, nhân với hệ số độ khó: Easy 500, Asian 10,000), `Cooldown`. Cách tính điểm giống `/song-guess` của Mari: công thức chơi đơn, quy đổi để ván hoàn hảo = `MaxScore` × hệ số, rồi nhân độ chính xác |
 | Thêm chế độ 2048 | `Functions/Fun/Game-2048/2048-Modes.js` (+ `nameVi`, `desc` / `descVi`): lựa chọn của `/game-2048` + `/game-2048-top` tự có thêm. Chế độ có luật mới thì sửa engine `Game-2048.js` |
@@ -532,7 +536,7 @@ Một lần cập nhật có cả hai loại thì lấy loại lớn hơn. Sau `
    Trong chuỗi `` `...` `` muốn hiện dấu `` ` `` thì viết `` \` ``.
 2. **README.md**: thêm mục `## Changelog - vX.Y.Z` (tiếng Anh) lên đầu danh sách changelog, sửa dòng `> vX.Y.Z (heh.)`.
 3. **Version**: sửa `"version"` trong `package.json` **và 2 chỗ** trong `package-lock.json` (dòng 3 và dòng 9, phần `"yurizono-seia"`). `/help` và `/changelog` đọc version từ đây, và lúc khởi động Seia tự thay số phiên bản trong bio (About Me) của bot theo số này (`Functions/Server/bio.js`, chữ khác trong bio giữ nguyên).
-4. Khởi động bot → `/changelog send-to:test` (đăng thử ở kênh test) → xem ổn thì `/changelog send-to:publish` (đăng ở kênh thông báo của mọi server, có nút xác nhận).
+4. **Không cần đăng tay**: lần khởi động đầu tiên của bản mới, Seia tự đăng changelog (tiếng Việt) vào kênh thông báo của mọi server, mỗi kênh một lần (`Functions/Server/announce.js`). Chỉ bản `X.0.0` và `X.Y.0` tự đăng; bản sửa lỗi muốn đăng thì thêm `Announce: true` vào file changelog. Muốn xem thử trước thì dùng `/changelog` (chỉ mình thấy).
 5. **Commit**: tên dạng `YYYYMMDD-HHMM vX.Y.Z - tóm tắt`, để máy tự điền ngày giờ (chạy trong PowerShell):
    ```powershell
    git add -A
@@ -574,7 +578,7 @@ node -e "const c={};require('./Handlers/commandHandler').LoadCommands(c);for(con
 # Nạp thử toàn bộ rank card (báo card thiếu ảnh / trùng key)
 node -e "console.log(require('./Assets/RankCards').RankCards.length,'cards')"
 ```
-- Thử lệnh mới ở kênh test trước (`ChangelogTest` trong config là kênh test sẵn có).
+- Thử lệnh mới ở kênh test trước.
 - `DEBUG=true` trong `.env` để xem log chi tiết.
 - **Báo lỗi** (`Utils/report.js`, giống hệt bản của Mari): mọi `Log.Error` tự gửi vào kênh log (`Channels.ErrorLog`) kèm mã lỗi chuẩn (`50013`, `InteractionAlreadyReplied`, `TypeError`...) và dòng code, lỗi từ lệnh / nút thì thêm một dòng nhỏ trong kênh chat. Vì vậy: không phải bug thì dùng `Log.Warn`, và truyền cả `err` (đừng chỉ `err.message`) để có dòng code.
 - `node Handlers/self-check.js`: nạp thử toàn bộ bot như lúc khởi động (không cần Discord / database), lỗi thì báo và thoát mã 1. `/restart` cũng chạy bước này trước khi tắt.
@@ -625,5 +629,5 @@ node -e "console.log(require('./Assets/RankCards').RankCards.length,'cards')"
 - [ ] `Assets/Changelog/vX.Y.Z.js` (vi + En, field ≤ 1024)
 - [ ] README
 - [ ] `package.json` + 2 chỗ trong `package-lock.json`
-- [ ] `/changelog send-to:test` → `publish`
+- [ ] Xem thử bằng `/changelog` (bản X.0.0 / X.Y.0 tự đăng ở lần khởi động đầu)
 - [ ] Commit bằng lệnh ở mục 13 (máy tự điền giờ) → push

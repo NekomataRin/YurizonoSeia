@@ -201,7 +201,11 @@ module.exports = {
             ])
             if (saved?.value) await GameOver(vi ? '\n> <a:LYG_Star:1084085189174632538> **Kỷ lục mới!** Xem bảng xếp hạng bằng `/game-2048-top`' : '\n> <a:LYG_Star:1084085189174632538> **New best score!** See the leaderboard with `/game-2048-top`')
             Untrack(Key)
+            //For the stamps of /stamp-book (Functions/Fun/stamp-book.js AfterCommand)
+            interaction.Did = { Game2048: { mode: Game.mode, tile: Game.MaxTile(), score: Game.score, lost: Game.lost, undos: Game.undos, reachedAt: Game.reachedAt } }
             Finished()
         })
+        //The command ends with the game: its stamps (/stamp-book) are looked at after it
+        await Done
     }
 }

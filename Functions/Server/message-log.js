@@ -4,7 +4,7 @@ const Config = require('../../Utils/config')
 const Log = require('../../Utils/logger')
 const Notices = require('../../Assets/MessageLog/notices')
 const BotChannel = require('../../Database/Server/bot-channels')
-const { BuildMessages } = require('../../Commands/Utils/changelog')
+const { BuildMessages } = require('./changelog')
 
 // guildId -> ID of the log channel Seia made there (known once she has started)
 const Made = new Map()

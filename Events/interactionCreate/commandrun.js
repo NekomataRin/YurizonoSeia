@@ -5,6 +5,7 @@ const { BlockRestricted } = require('../../Functions/Moderation/restrict')
 const { IsVi } = require('../../Utils/language')
 const { V2 } = require('../../Utils/container')
 const { Report, ErrorLine } = require('../../Utils/report')
+const { AfterCommand } = require('../../Functions/Fun/stamp-book')
 
 module.exports = async (client, interaction) => {
     //Keeps Seia's clock in line with Discord's (cooldowns use it)
@@ -32,6 +33,8 @@ module.exports = async (client, interaction) => {
         //Restricted by a Mod (/restrict): every command except /help and /setup-language
         if (await BlockRestricted(interaction)) return
         await command.execute(interaction)
+        //Stamp book: counts the command + new stamps, in the background: a problem there isn't one of the command
+        AfterCommand(interaction).catch(err => Log.Error('Stamp book:', err))
     } catch (err) {
         const args = [`Command /${interaction.commandName}:`, err]
         Log.Print(...args)

@@ -5,6 +5,7 @@ const { OmikujiUser, OmikujiGuild } = require('../../Database/Fun/omikuji')
 const { ResetStats } = require('../../Functions/Fun/stats-reset')
 
 module.exports = {
+    MainOnly: true,      // LazyTale's world: only Lazy Gang has it (Handlers/commandHandler.js)
     data: new SlashCommandBuilder()
         .setName('omikuji-stats-reset')
         .setDescription('-Mod/Owner Only- Delete the omikuji stats of this server or of one user (backup saved first)')

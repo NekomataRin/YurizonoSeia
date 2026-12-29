@@ -49,6 +49,14 @@ class Game2048 {
         this.lastAddedTile = []
         this.preNewTile = []
         this.showOnce = false
+        this.ResetFeats()
+    }
+
+    // For the challenges of /stamp-book: undos used (null = unknown, a game saved before v2.0.0), first move each bigger tile was there
+    ResetFeats() {
+        this.undos = 0
+        this.biggest = 0
+        this.reachedAt = {}
     }
 
     CreateGame() {
@@ -63,6 +71,7 @@ class Game2048 {
         this.swapCount = 0
         this.lastSwapped = []
         this.lost = false
+        this.ResetFeats()
         return this
     }
 
@@ -80,6 +89,9 @@ class Game2048 {
         this.lastAddedTile = Stats.TilesIndexes?.lastAddedTile || []
         this.preNewTile = Stats.TilesIndexes?.preNewTile || []
         this.lost = Boolean(Stats.lost)
+        this.undos = Stats.undos ?? null
+        this.biggest = this.MaxTile()
+        this.reachedAt = { ...Stats.reachedAt }
         return this
     }
 
@@ -96,6 +108,8 @@ class Game2048 {
             lastSwapped: this.lastSwapped || [],
             swapCount: this.swapCount || 0,
             showOnce: true,
+            undos: this.undos,
+            reachedAt: this.reachedAt,
             timestamp: `${Clock.Now()}`
         }
     }
@@ -172,6 +186,10 @@ class Game2048 {
         this.moveCount++
         this.swapCount++
         this.AddTile()
+        if (this.MaxTile() > this.biggest) {
+            this.biggest = this.MaxTile()
+            this.reachedAt[this.biggest] = this.moveCount
+        }
 
         this.lastSwapped = []
         if (this.settings.swap && this.moveCount % 5 === 0) this.SwapTiles()
@@ -186,6 +204,7 @@ class Game2048 {
         this.curArr = Copy(this.lastArr)
         this.score = this.lastScore
         this.undoUsed = true
+        if (this.undos !== null) this.undos++
         this.lastAddedTile = this.preNewTile || []
         this.lastSwapped = []
         this.moveCount--

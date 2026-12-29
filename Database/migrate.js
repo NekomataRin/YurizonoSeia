@@ -12,7 +12,9 @@ const GlobalExp = require('./Ranking/global-exp')
 const OmikujiConfig = require('../Assets/Omikuji/config')
 const RankingGuilds = require('../Utils/Ranking/guilds')
 const { Evaluate: HowgayEvaluate, SpecialDbKey } = require('../Functions/Fun/howgay')
-const { MergeServers } = require('../Functions/Ranking/global-exp')
+const { MergeServers, ShareOut } = require('../Functions/Ranking/global-exp')
+const { FromTotal } = require('../Utils/Ranking/lvlcalc')
+const { SaveBackup } = require('../Utils/backup')
 
 /*
 One-time data clean ups. Each step runs on startup until it succeeds once
@@ -33,7 +35,11 @@ const Steps = [
     // Global EXP is saved on its own now: it starts from the EXP every user has on the ranking servers
     { Key: 'v7-2026-12-global-exp', Run: MigrateV7 },
     // /how-gay: which special cases each user got, started from the 100 recent results of each kind
-    { Key: 'v8-2026-12-howgay-special', Run: MigrateV8 }
+    { Key: 'v8-2026-12-howgay-special', Run: MigrateV8 },
+    // A server's level + exp aren't saved anymore, only the total EXP they come from (v2.0.0, easier level curve)
+    { Key: 'v9-2026-12-level-from-total', Run: MigrateV9 },
+    // The gift of v2.0.0: the same EXP for everybody in the database
+    { Key: 'v10-2026-12-exp-gift', Run: MigrateV10 }
 ]
 
 async function RunMigrations() {
@@ -310,6 +316,50 @@ async function MigrateV8() {
     }
     if (ops.length) await HowgayUser.collection.bulkWrite(ops, { ordered: false })
     return { howgayUsers: ops.length }
+}
+
+// `level` + `exp` were a copy of what `total` says, with the old curve. They go, `total` (every point ever earned) isn't touched.
+// The old numbers are saved in backups/ first (it throws when it can't be written: nothing is changed then).
+// A document without a total (older than that field) gets the EXP its level stands for with the OLD curve, nobody starts at 0
+async function MigrateV9() {
+    const docs = await Level.collection.find({ $or: [{ level: { $exists: true } }, { exp: { $exists: true } }] }).toArray()
+    if (!docs.length) return { cleaned: 0, higher: 0, repaired: 0 }
+    SaveBackup('levels-before-v2', { Users: docs.map(({ GuildID, UserID, total, level, exp }) => ({ GuildID, UserID, total, level, exp })) })
+    const OldTotal = ({ level = 0, exp = 0 }) => Array.from({ length: level }, (_, l) => 500 + Math.floor(3 * l * l + 1.5 * l)).reduce((a, b) => a + b, 0) + exp
+    let higher = 0, repaired = 0
+    const ops = docs.map(doc => {
+        const missing = !Number.isFinite(doc.total), total = (missing) ? OldTotal(doc) : doc.total
+        if (missing) repaired++
+        if (FromTotal(total).level > (doc.level || 0)) higher++
+        return { updateOne: { filter: { _id: doc._id }, update: { $unset: { level: '', exp: '' }, ...((missing) ? { $set: { total } } : {}) } } }
+    })
+    await Level.collection.bulkWrite(ops, { ordered: false })
+    return { cleaned: ops.length, higher, repaired }
+}
+
+// v2.0.0 (owner's choice, only this once: no gift with any later version): 3000 EXP for everybody who is in the database, on every
+// server's board and on the global one (its own number). The same for all, so nobody's rank changes, and `ReachedAt` isn't touched
+// on purpose: people with the same EXP stay in the same order.
+// `GiftV2` on a document = it got the gift: when a try stops halfway, the next one skips it
+const GIFT = 3000
+async function MigrateV10() {
+    const Guilds = Object.keys(RankingGuilds.Guilds)
+    const servers = await Level.collection.find({ GuildID: { $in: Guilds } }).toArray()
+    const global = await GlobalExp.collection.find({}).toArray()
+    if (!servers.length && !global.length) return { serverGifts: 0, globalGifts: 0 }
+    SaveBackup('exp-before-gift', {
+        Users: servers.map(({ GuildID, UserID, total, GiftV2 }) => ({ GuildID, UserID, total, GiftV2 })),
+        Global: global.map(({ UserID, total, Servers, GiftV2 }) => ({ UserID, total, Servers, GiftV2 }))
+    })
+
+    const Ops = (docs, Update) => docs.filter(doc => doc.GiftV2 === undefined)
+        .map(doc => ({ updateOne: { filter: { _id: doc._id, GiftV2: { $exists: false } }, update: Update(doc) } }))
+    const ServerOps = Ops(servers, () => ({ $inc: { total: GIFT }, $set: { GiftV2: GIFT } }))
+    //Shared between the servers like the EXP they already have, the parts still add up to the total
+    const GlobalOps = Ops(global, ({ total = 0, Servers }) => ({ $set: { total: total + GIFT, Servers: ShareOut(Servers, total + GIFT, Guilds[0]), GiftV2: GIFT } }))
+    if (ServerOps.length) await Level.collection.bulkWrite(ServerOps, { ordered: false })
+    if (GlobalOps.length) await GlobalExp.collection.bulkWrite(GlobalOps, { ordered: false })
+    return { serverGifts: ServerOps.length, globalGifts: GlobalOps.length }
 }
 
 // createIndexes only adds missing indexes, it never drops anything

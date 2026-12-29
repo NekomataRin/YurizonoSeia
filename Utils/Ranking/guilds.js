@@ -4,8 +4,12 @@ Servers where chatting gives EXP. To add a server, add one entry here:
 - ExpCategories (optional): only channels inside these categories give EXP.
   Category name or ID. Names ignore case, spaces, emojis and symbols ('🏠 ┃ Server Lobby' = 'Server Lobby')
 - NoExpChannels: channels that never give EXP (bot test, check rank...), even inside ExpCategories
-- RankRoles (optional): roles given at ranking milestones. They must already exist, Seia never makes them
+- RankRoles (optional): roles given at ranking milestones
   - Levels: reaching a milestone gives its role and removes the other level roles. /leaderboard-reset removes them all.
+    Role = ID of a role that exists; without it Seia makes the role herself on her first start (right above the milestone before it).
+    Name = how it's called, Vietnamese + English, from LazyTale's lore (owner's choice): the 13 places of the trip (the same as on the
+    /omikuji cards), then 12 titles of the nameless traveller who went through the gate and stayed to guard that world. Colour = its osu! tier (LevelRoleColor in Assets/RankCards/tiers.js). Name and colour are only set once
+    (again when they change here), so what is changed on Discord by hand stays. See Functions/Ranking/level-roles.js
   - TotalExp: permanent, never removed (not even by /leaderboard-reset)
 */
 const Guilds = {
@@ -69,18 +73,31 @@ const Guilds = {
         ],
         RankRoles: {
             Levels: [
-                { Level: 4, Role: '901072984981250059' },
-                { Level: 8, Role: '901072982384992336' },
-                { Level: 12, Role: '901072977033052230' },
-                { Level: 16, Role: '901072969344880691' },
-                { Level: 20, Role: '901072951401656371' },
-                { Level: 24, Role: '901072942241296394' },
-                { Level: 28, Role: '901072938676146176' },
-                { Level: 32, Role: '901072926990807110' },
-                { Level: 36, Role: '901072922121236491' },
-                { Level: 40, Role: '901072917637500959' },
-                { Level: 44, Role: '956597325093027910' },
-                { Level: 48, Role: '956597329434128434' },
+                { Level: 4, Role: '901072984981250059', Name: "▸ 04 • Thiên Nhai Sa Hải · World's End Sands ◂" },
+                { Level: 8, Role: '901072982384992336', Name: '▸ 08 • Sa Vụ Nguyên · Plain of Sand and Mist ◂' },
+                { Level: 12, Role: '901072977033052230', Name: '▸ 12 • Lung Thụ Hải · Hazy Sea of Trees ◂' },
+                { Level: 16, Role: '901072969344880691', Name: '▸ 16 • Lạc Diệp Phản · Fallen Leaf Slope ◂' },
+                { Level: 20, Role: '901072951401656371', Name: '▸ 20 • Đăng Vô Đinh · Town Without Lamps ◂' },
+                { Level: 24, Role: '901072942241296394', Name: '▸ 24 • Hủ Mộc Đạo · Decayed Wood Path ◂' },
+                { Level: 28, Role: '901072938676146176', Name: '▸ 28 • Phi Trúc Hương · Scarlet Bamboo Village ◂' },
+                { Level: 32, Role: '901072926990807110', Name: '▸ 32 • Độ Chu Tân · Ferry Boat Beach ◂' },
+                { Level: 36, Role: '901072922121236491', Name: '▸ 36 • Triều Kiến Cảng · Tidewatch Harbour ◂' },
+                { Level: 40, Role: '901072917637500959', Name: '▸ 40 • Hoa Hà Kiều · Blossom Haze Bridge ◂' },
+                { Level: 44, Role: '956597325093027910', Name: '▸ 44 • Thiên Anh Kinh · Thousand Cherry Capital ◂' },
+                { Level: 48, Role: '956597329434128434', Name: '▸ 48 • Thất Vĩ Điện · Hall of Seven Tails ◂' },
+                { Level: 52, Name: '▸ 52 • Chung Yên Môn · Gate of the End ◂' },
+                { Level: 56, Name: '▸ 56 • Quá Môn Lữ Khách · Beyond the Gate ◂' },
+                { Level: 60, Name: '▸ 60 • Ký Ức Thủ Hộ · Keeper of Memories ◂' },
+                { Level: 64, Name: '▸ 64 • Truyền Đăng Sứ Giả · Bearer of Hope ◂' },
+                { Level: 68, Name: '▸ 68 • Vạn Thương Trị Dũ · Mender of Wounds ◂' },
+                { Level: 72, Name: '▸ 72 • Yêu Quái Tri Kỷ · Friend of the Youkai ◂' },
+                { Level: 76, Name: '▸ 76 • Thất Vĩ Thượng Khách · Guest of the Seven Tails ◂' },
+                { Level: 80, Name: '▸ 80 • Mê Vụ Dẫn Lộ · Guide Through the Mist ◂' },
+                { Level: 84, Name: '▸ 84 • Cổ Thoại Truyền Nhân · Teller of Old Tales ◂' },
+                { Level: 88, Name: '▸ 88 • Âm Dương Điều Hòa · Keeper of Balance ◂' },
+                { Level: 92, Name: '▸ 92 • Vô Danh Anh Hùng · The Nameless Hero ◂' },
+                { Level: 96, Name: '▸ 96 • Trấn Giới Hộ Thần · Guardian of the World ◂' },
+                { Level: 100, Name: '▸ 100 • Truyền Thuyết LazyTale · Legend of LazyTale ◂' }
             ],
             TotalExp: [
                 { Total: 10000, Role: '967803874259898388' }, // ﹝🔒﹞Secret Access

@@ -5,7 +5,7 @@ const { GetLanguage } = require('../../Utils/language')
 const { PickedBot } = require('../../Utils/target')
 const { OnCooldown } = require('../../Utils/cooldown')
 const Log = require('../../Utils/logger')
-const { ReqExp, GlobalReqExp } = require('../../Utils/Ranking/lvlcalc')
+const { ReqExp, FromTotal, GlobalReqExp } = require('../../Utils/Ranking/lvlcalc')
 const Level = require('../../Database/Ranking/Leveling')
 const { FindCard, RankCards } = require('../../Assets/RankCards')
 const { RankCard } = require('../../Functions/Images/rank-card')
@@ -71,7 +71,7 @@ module.exports = {
 
         if (await OnCooldown(interaction, 'Rank', LangKey, cdtime)) return
 
-        const Data = { level: FetchedLevel.level || 0, exp: FetchedLevel.exp || 0, total: FetchedLevel.total || 0 }
+        const total = FetchedLevel.total || 0, Data = { total, ...((Global) ? { level: FetchedLevel.level, exp: FetchedLevel.exp } : FromTotal(total)) }
         const CurrentRank = (Global) ? FetchedLevel.Rank : await GetRank(interaction.guild.id, FetchedLevel)
         const Restrict = FetchedLevel.restrict || 'Code-0'
         const Style = RestrictStyle[Restrict]

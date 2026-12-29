@@ -20,6 +20,7 @@ module.exports = {
                 .setDescription('Set the total exp of that user')
                 .setDescriptionLocalizations({ vi: 'Tổng EXP của người dùng đó' })
                 .setMinValue(0)
+                .setMaxValue(1e12)     // level 258,182: 6 digits still fit in the hexagon of the /rank card
                 .setRequired(true)
         )
         .addUserOption(option =>
@@ -71,14 +72,15 @@ module.exports = {
 
         const before = await Level.findOneAndUpdate(
             { GuildID: interaction.guild.id, UserID: user.id },
-            { $set: { exp, level, total: Total_Exp, ReachedAt: Clock.Now() } },
+            { $set: { total: Total_Exp, ReachedAt: Clock.Now() } },
             { upsert: true }
         ).lean()
 
         //Ranking roles follow the new level exactly (servers with RankRoles)
         const member = await interaction.guild.members.fetch(user.id).catch(() => null)
-        const Granted = await UpdateRankRoles(member, { level, total: Total_Exp }, true)
+        const Granted = await UpdateRankRoles(member, Total_Exp, true)
         const GrantedNotes = Granted.map(id => `\n> Granted ${user} role - <@&${id}>`).join('')
+        const Old = FromTotal(before?.total)
         const L = vi ? { User: 'Người dùng', Total: 'Tổng EXP' } : { User: 'User', Total: 'Total Exp' }
 
         const ResultEmbed = (!before)
@@ -87,7 +89,7 @@ module.exports = {
                 .setDescription(`<:seiaehem:1244128370669650060> • ${L.User}: ${user} | ${L.Total}: ${Total_Exp} | Level: ${level} | Exp: ${exp}${GrantedNotes}`)
             : SeiaEmbed(interaction, 'Blue')
                 .setTitle(`<:seiaconcerned:1244128341540208793> • ${vi ? 'Đã sửa dữ liệu rank' : 'Edited Rank Data'}`)
-                .setDescription(`<:seiaehem:1244128370669650060> • ${L.User}: ${user} | ${L.Total}: ${before.total} >> ${Total_Exp} | Level: ${before.level} >> ${level} | Exp: ${before.exp} >> ${exp}${GrantedNotes}`)
+                .setDescription(`<:seiaehem:1244128370669650060> • ${L.User}: ${user} | ${L.Total}: ${before.total} >> ${Total_Exp} | Level: ${Old.level} >> ${level} | Exp: ${Old.exp} >> ${exp}${GrantedNotes}`)
 
         await interaction.editReply({ embeds: [ResultEmbed] })
     }

@@ -10,11 +10,20 @@ const FooterIcons = [
     'https://raw.githubusercontent.com/NekomataRin/YurizonoSeia/refs/heads/droid_ver/Assets/Defaults/Image_Embeds/Seia4.png'
 ]
 
-// Footer text + a random Seia icon (the year is read on every call, so it stays right after New Year)
-function Footer() {
+// The footer picture of a command: random, but the same in every edit of the command. source = its interaction
+const Chosen = new WeakMap()
+function FooterIcon(source) {
+    const icon = Chosen.get(source) ?? FooterIcons[Math.floor(Math.random() * FooterIcons.length)]
+    if (source) Chosen.set(source, icon)
+    return icon
+}
+
+// Footer text + a Seia icon (the year is read on every call, so it stays right after New Year).
+// Always give the interaction when the message is edited later, else the picture changes at every step
+function Footer(source = null) {
     return {
         text: `©${CreatedYear}-${new Date().getFullYear()} • Yurizono Seia ▸ LYG Code V3 by nekorin727`,
-        iconURL: FooterIcons[Math.floor(Math.random() * FooterIcons.length)]
+        iconURL: FooterIcon(source)
     }
 }
 
@@ -35,7 +44,7 @@ function SeiaEmbed(interaction, color = 'White') {
         .setColor(color)
         .setAuthor(Author(interaction))
         .setTimestamp()
-        .setFooter(Footer())
+        .setFooter(Footer(interaction))
 }
 
 // Cuts a text so it fits in an embed field (1024) or description (4096)
@@ -44,4 +53,4 @@ function Cut(text, max = 1024) {
     return (text.length > max) ? text.slice(0, max - 3) + '...' : text
 }
 
-module.exports = { Footer, Author, SeiaEmbed, AvatarOf, Cut }
+module.exports = { Footer, FooterIcons, Author, SeiaEmbed, AvatarOf, Cut }

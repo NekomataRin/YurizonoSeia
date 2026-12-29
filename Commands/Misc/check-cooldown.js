@@ -5,12 +5,13 @@ const { GetLanguage } = require('../../Utils/language')
 const { PickedBot } = require('../../Utils/target')
 const cdSchema = require('../../Database/cooldown')
 const Clock = require('../../Utils/clock')
+const { WorksOn } = require('../../Handlers/commandHandler')
 const { ActiveRestriction, UntilText } = require('../../Functions/Moderation/restrict')
 
 // Cooldown field (Database/cooldown.js) -> commands it belongs to
 const Commands = [
     ['HowGay', '/how-gay'], ['Omikuji', '/omikuji'], ['QuickMath', '/quick-math'], ['Game2048', '/game-2048'],
-    ['MinigameTop', '/quick-math-top • /game-2048-top'], ['Coinflip', '/coin-flip'], ['Dice', '/dice'], ['Shiprate', '/ship-rate'],
+    ['MinigameTop', '/quick-math-top • /game-2048-top'], ['Coinflip', '/coin-flip'], ['Dice', '/dice'], ['Shiprate', '/ship-rate'], ['StampBook', '/stamp-book'],
     ['Rank', '/rank'], ['Top', '/leaderboard'], ['Pick', '/pick'], ['Roll', '/roll'], ['NumberConvert', '/number-convert'],
     ['CheckAlive', '/check-alive'], ['Avatar', '/avatar'], ['ServerInfo', '/server-info'], ['UserInfo', '/user-info']
 ]
@@ -41,7 +42,9 @@ module.exports = {
         ])
         const now = Clock.Now()
 
-        const Lines = Commands.map(([Key, Name]) => {
+        //Without the commands this server doesn't have (MainOnly: /omikuji)
+        const Here = Commands.filter(([, Name]) => WorksOn(interaction.client.commands.get(Name.slice(1)) ?? {}, interaction.guild.id))
+        const Lines = Here.map(([Key, Name]) => {
             const Until = Number(data?.[Key]) || 0
             return `> **${Name}:** ${(Until > now) ? `<t:${Math.floor(Until / 1000)}:R>` : (vi ? 'Có thể dùng' : 'Ready')}`
         })

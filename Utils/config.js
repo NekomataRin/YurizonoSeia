@@ -50,8 +50,7 @@ const Config = {
             '901069937903296512',
             '953887368182661190'
         ],
-        // /changelog: tried here first, then posted in the announcement channel of every server
-        ChangelogTest: '1016930426520084560',
+        // Every new version announces itself here once (Functions/Server/announce.js)
         Announcements: {
             // Lazy Gang - #announcement
             '900742301373042809': '900752742228844564',

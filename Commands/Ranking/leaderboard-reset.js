@@ -110,7 +110,7 @@ module.exports = {
 
         //EXP goes back to 0 (this server's only: the global EXP is saved apart). Users with a background or a restriction keep their document so those aren't lost
         const GuildID = interaction.guild.id
-        await Level.updateMany({ GuildID }, { $set: { exp: 0, level: 0, total: 0 }, $unset: { ReachedAt: '' } })
+        await Level.updateMany({ GuildID }, { $set: { total: 0 }, $unset: { ReachedAt: '' } })
         await Level.deleteMany({ GuildID, background: { $in: ['none', null] }, restrict: { $in: ['Code-0', null] } })
 
         //Level roles go too (servers with RankRoles in Utils/Ranking/guilds.js). TotalExp roles are permanent and stay

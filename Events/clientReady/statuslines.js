@@ -7,7 +7,7 @@ const Maintenance = false
 const StatusLines = [
     `v${version} - Yurizono Seia, Prepare To Run!`,
     'Replace Old IochiMari Lmao',
-    'Popular commands: /how-gay | /quick-math | /omikuji',
+    'Popular commands: /how-gay | /quick-math | /stamp-book',
     'Now Only For LazyGang Server, Of Course!',
     '@nekorin727 - My Dad!',
 ]

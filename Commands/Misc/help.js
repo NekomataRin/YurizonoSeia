@@ -5,6 +5,7 @@ const { GetLanguage } = require('../../Utils/language')
 const { Changelogs } = require('../../Assets/Changelog')
 const { version: Version } = require('../../package.json')
 const { V2 } = require('../../Utils/container')
+const { WorksOn } = require('../../Handlers/commandHandler')
 
 const Sparkle = '<a:LYG_Sparkle:1084084997398470747>'
 const Invite = 'https://discord.gg/bQBQYU5vhb'
@@ -51,12 +52,13 @@ function Describe(command, vi) {
     }
 }
 
-const CommandsOf = (client, Folder) => client.commands.filter(c => c.Category === Folder).sort((a, b) => a.data.name.localeCompare(b.data.name))
+// Without the commands this server doesn't have (MainOnly)
+const CommandsOf = ({ client, guild }, Folder) => client.commands.filter(c => c.Category === Folder && WorksOn(c, guild.id)).sort((a, b) => a.data.name.localeCompare(b.data.name))
 
 // Pages of one category: "Everyone" commands first, then the staff ones (more pages only when it's too long)
 function CategoryPages(interaction, Folder, vi) {
     const Cat = CategoryOf(Folder)
-    const List = CommandsOf(interaction.client, Folder).map(c => Describe(c, vi))
+    const List = CommandsOf(interaction, Folder).map(c => Describe(c, vi))
     const Head = `${Cat.Emoji} **${Cat[vi ? 'vi' : 'en']}** · ${List.length} ${vi ? 'lệnh' : 'commands'}`
     const Texts = []
     let Text = ''
@@ -75,7 +77,7 @@ function CategoryPages(interaction, Folder, vi) {
     }
     Texts.push(Text)
 
-    const Clickable = CommandsOf(interaction.client, Folder).some(c => c.Id)
+    const Clickable = CommandsOf(interaction, Folder).some(c => c.Id)
     const Foot = `-# \`[ ]\` ${vi ? 'bắt buộc' : 'required'} · \`( )\` ${vi ? 'tuỳ chọn' : 'optional'}${(Clickable) ? ` · ${vi ? 'bấm vào tên lệnh để dùng' : 'click a command to use it'}` : ''}`
     return Texts.map((t, i) => SeiaEmbed(interaction, Cat.Color)
         .setTitle(`${Sparkle} **Yurizono Seia: ${vi ? 'Lệnh' : 'Commands'}** ${Sparkle}`)
@@ -99,7 +101,7 @@ module.exports = {
         //Categories that have commands, + how many of them are for the staff
         const Folders = [...new Set([...Object.keys(Categories), ...commands.map(c => c.Category)])].filter(f => commands.some(c => c.Category === f))
         const Count = (Folder) => {
-            const List = CommandsOf(interaction.client, Folder).map(c => Describe(c, vi))
+            const List = CommandsOf(interaction, Folder).map(c => Describe(c, vi))
             const Staff = List.filter(c => c.Group !== 'all').length
             return `${List.length} ${vi ? 'lệnh' : 'commands'}${(Staff) ? ` · ${Staff} ${vi ? 'cho staff' : 'for staff'}` : ''}`
         }
@@ -130,7 +132,7 @@ module.exports = {
 
         const Credits = SeiaEmbed(interaction, '#00FFFF')
             .setTitle(`${Sparkle} **Yurizono Seia: Credits** ${Sparkle}`)
-            .setDescription(`**\`\`\`\n${vi ? 'CẢM ƠN RẤT NHIỀU VÌ SỰ ĐÓNG GÓP CỦA NHỮNG NGƯỜI DƯỚI ĐÂY!!!' : 'THANK YOU SO MUCH FOR THE CONTRIBUTIONS OF THESE PEOPLE!!!'}\`\`\`**\n> <a:ShirokoChill:1230150488360615937> **• Contributor**\n- <@751225225047179324>\n- <@892054339072438303>\n\n> <:NoaNoted:1247028261847040050> **• Lore LazyTale**\n- <@892054339072438303> · ${vi ? 'tác giả' : 'author of'} Kinomiya Youko\n- <@1185196954561560616> · ${vi ? 'tác giả' : 'author of'} Nakao Mitsuo\n- <a:LYG_LoadSlot:1087377575107645569>\n\n> <:SerikaPyrox:1242841235228594338> **• Sponsor**\n- <@888738277044133899>\n- <@912514337602666526>\n- <a:LYG_LoadSlot:1087377575107645569>\n\n> <:KikyouLove:1415972689822093383> **• Special Thanks**\n- <@1176512171014893691>\n- <@790882475173609472>\n- <@912514337602666526> · ${vi ? 'ý tưởng và art style tham khảo (2024)' : 'ideas and art style reference (2024)'}\n- <a:LYG_LoadSlot:1087377575107645569>`)
+            .setDescription(`**\`\`\`\n${vi ? 'CẢM ƠN RẤT NHIỀU VÌ SỰ ĐÓNG GÓP CỦA NHỮNG NGƯỜI DƯỚI ĐÂY!!!' : 'THANK YOU SO MUCH FOR THE CONTRIBUTIONS OF THESE PEOPLE!!!'}\`\`\`**\n> <a:ShirokoChill:1230150488360615937> **• Contributor**\n- <@751225225047179324>\n- <@892054339072438303>\n\n> <:NoaNoted:1247028261847040050> **• Lore LazyTale**\n- <@892054339072438303> · ${vi ? 'tác giả' : 'author of'} Kinomiya Youko\n- <@1185196954561560616> · ${vi ? 'tác giả' : 'author of'} Nakao Mitsuo\n- <@980548454231203975> · ${vi ? 'tác giả' : 'author of'} Hoshizaki Akira\n- <@912514337602666526> · ${vi ? 'tác giả' : 'author of'} Kiri Hikaru\n- <a:LYG_LoadSlot:1087377575107645569>\n\n> <:SerikaPyrox:1242841235228594338> **• Sponsor**\n- <@888738277044133899>\n- <@912514337602666526>\n- <a:LYG_LoadSlot:1087377575107645569>\n\n> <:KikyouLove:1415972689822093383> **• Special Thanks**\n- <@1176512171014893691>\n- <@790882475173609472>\n- <@912514337602666526> · ${vi ? 'ý tưởng và art style tham khảo (2024)' : 'ideas and art style reference (2024)'}\n- <a:LYG_LoadSlot:1087377575107645569>\n\n-# ${vi ? 'Icon của `/stamp-book`' : 'Icons of `/stamp-book`'}: [game-icons.net](https://game-icons.net) (Lorc, Delapouite & contributors), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)`)
 
         const Q = '<:LYG_LaylaHmm:1086172125955633192> •'
         const FAQ = SeiaEmbed(interaction, 'Green')

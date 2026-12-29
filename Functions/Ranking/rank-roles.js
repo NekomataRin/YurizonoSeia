@@ -1,12 +1,14 @@
 const { Guilds } = require('../../Utils/Ranking/guilds')
 const Level = require('../../Database/Ranking/Leveling')
+const { FromTotal, TotalOf } = require('../../Utils/Ranking/lvlcalc')
 const Log = require('../../Utils/logger')
 
 // Ranking roles of a server (Utils/Ranking/guilds.js RankRoles), null = that server has none
 function RankRolesOf(guildId) {
     const Roles = Guilds[guildId]?.RankRoles
     if (!Roles) return null
-    const Levels = Roles.Levels || [], TotalExp = Roles.TotalExp || []
+    //A level role without an ID isn't made yet (Functions/Ranking/level-roles.js fills it in on every start)
+    const Levels = (Roles.Levels || []).filter(m => m.Role), TotalExp = Roles.TotalExp || []
     return { Levels, TotalExp, LevelIds: Levels.map(m => m.Role) }
 }
 
@@ -27,19 +29,19 @@ function Failed(guild, err) {
 }
 
 /*
-Gives / removes the ranking roles of a member (servers with RankRoles only).
+Gives / removes the ranking roles of a member (servers with RankRoles only), total = their EXP on that server.
 Returns the IDs of the roles that were just given.
 - Normal (every EXP gain): gives the milestone role of their level when they don't have it yet,
   and removes their other level roles. Never takes a role away otherwise.
 - Sync = true (/exp-set): level roles match the level exactly.
 TotalExp roles are given once reached and never removed.
 */
-async function UpdateRankRoles(member, { level, total }, Sync = false) {
+async function UpdateRankRoles(member, total, Sync = false) {
     const Roles = RankRolesOf(member?.guild?.id)
     if (!Roles || !member.roles?.cache || Paused(member.guild)) return []
 
     const has = (id) => member.roles.cache.has(id)
-    const target = LevelRole(member.guild.id, level)
+    const target = LevelRole(member.guild.id, FromTotal(total).level)
     const add = [], remove = []
 
     if (target && !has(target)) add.push(target)
@@ -68,19 +70,17 @@ async function SyncAllRankRoles(guild) {
     if (!Roles) return 0
 
     //Only users past the first level / total EXP milestone
-    const Reached = []
-    if (Roles.Levels.length) Reached.push({ level: { $gte: Math.min(...Roles.Levels.map(m => m.Level)) } })
-    if (Roles.TotalExp.length) Reached.push({ total: { $gte: Math.min(...Roles.TotalExp.map(t => t.Total)) } })
-    if (!Reached.length) return 0
+    const Milestones = [...Roles.Levels.map(m => TotalOf(m.Level)), ...Roles.TotalExp.map(t => t.Total)]
+    if (!Milestones.length) return 0
 
-    const Ranked = await Level.find({ GuildID: guild.id, $or: Reached }).select('-_id UserID level total').lean()
+    const Ranked = await Level.find({ GuildID: guild.id, total: { $gte: Math.min(...Milestones) } }).select('-_id UserID total').lean()
     if (!Ranked.length) return 0
 
     const members = await guild.members.fetch()
     let changed = 0
     for (const data of Ranked) {
         const member = members.get(data.UserID)
-        if (member && (await UpdateRankRoles(member, data)).length) changed++
+        if (member && (await UpdateRankRoles(member, data.total)).length) changed++
         if (Paused(guild)) break //Discord refused, no point trying the others
     }
     return changed

@@ -9,14 +9,7 @@ const Leveling = new Schema({
         type: String,
         required: true
     },
-    exp: {
-        type: Number,
-        default: 0
-    },
-    level: {
-        type: Number,
-        default: 0
-    },
+    // Every EXP earned here. Level + progress aren't saved: FromTotal(total) in Utils/Ranking/lvlcalc.js
     total: {
         type: Number,
         default: 0

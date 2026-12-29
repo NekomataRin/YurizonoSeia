@@ -1,0 +1,186 @@
+const { AttachmentBuilder, MessageFlags } = require('discord.js')
+
+const { Stamps, Colors } = require('../../Assets/Achievements/stamps')
+const OmikujiConfig = require('../../Assets/Omikuji/config')
+const Rejected = require('../../Assets/Howgay/rejected')
+const StampBook = require('../../Database/Fun/stamp-book')
+const Level = require('../../Database/Ranking/Leveling')
+const GlobalExp = require('../../Database/Ranking/global-exp')
+const { HowgayUser } = require('../../Database/Fun/howgay')
+const { OmikujiUser } = require('../../Database/Fun/omikuji')
+const QuickMathDb = require('../../Database/Fun/quickmath')
+const Game2048Best = require('../../Database/Fun/game-2048-best')
+const { DbReady } = require('../../Database/connect')
+const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
+const { SeiaEmbed } = require('../../Utils/embed')
+const { IsVi } = require('../../Utils/language')
+const Clock = require('../../Utils/clock')
+const Log = require('../../Utils/logger')
+const { StampImage } = require('../Images/stamp-book')
+
+/*
+Stamp book (/stamp-book): who gets which stamp of Assets/Achievements/stamps.js, and when.
+- Looked at after every command (AfterCommand, Events/interactionCreate/commandrun.js) and level up (msgexp.js), only the stamps that
+  can have changed. The first time, everything the user did before counts at once (`Checked`), nobody starts over
+- Given once and kept: a reset of the leaderboard or the stats never takes a stamp back
+- Stamps a user can't get aren't counted in their total: `Why` = 'exempt' when /how-gay refuses to check them (Assets/Howgay/rejected.js),
+  'over' when it can't be earned anymore (`Limited`) and they don't have it (only known by BookOf: the first look can still give it)
+- A group that doesn't exist on a server isn't in its books at all: /omikuji only belongs to the main server (owner's choice)
+*/
+const WhyNot = { howgay: (UserID) => (Rejected[UserID]) ? 'exempt' : null }
+const OnlyOn = { omikuji: (GuildID) => GuildID === process.env.GUILD_ID }
+const StampsFor = (GuildID, UserID) => Stamps.filter(s => OnlyOn[s.Group]?.(GuildID) ?? true).map(s => ({ ...s, Why: WhyNot[s.Group]?.(UserID) ?? null }))
+
+// Commands that can bring more than the "used n commands" stamps. The global level grows on other servers too, without a message here:
+// looked at after every command (AfterCommand)
+const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'quick-math': ['games'], 'game-2048': ['games'] }
+
+const LastSeasonOf = (doc) => OmikujiConfig.Key.reduce((n, tier) => n + (doc?.Counts?.[tier] || 0), 0)
+
+// What the user did on that server, for the `Of` of every stamp. Only reads what `groups` need
+async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
+    const Need = (group, Read) => (groups.includes(group)) ? Read() : null, Me = { GuildID, UserID }
+    const [Rank, World, Gay, Draws, Scores, Games] = await Promise.all([
+        Need('level', () => Level.findOne(Me).select('-_id total').lean()),
+        Need('global', () => GlobalExp.findOne({ UserID }).select('-_id total').lean()),
+        Need('howgay', () => HowgayUser.findOne(Me).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
+        Need('omikuji', () => OmikujiUser.findOne(Me).select('-_id Cards Counts').lean()),
+        Need('games', () => QuickMathDb.find(Me).select('-_id GameKey Score').lean()),
+        Need('games', () => Game2048Best.find({ guildID: GuildID, userID: UserID }).select('-_id mode tile').lean())
+    ])
+    return {
+        owned: Book?.Stamps ?? {},
+        level: FromTotal(Rank?.total).level,
+        global: GlobalFromTotal(World?.total).level,
+        uses: Book?.Uses || 0,
+        did: Did,
+        day: new Date(Clock.Now() + 7 * 60 * 60 * 1000).toISOString().slice(5, 10),      // UTC+7, like every date typed by the owner
+        cards: Draws?.Cards ?? {},
+        lastSeason: LastSeasonOf(Draws),
+        howgay: {
+            Min: Math.min(Gay?.SingleMin ?? Infinity, Gay?.AverageMin ?? Infinity),
+            Max: Math.max(Gay?.SingleMax ?? -Infinity, Gay?.AverageMax ?? -Infinity),
+            Total: Gay?.Total || 0,
+            Averages: Object.values(Gay?.AverageCounts ?? {}).reduce((n, v) => n + v, 0),
+            Ranges: new Set([...Object.keys(Gay?.SingleCounts ?? {}), ...Object.keys(Gay?.AverageCounts ?? {})]).size,
+            Middle: (Gay?.Average ?? []).some(v => v >= 50 && v < 51),
+            Special: { ...Gay?.SingleSpecial, ...Gay?.AverageSpecial }
+        },
+        math: Object.fromEntries((Scores ?? []).map(d => [d.GameKey, Number(d.Score) || 0])),
+        tiles: Object.fromEntries((Games ?? []).map(d => [d.mode, d.tile || 0]))
+    }
+}
+
+// Changes a book (made when there is none). -> the document before / after it
+async function Write(GuildID, UserID, update, after = false) {
+    const Run = () => StampBook.findOneAndUpdate({ GuildID, UserID }, update, { upsert: true, new: after }).lean()
+    //Made by something else at the same moment: once more is enough
+    return Run().catch(err => { if (err.code !== 11000) throw err; return Run() })
+}
+
+// First look at a user: their old draws of /omikuji were commands too
+async function Start(GuildID, UserID) {
+    const old = LastSeasonOf(await OmikujiUser.findOne({ GuildID, UserID }).select('-_id Counts').lean())
+    await StampBook.updateOne({ GuildID, UserID, Checked: { $ne: true } }, { $set: { Checked: true }, $inc: { Uses: old } }, { upsert: true })
+        .catch(err => { if (err.code !== 11000) throw err })      // checked meanwhile
+    return StampBook.findOne({ GuildID, UserID }).lean()
+}
+
+/*
+Gives the stamps the user reached. -> { New: stamps given right now, First: it was the first look at them }
+groups = what can have changed, own = something they did themselves (only then the first look happens: nobody gets the stamps of their
+whole past because somebody else checked them with /how-gay)
+*/
+async function GiveStamps(GuildID, UserID, groups, { own = true, Book, Did } = {}) {
+    Book ??= await StampBook.findOne({ GuildID, UserID }).lean()
+    const First = own && !Book?.Checked
+    if (First) Book = await Start(GuildID, UserID)
+
+    const Open = StampsFor(GuildID, UserID).filter(s => !s.Why && (First || groups.includes(s.Group)) && !Book?.Stamps?.[s.Key])
+    if (!Open.length) return { New: [], First }
+    const p = await ProgressOf(GuildID, UserID, [...new Set(Open.map(s => s.Group))], Book, Did)
+    const Reached = Open.filter(s => s.Of(p) >= s.Goal)
+    if (!Reached.length) return { New: [], First }
+
+    //Two looks at the same moment: only the one that wrote a stamp first tells the user about it
+    const before = await Write(GuildID, UserID, { $set: Object.fromEntries(Reached.map(s => [`Stamps.${s.Key}`, Clock.Now()])) })
+    return { New: Reached.filter(s => !before?.Stamps?.[s.Key]), First }
+}
+
+// Everything /stamp-book shows: every stamp with At (when it was given, null = not yet) and Now (how far they are)
+async function BookOf(GuildID, UserID) {
+    const Book = await StampBook.findOne({ GuildID, UserID }).lean(), All = StampsFor(GuildID, UserID)
+    const p = await ProgressOf(GuildID, UserID, [...new Set(All.filter(s => !s.Why).map(s => s.Group))], Book)
+    return All.map(s => ({ ...s, At: Book?.Stamps?.[s.Key] ?? null, Now: (s.Why) ? 0 : Math.min(s.Of(p), s.Goal) }))
+        .map(s => (s.Limited && !s.At && s.Now < s.Goal) ? { ...s, Why: 'over' } : s)
+}
+
+// How many people of the server have each stamp: Key -> number
+async function OwnersOf(GuildID) {
+    const Owners = {}
+    for (const { Stamps: Mine } of await StampBook.find({ GuildID }).select('-_id Stamps').lean()) for (const key of Object.keys(Mine ?? {})) Owners[key] = (Owners[key] ?? 0) + 1
+    return Owners
+}
+
+// "▸ **Kim Đan** ★★ · Đạt level 10"
+const StampLine = (s, vi) => {
+    const [name, how] = s[(vi) ? 'vi' : 'en']
+    return `▸ **${name}** ${'★'.repeat(s.Stars)} · ${how}${(s.Secret) ? (vi ? ' (ấn bí mật)' : ' (secret stamp)') : ''}`
+}
+const MaxLines = 12
+function StampLines(New, vi) {
+    const best = [...New].sort((a, b) => b.Stars - a.Stars), more = best.length - MaxLines
+    return best.slice(0, MaxLines).map(s => StampLine(s, vi)).join('\n') + ((more > 0) ? `\n-# ${vi ? `... và ${more} ấn nữa` : `... and ${more} more`}` : '')
+}
+
+// Stamps the user can't be told about right now (Discord only shows private messages under their own command): next time
+const TellLater = (GuildID, UserID, New) => StampBook.updateOne({ GuildID, UserID }, { $addToSet: { Untold: { $each: New.map(s => s.Key) } } })
+
+// "New stamp!" message under a command, only the user sees it (owner's choice, under /stamp-book too: the book itself is public).
+// -> false when it couldn't be shown
+async function Announce(interaction, New, First) {
+    const vi = await IsVi(interaction), best = New.reduce((a, b) => (b.Stars > a.Stars) ? b : a), n = New.length
+    const Embed = SeiaEmbed(interaction, Colors[best.Stars - 1])
+        .setTitle(`<:seiaheh:1244128244664504392> **${vi ? 'Sổ Ấn - Ấn Mới!' : `Stamp Book - New Stamp${(n === 1) ? '' : 's'}!`}**`)
+        .setDescription(`${(First && n > 1)
+            ? (vi ? `Em xem lại những gì Sensei đã làm từ trước tới giờ và đóng luôn **${n}** ấn vào sổ rồi đó:` : `I looked back at everything you did so far and put **${n}** stamps in your book, Sensei:`)
+            : (vi ? `Em vừa đóng **${n}** ấn mới vào sổ của Sensei:` : `I just put **${n}** new stamp${(n === 1) ? '' : 's'} in your book, Sensei:`)}\n${StampLines(New, vi)}\n-# ${vi ? 'Xem cả cuốn sổ bằng `/stamp-book`' : 'See the whole book with `/stamp-book`'}`)
+    const files = []
+    try {
+        const file = 'stamp.png'
+        files.push(new AttachmentBuilder(await StampImage(best), { name: file }))
+        Embed.setThumbnail(`attachment://${file}`)
+    } catch (err) {
+        Log.Error('Stamp picture failed:', err)
+    }
+    //Refused: the command never answered (a form), or took longer than 15 minutes (a game)
+    return interaction.followUp({ embeds: [Embed], files, flags: MessageFlags.Ephemeral }).then(() => true, () => false)
+}
+
+/*
+After every command that worked: counts it, then looks at the stamps it can have brought.
+interaction.Did = what just happened and isn't in the database, set by the command itself (for stamps like "tile 512 within 270 moves"):
+- /omikuji: { Drew: the card }, only when one was really drawn
+- /game-2048: { Game2048: { mode, tile, score, lost, undos, reachedAt } } when the game stops
+- /quick-math (single player): { Math: { Score, Fastest, Left } } (seconds: quickest right answer, least time left at one)
+*/
+async function AfterCommand(interaction) {
+    const { guild, user, commandName } = interaction
+    if (!DbReady()) return
+    const Book = await Write(guild.id, user.id, { $inc: { Uses: 1 } }, true)
+    const { New, First } = await GiveStamps(guild.id, user.id, ['uses', 'global', ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did })
+    const late = Book.Untold ?? [], News = [...New, ...Stamps.filter(s => late.includes(s.Key))]
+    if (News.length) {
+        const told = await Announce(interaction, News, First)
+        if (told && late.length) await StampBook.updateOne({ GuildID: guild.id, UserID: user.id }, { $pull: { Untold: { $in: late } } })
+        if (!told && New.length) await TellLater(guild.id, user.id, New)
+    }
+
+    //The result of /how-gay belongs to the person who was checked: told after a command of their own
+    const target = (commandName === 'how-gay') ? interaction.options.getUser('user') : null
+    if (!target || target.id === user.id || target.bot) return
+    const Theirs = await GiveStamps(guild.id, target.id, ['howgay'], { own: false })
+    if (Theirs.New.length) await TellLater(guild.id, target.id, Theirs.New)
+}
+
+module.exports = { AfterCommand, GiveStamps, TellLater, BookOf, OwnersOf, ProgressOf, StampsFor, StampLine }

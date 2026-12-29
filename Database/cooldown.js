@@ -14,6 +14,7 @@ let cdSchema = new Schema({
     Coinflip: String,
     Dice: String,
     Shiprate: String,
+    StampBook: String,
     //Misc
     CheckAlive: String,
     Pick: String,

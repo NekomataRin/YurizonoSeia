@@ -1,5 +1,5 @@
 const { ContainerBuilder, TextDisplayBuilder, SectionBuilder, ThumbnailBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, FileBuilder, MessageFlags } = require('discord.js')
-const { Cut } = require('./embed')
+const { Cut, FooterIcons: Pictures } = require('./embed')
 
 /*
 Components V2: buttons and menus INSIDE the box of an embed.
@@ -25,6 +25,7 @@ and draws each embed the same way Discord draws a classic one, inside a containe
 - V2 can't draw small inline pictures: the author icon is left out, a small Seia emoji stands for the footer icon
 */
 const MaxText = 4000
+// Which one = the footer picture of the embed (Utils/embed.js), so it also stays the same during a command
 const FooterIcons = ['<:seiaheh:1244128244664504392>', '<:SeiaSip:1244890166116618340>', '<:SeiaPeek:1244890461592621147>', '<:seiaehem:1244128370669650060>', '<:SeiaSmug:1250768503431233616>']
 
 const Text = (content) => new TextDisplayBuilder().setContent(content)
@@ -42,7 +43,7 @@ function Parts(embed) {
         Fields: (e.fields || []).map(f => `**${f.name.replace(/\*\*/g, '')}**\n${f.value}`).join('\n\n'),
         Thumbnail: e.thumbnail?.url,
         Image: e.image?.url,
-        Footer: (Footer) ? `-# ${FooterIcons[Math.floor(Math.random() * FooterIcons.length)]} ${Footer}` : ''
+        Footer: (Footer) ? `-# ${FooterIcons[Math.max(Pictures.indexOf(e.footer?.icon_url), 0) % FooterIcons.length]} ${Footer}` : ''
     }
 }
 

@@ -4,6 +4,7 @@ const wait = require('node:timers/promises').setTimeout
 const { SeiaEmbed } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
 const { PickedBot } = require('../../Utils/target')
+const { FromTotal } = require('../../Utils/Ranking/lvlcalc')
 const Level = require('../../Database/Ranking/Leveling')
 const UserCards = require('../../Database/Ranking/usercards')
 const { MoveGlobalExp } = require('../../Functions/Ranking/global-exp')
@@ -50,10 +51,11 @@ module.exports = {
         const Old = await Level.findOne({ GuildID: interaction.guild.id, UserID: OUser.id }).lean()
         if (!Old) return interaction.editReply({ embeds: [Embed('DarkAqua', vi ? `<:LYG_KeqingDoi:1086190826536849499> | ${OUser} chưa có dữ liệu ranking nào ở server này cả` : `<:LYG_KeqingDoi:1086190826536849499> | ${OUser} has no ranking data on this server`)] })
 
+        const OldLevel = FromTotal(Old.total).level
         const choice = await Confirm(interaction, LangKey,
             Embed('Blurple', vi
-                ? `<:KayokoConfused:1262266983739691138> **Sensei có chắc muốn chuyển dữ liệu không?**\n${Users}\n> Rank (Level \`${Old.level}\`, tổng \`${Old.total}\` EXP, background) + card đã mở khoá của server này + phần EXP toàn cầu kiếm được ở đây\n<:SeiaMenacing:1244890322090201162> **CẢNH BÁO:** Dữ liệu ranking của người dùng mới ở server này sẽ bị thay thế, một khi đã làm là không thể sửa!`
-                : `<:KayokoConfused:1262266983739691138> **Are you sure you want to move the data?**\n${Users}\n> Ranking of this server (Level \`${Old.level}\`, \`${Old.total}\` total EXP, background) + cards unlocked on this server + the global EXP earned here\n<:SeiaMenacing:1244890322090201162> **WARNING:** The new account's ranking data on this server gets replaced, this can't be undone!`),
+                ? `<:KayokoConfused:1262266983739691138> **Sensei có chắc muốn chuyển dữ liệu không?**\n${Users}\n> Rank (Level \`${OldLevel}\`, tổng \`${Old.total}\` EXP, background) + card đã mở khoá của server này + phần EXP toàn cầu kiếm được ở đây\n<:SeiaMenacing:1244890322090201162> **CẢNH BÁO:** Dữ liệu ranking của người dùng mới ở server này sẽ bị thay thế, một khi đã làm là không thể sửa!`
+                : `<:KayokoConfused:1262266983739691138> **Are you sure you want to move the data?**\n${Users}\n> Ranking of this server (Level \`${OldLevel}\`, \`${Old.total}\` total EXP, background) + cards unlocked on this server + the global EXP earned here\n<:SeiaMenacing:1244890322090201162> **WARNING:** The new account's ranking data on this server gets replaced, this can't be undone!`),
             Embed('Blue', vi ? '<:KazusaThumbsup:1245237990108696667> **Đã huỷ bỏ chuyển dữ liệu rồi nhé!**' : '<:KazusaThumbsup:1245237990108696667> **Data transfer cancelled!**'))
         if (!choice) return
 

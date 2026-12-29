@@ -2,6 +2,7 @@ const { ChannelType } = require('discord.js')
 const { Guilds } = require('../../Utils/Ranking/guilds')
 const { CategoryMatches } = require('../../Functions/Ranking/exp-channels')
 const { SyncAllRankRoles, RankRolesOf } = require('../../Functions/Ranking/rank-roles')
+const { SetupLevelRoles } = require('../../Functions/Ranking/level-roles')
 const Log = require('../../Utils/logger')
 
 // Startup report of every ranking server: which categories give EXP, and can Seia manage the ranking roles?
@@ -29,8 +30,10 @@ module.exports = async (client) => {
             else if (!role.editable) Log.Warn(`Ranking (${guild.name}) - Seia can't give the role @${role.name} (needs Manage Roles + her role above it)`)
         }
 
-        //Members already past a milestone get its role now (in the background, the bot doesn't wait for it)
-        SyncAllRankRoles(guild)
+        //Level roles that don't exist yet are made, then members already past a milestone get theirs (in the background, the bot doesn't wait)
+        SetupLevelRoles(guild)
+            .catch(err => Log.Error(`Level roles (${guild.name}):`, err))
+            .then(() => SyncAllRankRoles(guild))
             .then(count => Log.Info(`Ranking roles (${guild.name}) synced: ${count} member(s) got their missing role`))
             .catch(err => Log.Error(`Ranking role sync (${guild.name}) failed:`, err))
     }

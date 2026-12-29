@@ -3,11 +3,36 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v1.14.4 (heh.)
+> v2.0.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
+
+The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.0.0
+
+**`/omikuji`, redone from scratch** (Lazy Gang only, its commands aren't registered on other servers anymore)
+- The world of LazyTale: 52 scenery cards of 13 places + 6 character cards, 14 fortunes, a new slip (one saying + 4 of 8 short verdicts). Each character card 1%, Yukizora Rin 0.7%, the rest shared evenly
+- `/omikuji-stats`: fortunes with the real / set rate, the characters, the collection of all 52 cards. The draws of before are kept as "last season"
+
+**`/stamp-book`** (achievements are back)
+- 92 stamps on Lazy Gang, 72 on All Factor, 1 to 6 stars: server and global levels, commands used, `/quick-math`, `/game-2048`, `/how-gay`, `/omikuji`. 22 of them are secret (18 on All Factor), with a hint
+- A menu opens the details of each section: what Seia says about every stamp, the progress, how many people of the server have it
+- Everything done before counts at the first command after the update. Stamps are kept through resets, and every server has its own book
+- People `/how-gay` never checks see that section behind a ban tape, it isn't counted in their total
+
+**Levels**
+- Server levels: `500 + 30 × level` EXP to the next one (cheaper below level 10), level 100 = 198,070 EXP instead of 1,042,450. Nobody loses a level. Global levels keep their formula
+- Only the total EXP is saved, levels are always computed from it (migration `v9`, backup first)
+- The tiers of `/rank` go up to level 100 (global: 50), level up messages have the colour of the tier
+- Lazy Gang: 25 level roles up to level 100. Seia makes the 13 new ones, names and colours of the 12 old ones change (backup first)
+- **Gift** (migration `v10`, backup first): 3000 EXP for everyone in the database, on every server's board and on the global one. Only this once
+
+**Other**
+- New versions announce themselves in the announcement channels at their first start (X.0.0 and X.Y.0). `/changelog` is only for reading, `send-to` is gone
+- The footer picture stays the same during a command
 
 ## Changelog - v1.14.4
 

@@ -54,6 +54,9 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
         .setTitle(`${emoji} **Minigame - QuickMath**`)
 
     let over = false, ReplyMsg = null, endedAt = null
+    //For the stamps of /stamp-book (Functions/Fun/stamp-book.js AfterCommand)
+    const Did = { Score: 0, Fastest: Infinity, Left: Infinity }
+    interaction.Did = { Math: Did }
     const State = () => ({ Difficulty: OriginalDiff, Level: level, Question: count + 1, Score: score })
     const Best = () => SaveBestScore({ GuildID: interaction.guild.id, UserID: interaction.user.id, GameKey: OfficialKey, Level: level, Score: score, Date: endedAt ??= Clock.Now() })
     //What is left once the result was shown: the best score. No message went through (no internet): the result too, until it's sent.
@@ -178,6 +181,12 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
                     const TimeScore = Math.max((SentAt - QstTime) / 1000, 0).toFixed(2)
                     const scoreadd = AnswerPoints(OriginalDiff, correct, 1 - TimeScore / RunTime, MsgCount).toFixed(1)
                     score = Number((score + Number(scoreadd)).toFixed(1))
+                    Did.Score = score
+                    //First attempts only: the time of the others doesn't start with the question
+                    if (MsgCount === 1) {
+                        Did.Fastest = Math.min(Did.Fastest, Number(TimeScore))
+                        Did.Left = Math.min(Did.Left, RunTime - TimeScore)
+                    }
                     game.Save({ Data: { ...State(), Question: Math.min(count + 2, 20) } })
 
                     await ReplyMsg.edit({

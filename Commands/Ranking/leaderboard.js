@@ -5,7 +5,7 @@ const { GetLanguage } = require('../../Utils/language')
 const { OnCooldown } = require('../../Utils/cooldown')
 const { SendPages, SendRenderedPages } = require('../../Utils/pages')
 const Log = require('../../Utils/logger')
-const { ReqExp, GlobalReqExp } = require('../../Utils/Ranking/lvlcalc')
+const { ReqExp, FromTotal, GlobalReqExp } = require('../../Utils/Ranking/lvlcalc')
 const { LeaderboardPages } = require('../../Functions/Fun/leaderboard')
 const { GlobalRanking } = require('../../Functions/Ranking/global-exp')
 const { RankingImage, PlayersOf } = require('../../Functions/Images/ranking')
@@ -45,7 +45,7 @@ module.exports = {
             ? await GlobalRanking()
             : await Level.find({ GuildID: interaction.guild.id }).sort({ total: -1, ReachedAt: 1, _id: 1 }).lean()
         const Req = (Global) ? GlobalReqExp : ReqExp
-        const Ranked = Users.map((u, i) => ({ ...u, Rank: i + 1 }))
+        const Ranked = Users.map((u, i) => ({ ...u, ...((Global) ? {} : FromTotal(u.total)), Rank: i + 1 }))
 
         const Name = (Global) ? (vi ? 'Bảng Xếp Hạng Toàn Cầu' : 'Global Leaderboard') : (vi ? 'Bảng Xếp Hạng Server' : 'Server Leaderboard')
         const Title = `<:seiaheh:1244128244664504392> **${Name}**${(Global) ? '' : ` - ${interaction.guild.name}`}`

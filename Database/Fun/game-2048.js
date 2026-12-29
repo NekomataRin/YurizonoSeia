@@ -23,6 +23,9 @@ const Game2048Db = new Schema({
         lastSwapped: [[Number]],
         swapCount: Number,
         showOnce: Boolean,
+        // Challenges of /stamp-book: undos used, tile -> move it was first there
+        undos: Number,
+        reachedAt: Schema.Types.Mixed,
         timestamp: String
     }
 })

@@ -35,8 +35,8 @@ function hexagon(ctx, cx, cy, r) {
 }
 
 // osu!-like level badge: dark hexagon, thick border in the colours of the tier, a thin line inside it
-function drawLevel(ctx, cx, cy, r, level) {
-    const tier = LevelTier(level), [top, bottom] = tier.Colors
+function drawLevel(ctx, cx, cy, r, level, global) {
+    const tier = LevelTier(level, global), [top, bottom] = tier.Colors
     const border = ctx.createLinearGradient(0, cy - r, 0, cy + r)
     border.addColorStop(0, top)
     border.addColorStop(1, bottom)
@@ -201,7 +201,7 @@ async function RenderRankCard({ name, avatar = null, icon = null, server = null,
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
     ctx.lineWidth = 2
     ctx.stroke()
-    const tier = drawLevel(ctx, hx, hy, 60, Data.level)
+    const tier = drawLevel(ctx, hx, hy, 60, Data.level, !server)
     P.text(ctx, tier.Name.toUpperCase(), bx, by + bh + 34, { size: 21, color: P.Bright(tier.Colors[0]), weight: 'italic 700' })
     const next = P.Num(Math.max(ReqExp - Data.exp, 0))
     P.text(ctx, vi ? `Còn ${next} EXP nữa lên level ${Data.level + 1}` : `${next} EXP to level ${Data.level + 1}`, bx + bw, by + bh + 34, { size: 20, min: 14, color: '#d3d5e6', align: 'right', maxW: bw - 140 })

@@ -3,7 +3,10 @@ const { Collection, REST, Routes, InteractionContextType } = require('discord.js
 const getAllFiles = require('../Utils/getAllFiles')
 const Log = require('../Utils/logger')
 
-// Commands/<Category>/<name>.js -> { data, execute, autocomplete? }
+// MainOnly: true next to data = the command only exists on the main server (GUILD_ID), the others never see it (/omikuji...)
+const WorksOn = (command, GuildID) => !command.MainOnly || GuildID === process.env.GUILD_ID
+
+// Commands/<Category>/<name>.js -> { data, execute, autocomplete?, MainOnly? }
 function LoadCommands(client) {
     client.commands = new Collection()
 
@@ -24,21 +27,25 @@ function LoadCommands(client) {
     Log.Info(`Loaded ${client.commands.size} Commands`)
 }
 
-// Sends the command list to Discord (global commands, can take a while to show up)
+// Sends the command list to Discord: the MainOnly commands to the main server, the others to every server
 async function RegisterCommands(client) {
     try {
-        const body = client.commands.map(command => command.data.toJSON())
+        const [main, everywhere] = client.commands.partition(command => command.MainOnly)
         const rest = new REST({ version: '10' }).setToken(process.env.TOKEN)
-        const data = await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body })
+        //The main server first: when it fails nothing else is sent and the old list stays. (contexts are only for global commands)
+        const onMain = (process.env.GUILD_ID)
+            ? await rest.put(Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID), { body: main.map(command => ({ ...command.data.toJSON(), contexts: undefined })) })
+            : []
+        const data = [...onMain, ...await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: everywhere.map(command => command.data.toJSON()) })]
         // Command IDs: /help shows clickable commands with them (</name:id>)
         for (const registered of data) {
             const command = client.commands.get(registered.name)
             if (command) command.Id = registered.id
         }
-        Log.Info(`Successfully Registered ${data.length} Commands`)
+        Log.Info(`Successfully Registered ${data.length} Commands (${onMain.length} of them only on the main server)`)
     } catch (err) {
         Log.Error('Cannot register slash commands:', err)
     }
 }
 
-module.exports = { LoadCommands, RegisterCommands }
+module.exports = { LoadCommands, RegisterCommands, WorksOn }
