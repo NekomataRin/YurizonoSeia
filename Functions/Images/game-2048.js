@@ -2,105 +2,90 @@ const { AttachmentBuilder } = require('discord.js')
 
 const P = require('./panels')
 const { TileOf } = require('../../Assets/Game-2048/colors')
-const Modes = require('../Fun/Game-2048/2048-Modes')
+const { Mods, Points, Times } = require('../Fun/Game-2048/2048-Mods')
+const { drawCell, CELL } = require('./tiles-2048')
+const { drawBadge } = require('./mods-2048')
 
 /*
 The picture of /game-2048 (v2.2.0), drawn again after every move: the board on the left, the numbers on the right.
 - same shape as P.SCREEN_W x SCREEN_H but smaller (PC shows it at 50%, a phone at about 1 pixel per pixel): quick to draw + send
-- newest tile = white corners, merged tiles = white frame, swapped tiles = dashed frame: a picture has no animation
+- newest tile = white corners, merged tiles = white frame, swapped tiles = dashed frame: a picture has no animation. The materials of the
+  mods (bomb, ice, stone, hidden) are in tiles-2048.js, the badges of the mods in mods-2048.js
 - hidden board: every cell that isn't shown looks the same, with or without a tile (Game2048.View decides what is shown)
 */
-const W = 1100, H = 700, M = 28, BOARD = H - M * 2, GAP = 12, CELL = (BOARD - GAP * 5) / 4
+const W = 1100, H = 700, M = 28, BOARD = H - M * 2, GAP = 12
 const RX = M + BOARD + 26, RW = W - M - RX
-
-// '#rrggbb' over the dark tile ground
-function Tint(hex, fill) {
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), Mix = (v, dark) => Math.round(dark + (v - dark) * fill)
-    return `rgb(${Mix(r, 14)}, ${Mix(g, 15)}, ${Mix(b, 20)})`
-}
-// A cell with its top right + bottom left corners cut, i = how far inside
-const Shape = (ctx, x, y, i, s = CELL, cut = 22) => P.polygon(ctx, [[x + i, y + i], [x + s - cut - i * 0.4, y + i], [x + s - i, y + cut + i * 0.4], [x + s - i, y + s - i], [x + cut + i * 0.4, y + s - i], [x + i, y + s - cut - i * 0.4]])
-
-function drawCell(ctx, x, y, { value, added, merged, swapped }) {
-    const s = CELL, Fill = (i, color) => { Shape(ctx, x, y, i); ctx.fillStyle = color; ctx.fill() }
-    if (value === 0) return Fill(0, '#12131a')
-    if (value === null) {
-        Fill(0, '#232634')
-        return P.text(ctx, '?', x + s / 2, y + s / 2 + 22, { size: 62, color: '#3f4358', align: 'center', line: 0.01 })
-    }
-    const tile = TileOf(value)
-    Fill(0, tile.Color)
-    if (merged) Fill(6, '#ffffff')
-    Fill((merged) ? 10 : 6, Tint(tile.Color, tile.Fill))
-    if (swapped) {
-        ctx.save()
-        Shape(ctx, x, y, 14)
-        ctx.setLineDash([12, 9])
-        ctx.strokeStyle = '#ffffff'
-        ctx.lineWidth = 4
-        ctx.stroke()
-        ctx.restore()
-    }
-    if (added && !swapped) {
-        ctx.fillStyle = '#ffffff'
-        for (const [cx, cy, d] of [[x + 14, y + 14, 1], [x + s - 14, y + s - 14, -1]]) {
-            P.polygon(ctx, [[cx, cy], [cx + 26 * d, cy], [cx, cy + 26 * d]])
-            ctx.fill()
-        }
-    }
-    const size = [0, 84, 78, 62, 50, 41, 35][String(value).length] ?? 30
-    P.number(ctx, value, x + s / 2, y + s / 2 + size * 0.36, { size, color: P.Bright(tile.Color, 0.4), align: 'center', line: 8 })
-}
+const BOMB = '#ff5a36', ICE = '#9fe6ff'
 
 // Panel with a small label on top and a number under it, note = small green number on the right
 function drawNumber(ctx, x, y, w, h, label, value, { color = '#ffffff', size = 50, frame = null, note = '' } = {}) {
     P.panel(ctx, x, y, w, h, frame, 16)
-    P.text(ctx, label, x + 20, y + 35, { size: 24, color: P.GREY, maxW: w - 40 })
-    const nw = (note) ? P.number(ctx, note, x + w - 18, y + h - 20, { size: 32, min: 20, color: '#5fe08a', align: 'right', maxW: w * 0.4 }) + 14 : 0
-    P.number(ctx, value, x + 20, y + h - 18, { size, min: 20, color, maxW: w - 38 - nw, line: 6 })
+    P.text(ctx, label, x + 20, y + 32, { size: 24, color: P.GREY, maxW: w - 40 })
+    const nw = (note) ? P.number(ctx, note, x + w - 18, y + h - 18, { size: 32, min: 20, color: '#5fe08a', align: 'right', maxW: w * 0.4 }) + 14 : 0
+    P.number(ctx, value, x + 20, y + h - 15, { size, min: 20, color, maxW: w - 38 - nw, line: 6 })
 }
 
-// The last panel: how the game stopped, else the countdowns of the mode, else the undo
+// The last panel: how the game stopped, else the countdowns of the mods, else the undo
 const Ends = {
     saved: { vi: ['ĐÃ LƯU', 'Chơi tiếp lúc nào cũng được'], en: ['SAVED', 'Go on whenever you like'], Color: '#4a9df2' },
-    lost: { vi: ['HẾT NƯỚC ĐI', 'Ván này đã xong'], en: ['NO MOVES LEFT', 'This game is over'], Color: '#ff5a4d' },
+    full: { vi: ['HẾT NƯỚC ĐI', 'Ván này đã xong'], en: ['NO MOVES LEFT', 'This game is over'], Color: '#ff5a4d' },
+    bomb: { vi: ['BÙM!', 'Bom nổ, ván này đã xong'], en: ['BOOM!', 'The bomb went off'], Color: BOMB },
+    time: { vi: ['HẾT GIỜ', 'Ván này đã xong'], en: ['TIME IS UP', 'This game is over'], Color: '#ff5a4d' },
     ended: { vi: ['ĐÃ KẾT THÚC', 'Sensei dừng ván này'], en: ['GAME ENDED', 'You ended this game'], Color: '#ff5a4d' }
 }
-function StatusLines({ turnsIn, swapIn, visible, undo, moves }, vi) {
-    const Moves = (n) => vi ? `${n} nước` : `${n} move${(n === 1) ? '' : 's'}`, lines = []
-    if (turnsIn) lines.push((visible) ? [vi ? 'Bàn cờ ẩn sau' : 'Board hides in', Moves(turnsIn), P.GREY] : [vi ? 'Hiện lại sau' : 'Board is back in', Moves(turnsIn), P.GOLD])
-    if (swapIn) lines.push([vi ? 'Đổi chỗ sau' : 'Tiles swap in', Moves(swapIn), (swapIn === 1) ? '#ff8a5c' : P.GREY])
-    if (!lines.length) lines.push(['Undo', (undo) ? (vi ? 'còn 1 lần' : 'ready') : (moves) ? (vi ? 'đã dùng' : 'used') : (vi ? 'chưa có' : 'not yet'), (undo) ? '#5fe08a' : P.GREY])
+// 83.4s -> "1:24"
+const MinSec = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+function StatusLines(view, vi) {
+    const { turnsIn, visible, undo, moves, clock, fuse, bomb, bonus, ice } = view, Line = (v, e) => (vi) ? v : e, lines = []
+    const InMoves = (n) => Line(`${n} nước`, `${n} move${(n === 1) ? '' : 's'}`), Soon = (n, now = 1) => (n <= now) ? '#ff8a5c' : P.GREY
+    if (clock !== null) lines.push([(bonus) ? Line(`Còn lại (+${bonus}s)`, `Time left (+${bonus}s)`) : Line('Còn lại', 'Time left'), MinSec(clock), (clock < 30000) ? BOMB : P.GOLD])
+    if (bomb) lines.push([(bomb.shown) ? Line('Bom nổ sau', 'It blows in') : Line(`Bom ở ô ${bomb.at}, nổ sau`, `Bomb in cell ${bomb.at}, blows in`), (fuse !== null) ? MinSec(fuse) : InMoves(bomb.left), BOMB])
+    else if (fuse !== null) lines.push([Line('Bom kế tiếp sau', 'Next bomb in'), MinSec(fuse), P.GREY])
+    else if (view.bombIn) lines.push([Line('Bom kế tiếp sau', 'Next bomb in'), InMoves(view.bombIn), Soon(view.bombIn, 2)])
+    if (turnsIn) lines.push((visible) ? [Line('Bàn cờ ẩn sau', 'Board hides in'), InMoves(turnsIn), P.GREY] : [Line('Hiện lại sau', 'Board is back in'), InMoves(turnsIn), P.GOLD])
+    if (view.swapIn) lines.push([Line('Đổi chỗ sau', 'Tiles swap in'), InMoves(view.swapIn), Soon(view.swapIn)])
+    if (view.rotateIn) lines.push([Line('Xoay bàn sau', 'Board turns in'), InMoves(view.rotateIn), Soon(view.rotateIn)])
+    if (view.stoneIn) lines.push([Line('Đá lăn sau', 'Rock rolls in'), InMoves(view.stoneIn), Soon(view.stoneIn)])
+    if (ice) lines.push([(ice.shown) ? Line('Tan băng sau', 'Ice melts in') : Line(`Ô ${ice.at} tan băng sau`, `Cell ${ice.at} melts in`), InMoves(ice.left), ICE])
+    else if (view.freezeIn) lines.push([Line('Đóng băng sau', 'Next ice in'), InMoves(view.freezeIn), Soon(view.freezeIn)])
+    if (lines.length < 5) lines.push(['Undo', (undo) ? Line('còn 1 lần', 'ready') : (view.locked) ? Line('khoá: vừa ra bom', 'locked: new bomb') : (moves) ? Line('đã dùng', 'used') : Line('chưa có', 'not yet'), (undo) ? '#5fe08a' : P.GREY])
     return lines
 }
 
-// Pure renderer. view = Game2048.View(), best = best score of the player in this mode, end = null / 'saved' / 'lost' / 'ended'
+// Pure renderer. view = Game2048.View(), best = best score of the player with these mods (raw), end = null or a key of Ends
 async function RenderGame2048({ view, best = 0, end = null, vi = false }) {
-    const { canvas, ctx } = await P.NewPicture(W, H), mode = Modes[view.mode], End = Ends[end], record = view.score > best && view.score > 0, right = RX + RW
+    const { canvas, ctx } = await P.NewPicture(W, H), End = Ends[end], record = view.score > best && view.score > 0, right = RX + RW
+    const burnt = (view.fuse === null) ? 0 : 1 - view.fuse / (Mods['bomb-true'].Seconds * 1000)
 
     P.panel(ctx, M, M, BOARD, BOARD, End?.Color ?? null, 26)
-    view.cells.forEach((row, r) => row.forEach((cell, c) => drawCell(ctx, M + GAP + c * (CELL + GAP), M + GAP + r * (CELL + GAP), cell)))
+    view.cells.forEach((row, r) => row.forEach((cell, c) => drawCell(ctx, M + GAP + c * (CELL + GAP), M + GAP + r * (CELL + GAP), cell, burnt)))
 
-    const tw = P.number(ctx, '2048', RX, 92, { size: 78, color: P.GOLD, line: 8 })
-    P.text(ctx, mode.name, right, (vi) ? 62 : 80, { size: 34, align: 'right', maxW: RW - tw - 16 })
-    if (vi) P.text(ctx, mode.nameVi, right, 94, { size: 23, color: P.GREY, align: 'right', maxW: RW - tw - 16 })
+    //Title + multiplier, the badges of the mods under it (their names are in the title of the message)
+    const tw = P.number(ctx, '2048', RX, 84, { size: 70, color: P.GOLD, line: 8 }), bw = 84
+    if (view.mods.length) P.number(ctx, Times(view.mods), right, 82, { size: 56, color: '#ff9dfb', align: 'right', maxW: RW - tw - 16, line: 7 })
+    else P.text(ctx, vi ? 'Không mod' : 'No mod', right, 124, { size: 24, color: P.GREY, align: 'right' })
+    view.mods.forEach((mod, i) => drawBadge(ctx, mod, right - (view.mods.length - i) * (bw + 8) + 6, 97, bw))
 
-    drawNumber(ctx, RX, 118, RW, 136, vi ? 'Điểm' : 'Score', P.Num(view.score), { size: 66, note: (view.gained) ? `+${P.Num(view.gained)}` : '' })
-    drawNumber(ctx, RX, 266, RW, 112, (record) ? (vi ? 'Kỷ lục mới!' : 'New best!') : (vi ? 'Kỷ lục' : 'Best'), P.Num(Math.max(best, view.score)), { color: P.GOLD, size: 48, frame: (record) ? P.GOLD : null })
-    const half = (RW - 12) / 2
-    drawNumber(ctx, RX, 390, half, 112, vi ? 'Số nước' : 'Moves', P.Num(view.moves), { size: 44 })
-    drawNumber(ctx, RX + half + 12, 390, half, 112, vi ? 'Ô lớn nhất' : 'Best tile', view.tile ?? '?', { size: 44, color: (view.tile) ? P.Bright(TileOf(view.tile).Color, 0.4) : P.GREY })
+    drawNumber(ctx, RX, 160, RW, 106, vi ? 'Điểm' : 'Score', P.Num(view.points), { size: 58, note: (view.gained) ? `+${P.Num(view.gained)}` : '' })
+    drawNumber(ctx, RX, 276, RW, 88, (record) ? (vi ? 'Kỷ lục mới!' : 'New best!') : (vi ? 'Kỷ lục' : 'Best'), P.Num(Math.max(Points(best, view.mods), view.points)), { color: P.GOLD, size: 40, frame: (record) ? P.GOLD : null })
+    const w = (RW - 12) / 2
+    drawNumber(ctx, RX, 374, w, 88, vi ? 'Số nước' : 'Moves', P.Num(view.moves), { size: 40 })
+    drawNumber(ctx, RX + w + 12, 374, w, 88, vi ? 'Ô lớn nhất' : 'Best tile', view.tile ?? '?', { size: 40, color: (view.tile) ? P.Bright(TileOf(view.tile).Color, 0.4) : P.GREY })
 
-    P.panel(ctx, RX, 514, RW, 112, End?.Color ?? null, 16)
+    const SY = 472, SH = 172
+    P.panel(ctx, RX, SY, RW, SH, End?.Color ?? null, 16)
     if (End) {
         const [title, line] = End[(vi) ? 'vi' : 'en']
-        P.text(ctx, title, RX + RW / 2, 566, { size: 38, color: P.Bright(End.Color, 0.45), align: 'center', maxW: RW - 36, line: 5 })
-        P.text(ctx, line, RX + RW / 2, 602, { size: 24, color: P.GREY, align: 'center', maxW: RW - 36 })
-    } else StatusLines(view, vi).forEach(([label, value, color], i, { length }) => {
-        const y = 580 + (i - (length - 1) / 2) * 42, vw = P.text(ctx, value, right - 20, y, { size: 29, color, align: 'right' })
-        P.text(ctx, label, RX + 20, y, { size: 27, color: P.GREY, maxW: RW - 56 - vw })
-    })
-    P.text(ctx, 'Game 2048  ·  Yurizono Seia', right, 662, { size: 22, color: '#fb8bff', align: 'right' })
+        P.text(ctx, title, RX + RW / 2, SY + 86, { size: 42, color: P.Bright(End.Color, 0.45), align: 'center', maxW: RW - 36, line: 5 })
+        P.text(ctx, line, RX + RW / 2, SY + 126, { size: 25, color: P.GREY, align: 'center', maxW: RW - 36 })
+    } else {
+        const lines = StatusLines(view, vi), step = Math.min(42, (SH - 14) / lines.length), size = Math.min(28, step - 4)
+        lines.forEach(([label, value, color], i) => {
+            const y = SY + SH / 2 + size * 0.36 + (i - (lines.length - 1) / 2) * step, vw = P.text(ctx, value, right - 20, y, { size, color, align: 'right', maxW: RW * 0.62 })
+            P.text(ctx, label, RX + 20, y, { size: size - 1, min: 15, color: P.GREY, maxW: RW - 56 - vw })
+        })
+    }
+    P.text(ctx, 'Game 2048  ·  Yurizono Seia', right, 670, { size: 20, color: '#fb8bff', align: 'right' })
     return canvas.encode('webp', 92)
 }
 

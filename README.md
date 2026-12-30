@@ -3,13 +3,23 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.2.0 (heh.)
+> v2.3.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.3.0
+
+- `/game-2048` has mods, like osu!: 11 of them, 3 at once (4 with Blitz), each with a score multiplier (together they are multiplied): Rotate x1.25, Frozen x1.25, Blitz x1.75, Hidden x2, Gravity x2.25, Twins x2.25, Time Bomb x2.25, Swap x2.5, Stone x2.75, Random Bomb x2.75, True Time Bomb x3.25. Pairs hardly anybody could play don't fit, the card says which. Rules of each one: `/minigames`
+- New setup in 2 steps: saved games first, then the mods of a new game. 10 saved games per server, one per set of mods, so a new game never replaces another one. Blitz and the True Time Bomb run on Discord's clock (stopped while the board is drawn) and can't be saved
+- `/game-2048-top`: one board for every mod together (scores with their multiplier) + one per mod. The option is called `mod` now. Old records and saved games are kept
+- `/stamp-book`: 80 new stamps, 177 in all (152 on All Factor). Game 2048 has its own section (72): tiles 256 to 4096 of every mod, few moves, sets of 3 and 4 mods, 17 secret ones. Only the lowest stamp of a mod is shown, getting it shows the others. "Godspeed" is called "Lean" now. `/quick-math` has 3 per difficulty (the first right answers, 1000 points, a top one between 2000 and 5000, Asian 3000) + 2 for climbing from Lunatic / Hard to Asian in one game. The 5 other characters of `/omikuji` have a stamp too (Lazy Gang), with their own faces, a "?" until you met them
+- `/how-gay-stats`: the old results are counted again, once, from Seia's own messages (they say who was checked and the result): also what was lost when the database started over and what was reset. In the background after the start (about an hour), not for the people `/how-gay` refuses to check
+- `/check-cooldown`: the commands still on cooldown are listed first, the ready ones by category. The commands are clickable, and it says which ones share a cooldown
+- The welcome slips of `/omikuji` are given once per server: a server that gets `/omikuji` one day has its own 20
 
 ## Changelog - v2.2.0
 

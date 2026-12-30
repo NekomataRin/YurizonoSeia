@@ -43,7 +43,7 @@ module.exports = {
             })
         }
 
-        //The welcome slips, once per person: offered under the slip of today, or alone when that one is already drawn
+        //The welcome slips, once per person on every server that has /omikuji: offered under the slip of today, or alone when that one is already drawn
         const { id: GuildID } = interaction.guild, UserID = interaction.user.id
         const Gift = await HasGift(GuildID, UserID).catch(err => { Log.Error('/omikuji: welcome slips not checked:', err); return false })
         const Offer = async (Payload) => {

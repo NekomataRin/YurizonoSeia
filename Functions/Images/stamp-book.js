@@ -9,8 +9,9 @@ const { Top3 } = require('../../Assets/RankCards/tiers')
 
 /*
 The pictures of /stamp-book. All of them have the shape of P.SCREEN_W x SCREEN_H, so they can be read on PC and phone without opening them:
-1. the whole book: 2 pictures, the header + the numbers per star + the short sections, then the long ones. Only the seals, as big as they
-   fit (92 names can't be big enough to read there): in colour = theirs, grey = not yet, "?" = a secret one
+1. the whole book: 3 pictures (Parts), the first with the header + the numbers per star. Only the seals, as big as they
+   fit (their names can't be big enough to read there): in colour = theirs, grey = not yet, "?" = a secret one or a character of
+   /omikuji the user hasn't met (`Face`)
 2. the details (menu under them): PER_PAGE stamps of one section on 2 pictures, 2 per row, with the name, how to get it, what Seia says
    about it (notes.js; a secret one that isn't found yet only gives a hint), how far the user is and how many people of the server have it
 - one stamp that can't be earned anymore (`Why` = 'over'): faint, hatched, with a small tape
@@ -76,7 +77,7 @@ function drawSeal(ctx, x, y, s, stamp, owned) {
     ctx.strokeStyle = (owned) ? 'rgba(16, 14, 22, 0.62)' : '#3d4150'
     ctx.stroke()
     const color = (owned) ? '#15131c' : OFF
-    if (!owned && stamp.Secret) P.text(ctx, '?', x + s / 2, y + s * 0.68, { size: Math.round(s * 0.5), color, align: 'center', line: 0.01 })
+    if (!owned && (stamp.Secret || stamp.Face)) P.text(ctx, '?', x + s / 2, y + s * 0.68, { size: Math.round(s * 0.5), color, align: 'center', line: 0.01 })
     else drawIcon(ctx, stamp.Icon, x + s * 0.17, y + s * 0.17, s * 0.66, color)
     ctx.restore()
 }
@@ -158,7 +159,8 @@ function drawTape(ctx, y, h, n, vi) {
 
 /* ---- The whole book ---- */
 
-const FIRST = 3      // sections under the header (the short ones: Groups), the others are on picture 2
+// Sections of each picture, about as many seals on every one. A section that isn't here gets a picture at the end
+const Parts = [['level', 'global', 'uses'], ['games', 'howgay', 'omikuji'], ['game2048']]
 const BAR_Y = P.HEADER_END + 12, RARITY_Y = BAR_Y + 36, RARITY_H = 98, TITLE_H = 54, SECTION_GAP = 12
 
 // The biggest seals with which all sections fit in a height. -> { cols, seal, step (height of a row), left (height nobody uses) }
@@ -224,10 +226,10 @@ function drawBookHeader(ctx, { name, notes, avatar, stamps, vi }) {
     P.bar(ctx, M, BAR_Y, INNER, 18, (can.length) ? owned.length / can.length : 0, P.GOLD)
 }
 
-// A secret stamp that isn't found yet stays a "?"
-const WithPictures = (list) => Promise.all(list.map(async s => ({ ...s, Picture: (s.Secret && !s.At) ? null : await EmoteOf(s) })))
+// A secret stamp that isn't found yet stays a "?", so does the face of a character they haven't met
+const WithPictures = (list) => Promise.all(list.map(async s => ({ ...s, Picture: ((s.Secret || s.Face) && !s.At) ? null : await EmoteOf(s) })))
 
-// Pure renderer (no Discord, no database; the emotes come from Discord's CDN): stamps = BookOf(). -> the 2 pictures
+// Pure renderer (no Discord, no database; the emotes come from Discord's CDN): stamps = BookOf(). -> its pictures
 async function RenderStampBook({ stamps: Book, name, notes = [], avatar = null, vi = false }) {
     const stamps = await WithPictures(Book), star = await P.LoadCached(AssetFile('star.png')), groups = Groups.filter(g => stamps.some(s => s.Group === g.Key))
     const Draw = async (Content) => {
@@ -236,14 +238,13 @@ async function RenderStampBook({ stamps: Book, name, notes = [], avatar = null, 
         P.drawFooter(ctx, W, H, vi ? 'Sổ Ấn' : 'Stamp Book', vi, M)
         return P.Encode(canvas)
     }
-    return [
-        await Draw(ctx => {
-            drawBookHeader(ctx, { name: P.PlainName(name), notes, avatar, stamps, vi })
-            drawRarity(ctx, stamps, star)
-            drawSections(ctx, stamps, groups.slice(0, FIRST), RARITY_Y + RARITY_H + 14, vi)
-        }),
-        await Draw(ctx => drawSections(ctx, stamps, groups.slice(FIRST), 24, vi))
-    ]
+    const On = (part) => groups.filter(g => part.includes(g.Key)), Pictures = [await Draw(ctx => {
+        drawBookHeader(ctx, { name: P.PlainName(name), notes, avatar, stamps, vi })
+        drawRarity(ctx, stamps, star)
+        drawSections(ctx, stamps, On(Parts[0]), RARITY_Y + RARITY_H + 14, vi)
+    })]
+    for (const part of [...Parts.slice(1), ...groups.filter(g => !Parts.flat().includes(g.Key)).map(g => [g.Key])]) if (On(part).length) Pictures.push(await Draw(ctx => drawSections(ctx, stamps, On(part), 24, vi)))
+    return Pictures
 }
 
 /* ---- The details of one section ---- */
@@ -278,7 +279,7 @@ const StampPages = (list) => (list[0]?.Why === 'exempt') ? [list.slice(0, ON_FIR
 
 function drawTile(ctx, x, y, stamp, owners, star, vi) {
     const lang = (vi) ? 'vi' : 'en', other = (vi) ? 'en' : 'vi', owned = !!stamp.At, hidden = stamp.Secret && !owned, color = P.Bright(Colors[stamp.Stars - 1], 0.45)
-    const [name, how] = (hidden) ? ['???', vi ? 'Ấn bí mật' : 'Secret stamp'] : stamp[lang], tx = x + SEAL + 42, right = x + TILE_W - 22, maxW = right - tx
+    const [name, how] = (hidden) ? ['???', (stamp.After) ? (vi ? 'Chưa mở khoá' : 'Still locked') : (vi ? 'Ấn bí mật' : 'Secret stamp')] : stamp[lang], tx = x + SEAL + 42, right = x + TILE_W - 22, maxW = right - tx
     P.panel(ctx, x, y, TILE_W, TILE_H, (owned) ? color : null, 20)
     drawSeal(ctx, x + 20, y + 18, SEAL, stamp, owned)
     drawStars(ctx, star, stamp.Stars, x + 20 + (SEAL - StarsWidth(star, stamp.Stars, 28)) / 2, y + SEAL + 40, 28, owned)

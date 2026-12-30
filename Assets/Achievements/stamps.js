@@ -1,8 +1,8 @@
 const { Cards } = require('../Omikuji/cards')
 const SpecialCases = require('../Howgay/special-cases')
 const { NormalCases, ChadMax, GayMin } = require('../Howgay/config')
-const { Difficulties } = require('../QuickMath/config')
-const Game2048_Modes = require('../../Functions/Fun/Game-2048/2048-Modes')
+const { Difficulties, MultiList } = require('../QuickMath/config')
+const { Mods: Mods2048, Multi } = require('../../Functions/Fun/Game-2048/2048-Mods')
 const Emotes = require('./emotes')
 const Notes = require('./notes')
 
@@ -15,10 +15,13 @@ The stamps of /stamp-book (achievements, v2.0.0). One entry = one stamp, nothing
 - vi / en: [name, how to get it]. Names: Vietnamese = a word everybody knows, Sino-Vietnamese when there is one (owner: nothing too
   rare), English = its meaning. Levels = the realms of cultivation novels (owner's idea), global levels = the ranks of immortals that come after them.   except the memes, which keep their own name (WYSI, Khi Sensei Thấy Nó, Why Are U Gay, Can You Feel My Heart, Gaydar Uy Tín)
 - Of(p) = how far the user is, Goal = when the stamp is theirs. p = ProgressOf in Functions/Fun/stamp-book.js:
-  { owned (Key of a stamp -> when it was given), level, global (level), uses, cards (Key -> times drawn), lastSeason (draws before v2.0.0), math (difficulty -> best score), tiles (2048 mode ->
-    biggest tile of the best game), day ('01-31', UTC+7), did (what just happened, see AfterCommand: only there right after it), howgay: { Min, Max, Total, Averages (average checks), Ranges (normal
+  { owned (Key of a stamp -> when it was given), level, global (level), uses, cards (Key -> times drawn), lastSeason (draws before v2.0.0), math (difficulty -> best score), mathLevel (difficulty -> level of the best game), games2048 (every set of mods they played: { mode, mods, tile: the
+    biggest tile of the best game }), day ('01-31', UTC+7), did (what just happened, see AfterCommand: only there right after it), howgay: { Min, Max, Total, Averages (average checks), Ranges (normal
     ranges met), Middle (an average result of 50.0000 - 50.9999%), Special (key -> times) } }
 - Secret: name and how stay hidden ("???") until the user has it
+- After: the Key of another stamp; hidden like a secret one until the user has that one (owner: only the lowest stamp of a 2048 mod is shown,
+  getting it shows the others)
+- Face: a character of /omikuji, its picture (their face) stays a "?" until the user met them, like in /omikuji-stats. The name is shown
 - Limited: can't be earned anymore. Those who don't have it see it faint with an "expired" tape, and it isn't counted in their total
 */
 // Same colours as the stars of Iochi Mari's /song-gacha (Arknights: Endfield), 1 star first
@@ -34,7 +37,8 @@ const Groups = [
     { Key: 'uses', Shared: true, vi: 'Dùng lệnh', en: 'Commands', Emote: '<:SeiaPeek:1244890461592621147>' },
     { Key: 'games', Shared: true, vi: 'Minigame', en: 'Minigames', Emote: Emotes['math-asian'] },
     { Key: 'howgay', Shared: true, vi: '/how-gay', en: '/how-gay', Emote: Emotes['howgay-max'] },
-    { Key: 'omikuji', vi: '/omikuji', en: '/omikuji', Emote: '<:LYG_Omikuji:1084322622491344937>' }
+    { Key: 'omikuji', vi: '/omikuji', en: '/omikuji', Emote: '<:LYG_Omikuji:1084322622491344937>' },
+    { Key: 'game2048', Shared: true, vi: 'Game 2048', en: 'Game 2048', Emote: '<:title_2048:1086287514790268939>' }
 ]
 
 const Level = (n, Icon, Stars, vi, en) => ({ Key: `level-${n}`, Group: 'level', Icon, Stars, vi: [vi, `Đạt level ${n}`], en: [en, `Reach level ${n}`], Of: p => p.level, Goal: n })
@@ -73,9 +77,129 @@ const Drawn = (n, Icon, Stars, vi, en) => ({ Key: `omikuji-${n}`, Group: 'omikuj
 const Checks = (n, Icon, Stars, vi, en) => ({ Key: `howgay-${n}`, Group: 'howgay', Icon, Stars, vi: [vi, `Được kiểm tra ${n} lần`], en: [en, `Checked ${n} times`], Of: p => p.howgay.Total, Goal: n })
 const Averages = (n, Icon, Stars, vi, en) => ({ Key: `howgay-average-${n}`, Group: 'howgay', Icon, Stars, vi: [vi, `${n} lần kiểu trung bình`], en: [en, `${n} average checks`], Of: p => p.howgay.Averages, Goal: n })
 
+// Meeting one character of /omikuji
+const Meet = (key, Key, Icon, Stars, vi, en) => {
+    const card = Characters.find(c => c.Key === key)
+    return { Key, Group: 'omikuji', Icon, Stars, Face: true, vi: [vi, `Gặp ${card.Name}`], en: [en, `Draw ${card.Name}`], Of: p => Met(p, [card]), Goal: 1 }
+}
+
 // Numbers of a game that just ended (interaction.Did), {} when none did
-const Of2048 = (p) => p.did.Game2048 ?? {}, OfMath = (p) => p.did.Math ?? {}
+const Done2048 = (p, Test) => (p.did.Game2048 ?? []).some(Test) ? 1 : 0, OfMath = (p) => p.did.Math ?? {}
 const Has727 = (score) => String(score ?? '').replace(/\D/g, '').includes('727')
+
+/*
+/game-2048, its own section (v2.3.0, owner's idea). A game with several mods counts for the stamps of each of them; the stamps of Anomaly
+want Hidden + Swap. Highest tiles = owner's: no mod 8192, Hidden + Rotate + Time Bomb 4096, the others 2048.
+"Few moves" = moves made until that tile was there, an undone one counts too (an undo gives another new tile), only without mods
+*/
+const Tile = (p, Test) => Math.max(0, ...p.games2048.filter(Test).map(g => g.tile)), With = (...mods) => g => mods.every(m => g.mods.includes(m)), Plain = g => g.mode === 'default'
+const Tile2048 = (Key, tile, Icon, Stars, vi, en, Test, how, more = {}) => ({ Key, Group: 'game2048', Icon, Stars, vi: [vi, `${how[0]}ô ${tile}`], en: [en, `${how[1]}tile ${tile}`], Of: p => Tile(p, Test), Goal: tile, ...more })
+const Any2048 = (Key, tile, Icon, Stars, vi, en, more) => Tile2048(Key, tile, Icon, Stars, vi, en, () => true, ['/game-2048: ', '/game-2048: '], more)
+const Mod2048 = (mod, tile, Icon, Stars, vi, en, Key = `2048-${mod}-${tile}`) => Tile2048(Key, tile, Icon, Stars, vi, en, With(mod), [`Mod ${Mods2048[mod].nameVi}: `, `${Mods2048[mod].name}: `], (tile > 256) ? { After: `2048-${mod}-256` } : {})
+const Both2048 = (tile, Icon, Stars, vi, en, Key = `2048-anomaly-${tile}`, more) => Tile2048(Key, tile, Icon, Stars, vi, en, With('hidden', 'swap'), ['Bàn cờ ẩn + Đổi chỗ: ', 'Hidden + Swap: '], more)
+const Few2048 = (Key, tile, max, Icon, Stars, vi, en, After) => ({ After, Key, Group: 'game2048', Icon, Stars, vi: [vi, `Không mod: ô ${tile} trong ${max} nước`], en: [en, `No mod: tile ${tile} within ${max} moves`], Of: p => Done2048(p, g => Plain(g) && g.spentAt?.[tile] <= max), Goal: 1 })
+//The 4 modes from before the mods: normal, Hidden, Swap, both (Anomaly)
+const Old2048 = ['default', 'hidden', 'swap', 'anomaly']
+const All2048 = (Key, tile, Icon, Stars, vi, en, After) => ({ After, Key, Group: 'game2048', Icon, Stars, vi: [vi, `Ô ${tile} ở 4 chế độ gốc`], en: [en, `Tile ${tile} in the 4 old modes`], Of: p => Old2048.filter(m => Tile(p, g => g.mode === m) >= tile).length, Goal: Old2048.length })
+const Combo2048 = (Key, Icon, Stars, vi, en, Test, how, more) => Tile2048(Key, 1024, Icon, Stars, vi, en, Test, how, more)
+// Hidden ones with a condition: Test = a game of Did.Game2048 (feats = Feat() of Game-2048.js)
+const Feat2048 = (name, Icon, Stars, vi, en, howVi, howEn, Test) => ({ Key: `2048-feat-${name}`, Group: 'game2048', Icon, Stars, Secret: true, vi: [vi, howVi], en: [en, howEn], Of: p => Done2048(p, Test), Goal: 1 })
+const Stamps2048 = [
+    Any2048('2048-512', 512, 'cubeforce', 2, 'Tụ Hợp', 'Coming Together'),
+    Any2048('2048-1024', 1024, 'cube', 3, 'Dung Hợp', 'Fusion'),
+    Any2048('2048-tile', 2048, 'cubes', 4, 'Hợp Nhất', 'Merged as One'),
+    Any2048('2048-4096', 4096, 'rocket', 6, 'Siêu Việt', 'Beyond', { After: '2048-tile' }),
+    Tile2048('2048-default-8192', 8192, 'trophy', 6, 'Thần Thoại', 'Myth', Plain, ['Không mod: ', 'No mod: '], { After: '2048-tile' }),
+    //About half of the games that get there need no more (simulated)
+    Few2048('2048-fast', 512, 270, 'fast-arrow', 4, 'Tinh Gọn', 'Lean'),
+    Few2048('2048-lean-1024', 1024, 520, 'trail', 4, 'Tối Giản', 'Minimalist', '2048-fast'),
+    Few2048('2048-lean-2048', 2048, 1000, 'bullseye', 5, 'Tối Ưu', 'Optimal', '2048-fast'),
+    { Key: '2048-noundo', Group: 'game2048', Icon: 'return-arrow', Stars: 4, vi: ['Bất Hối', 'Ô 1024 không dùng Undo'], en: ['No Regrets', 'Tile 1024 without Undo'], Of: p => Done2048(p, g => g.tile >= 1024 && g.undos === 0), Goal: 1 },
+    All2048('2048-modes', 256, 'divided-square', 3, 'Tứ Tượng', 'Four Symbols'),
+    All2048('2048-modes-1024', 1024, 'octogonal-eye', 6, 'Bát Quái', 'Eight Trigrams', '2048-modes'),
+
+    Mod2048('hidden', 256, 'dead-eye', 2, 'Bịt Mắt Bắt Dê', 'Blind Man\'s Buff'),
+    Mod2048('hidden', 512, 'blindfold', 5, 'Tâm Nhãn', 'Mind\'s Eye', '2048-hidden'),
+    Mod2048('hidden', 1024, 'third-eye', 6, 'Tuệ Nhãn', 'Eye of Wisdom'),
+    Mod2048('hidden', 2048, 'eyeball', 6, 'Thiên Nhãn', 'Heaven\'s Eye'),
+    Mod2048('hidden', 4096, 'all-seeing-eye', 6, 'Thần Nhãn', 'Divine Eye'),
+    Mod2048('swap', 256, 'card-pick', 2, 'Tráo Bài', 'Card Trick'),
+    Mod2048('swap', 512, 'clockwise-rotation', 4, 'Biến Hóa', 'Shifting Ground', '2048-swap'),
+    Mod2048('swap', 1024, 'juggler', 5, 'Ứng Biến', 'Quick to Adapt'),
+    Mod2048('swap', 2048, 'card-random', 6, 'Thiên Biến Vạn Hóa', 'Ever-Changing'),
+    Both2048(512, 'lightning-storm', 6, 'Nghịch Thiên', 'Against Heaven', '2048-anomaly'),
+    Both2048(1024, 'sparkles', 6, 'Kỳ Tích', 'Miracle', undefined, { After: '2048-anomaly' }),
+    Both2048(2048, 'dragon-head', 6, 'Siêu Phàm', 'Superhuman', undefined, { After: '2048-anomaly' }),
+    Mod2048('rotate', 256, 'spinning-top', 1, 'Chóng Mặt', 'Dizzy'),
+    Mod2048('rotate', 1024, 'anticlockwise-rotation', 3, 'Xoay Chuyển', 'Turning Point'),
+    Mod2048('rotate', 2048, 'spinning-blades', 4, 'Càn Khôn', 'Heaven and Earth'),
+    Mod2048('rotate', 4096, 'star-cycle', 6, 'Luân Hồi', 'Reincarnation'),
+    Mod2048('frozen', 256, 'snowman', 1, 'Rét Run', 'Shivering'),
+    Mod2048('frozen', 1024, 'snowflake-2', 4, 'Phá Băng', 'Icebreaker'),
+    Mod2048('frozen', 2048, 'snowflake-1', 5, 'Băng Tâm', 'Heart of Ice'),
+    Mod2048('blitz', 256, 'running-ninja', 1, 'Khởi Động', 'Warm-Up'),
+    Mod2048('blitz', 1024, 'stopwatch', 4, 'Tốc Chiến', 'Swift Battle'),
+    Mod2048('blitz', 2048, 'running-shoe', 6, 'Tốc Thắng', 'Swift Victory'),
+    Mod2048('gravity', 256, 'falling-leaf', 2, 'Rơi Tự Do', 'Free Fall'),
+    Mod2048('gravity', 1024, 'falling', 5, 'Khinh Công', 'Light Steps'),
+    Mod2048('gravity', 2048, 'fluffy-wing', 6, 'Phi Thiên', 'Flying to Heaven'),
+    Mod2048('twins', 256, 'two-coins', 2, 'Có Đôi Có Cặp', 'Two by Two'),
+    Mod2048('twins', 1024, 'two-shadows', 5, 'Song Toàn', 'Both at Once'),
+    Mod2048('twins', 2048, 'double-dragon', 6, 'Vô Song', 'Peerless'),
+    Mod2048('stone', 256, 'falling-boulder', 2, 'Vấp Đá', 'Stumbling Block'),
+    Mod2048('stone', 1024, 'rock', 5, 'Bàn Thạch', 'Solid as Rock'),
+    Mod2048('stone', 2048, 'stone-stack', 6, 'Ngu Công', 'Moving Mountains'),
+    Mod2048('bomb', 256, 'fire-bomb', 2, 'Châm Ngòi', 'Lighting the Fuse'),
+    Mod2048('bomb', 1024, 'time-bomb', 5, 'Gỡ Bom', 'Bomb Disposal'),
+    Mod2048('bomb', 2048, 'detonator', 6, 'Thập Tử Nhất Sinh', 'Narrow Escape'),
+    Mod2048('bomb', 4096, 'burning-skull', 6, 'Bất Tử', 'Immortal'),
+    Mod2048('bomb-random', 256, 'land-mine', 3, 'Bãi Mìn', 'Minefield'),
+    Mod2048('bomb-random', 1024, 'minefield', 6, 'Dò Mìn', 'Minesweeper'),
+    Mod2048('bomb-random', 2048, 'clover', 6, 'Phúc Lớn Mạng Lớn', 'Blessed Life'),
+    Mod2048('bomb-true', 256, 'cuckoo-clock', 2, 'Tích Tắc', 'Tick Tock'),
+    Mod2048('bomb-true', 1024, 'sands-of-time', 5, 'Đếm Ngược', 'Countdown'),
+    Mod2048('bomb-true', 2048, 'time-dynamite', 6, 'Chạy Đua Tử Thần', 'Racing Death'),
+    //Sets of mods (owner's idea), Blitz counts as one of them
+    Combo2048('2048-combo-3', 'triple-claws', 5, 'Ba Đầu Sáu Tay', 'Three Heads, Six Arms', g => g.mods.length === 3 && !g.mods.includes('blitz'), ['3 mod, không Blitz: ', '3 mods, no Blitz: ']),
+    Combo2048('2048-combo-blitz-3', 'three-burning-balls', 5, 'Hỏa Tốc', 'Express', g => g.mods.length >= 3 && g.mods.includes('blitz'), ['Blitz + 2 mod: ', 'Blitz + 2 mods: ']),
+    Combo2048('2048-combo-blitz-4', 'surrounded-shield', 6, 'Tứ Bề Thọ Địch', 'Surrounded', g => g.mods.length === 4 && g.mods.includes('blitz'), ['Blitz + 3 mod: ', 'Blitz + 3 mods: '], { After: '2048-combo-blitz-3' }),
+    //One per mod, then the ones for every game
+    Feat2048('rotate', 'pendulum-swing', 3, 'Xoay Đúng Lúc', 'Right on the Turn', 'Lên ô 256+ đúng nước bàn cờ xoay', 'New tile 256+ as the board turns', g => g.feats?.turnUp),
+    Feat2048('frozen', 'ice-bomb', 3, 'Két Sắt Đông Lạnh', 'Frozen Assets', 'Ô 512 trở lên bị đóng băng', 'A tile of 512 or more freezes', g => g.feats?.iceBig),
+    Feat2048('blitz', 'extra-time', 5, 'Phút 89', 'The 89th Minute', 'Blitz: lên bậc khi còn 5 giây', 'Blitz: a new tile with 5s left', g => g.feats?.buzzer),
+    Feat2048('hidden', 'on-target', 3, 'Nhắm Mắt Cũng Trúng', 'With My Eyes Shut', 'Ra ô 512 lúc bàn cờ đang ẩn', 'Tile 512 while the board is hidden', g => g.feats?.blind),
+    Feat2048('gravity', 'falling-rocks', 2, 'Tuyết Lở', 'Avalanche', 'Trọng lực: gộp 4 cặp một nước', 'Gravity: 4 pairs in one move', g => g.feats?.avalanche),
+    Feat2048('twins', 'double-fish', 2, 'Song Hỷ Lâm Môn', 'Double Happiness', 'Song sinh: mọc hai ô 4 một lúc', 'Twins: two new 4s at once', g => g.feats?.twoFours),
+    Feat2048('swap', 'lucky-fisherman', 3, 'Đổi Đời', 'Change of Fortune', 'Ô lớn nhất (512+) bị đổi chỗ', 'The biggest tile (512+) is swapped', g => g.feats?.swapBig),
+    Feat2048('stone', 'stone-path', 2, 'Đá Cản Địa', 'In the Way', 'Thua khi đá nằm giữa bàn cờ', 'Lose with the rock in the middle', g => g.feats?.stoneMiddle),
+    Feat2048('bomb', 'bomber', 4, 'Chuyên Gia Gỡ Bom', 'Bomb Squad', 'Bom hẹn giờ: gỡ 50 quả một ván', 'Time Bomb: 50 defused in a game', g => g.mods.includes('bomb') && g.defused >= 50),
+    Feat2048('bomb-random', 'heart-drop', 4, 'Thót Tim', 'Heart Stopper', 'Bom ngẫu nhiên: gỡ quả ở ô 64', 'Random Bomb: defuse a tile 64', g => g.feats?.bomb64),
+    Feat2048('bomb-true', 'hand-wing', 3, 'Nhanh Tay Lẹ Mắt', 'Quick Hands', 'Bom giờ thật: gỡ trong 1 giây', 'True Time Bomb: defused in 1s', g => g.feats?.fast),
+    Feat2048('last-turn', 'dynamite', 4, 'Suýt Thì Bùm', 'Almost Boom', 'Gỡ bom đúng nước cuối cùng', 'Defuse a bomb with its last move', g => g.feats?.lastTurn),
+    Feat2048('rookie', 'rolling-bomb', 2, 'Lính Mới', 'Rookie', 'Nổ ngay quả bom đầu tiên', 'Blown up by the very first bomb', g => g.lost === 'bomb' && g.defused === 0),
+    Feat2048('chain', 'triple-yin', 3, 'Liên Hoàn', 'Chain Reaction', 'Gộp 5 cặp một nước (trừ Song sinh)', '5 pairs in one move (not Twins)', g => g.feats?.chain),
+    Feat2048('greedy', 'chewed-skull', 2, 'Tham Thì Thâm', 'Too Greedy', 'Chơi 4 mod, thua trước ô 64', '4 mods, lost before tile 64', g => g.mods.length === 4 && g.lost && g.tile < 64),
+    Feat2048('gamble', 'perspective-dice-two', 5, 'Liều Ăn Nhiều', 'High Stakes', 'Ra ô 512 với hệ số từ x10', 'Tile 512 with x10 or more', g => g.tile >= 512 && Multi(g.mods) >= 10),
+    //Only when the board is full: a bomb or the clock would make it too easy
+    { Key: '2048-lost', Group: 'game2048', Icon: 'skull-crack', Stars: 2, Secret: true, vi: ['Thảm Bại', 'Hết nước đi trước ô 64'], en: ['Crushing Defeat', 'No moves left before tile 64'], Of: p => Done2048(p, g => g.lost === 'full' && g.tile < 64), Goal: 1 }
+]
+
+/*
+/quick-math: one stamp per difficulty, so everybody sees they're there (owner's idea): the points of about 10 right answers.
+Then 1000 points on each of them: the harder it is the fewer answers that takes (Easy 62, Asian 13), then the top one: owner's limits are 3000
+on Asian and 5000 anywhere, the others are set so that a harder one needs fewer right answers (88, 76, 62, 52, 43, 31, 23). "Climb" = the
+difficulty goes up at level 4, 6, 8... of a game: Asian comes at level 8 from Lunatic, 10 from Hard (20 questions per level)
+*/
+const MathOn = (d, Icon, Stars, vi, en, Key = `math-${d}`, Goal = 60 * MultiList[Difficulties.indexOf(d)]) => {
+    const key = d[0].toUpperCase() + d.slice(1)
+    return { Key, Group: 'games', Icon, Stars, vi: [vi, `/quick-math ${key}: ${Goal} điểm`], en: [en, `/quick-math ${key}: ${Goal} points`], Of: p => p.math[key] ?? 0, Goal }
+}
+const Math1000 = (d, Icon, Stars, vi, en) => MathOn(d, Icon, Stars, vi, en, `math-${d}-1000`, 1000)
+const MathTop = (d, Goal, Icon, Stars, vi, en) => MathOn(d, Icon, Stars, vi, en, `math-${d}-top`, Goal)
+const ClimbFrom = (d, Icon, Stars, vi, en) => {
+    const key = d[0].toUpperCase() + d.slice(1), Goal = 2 * (Difficulties.length - Difficulties.indexOf(d))
+    return { Key: `math-climb-${d}`, Group: 'games', Icon, Stars, vi: [vi, `Từ ${key} tới Asian (level ${Goal})`], en: [en, `From ${key} to Asian (level ${Goal})`], Of: p => p.mathLevel[key] ?? 0, Goal }
+}
 
 const Stamps = [
     Level(1, 'meditation', 1, 'Luyện Khí', 'Qi Refining'),
@@ -109,30 +233,36 @@ const Stamps = [
     Uses(5000, 'nested-hearts', 6, 'Tri Kỷ', 'Soulmate'),
     Uses(10000, 'old-king', 6, 'Vạn Niên', 'Ten Thousand Years'),
 
+    MathOn('easy', 'sprout', 1, 'Nhập Môn', 'First Lesson'),
+    MathOn('normal', 'pencil', 1, 'Thuần Thục', 'Well Practised'),
+    MathOn('hard', 'open-book', 2, 'Tinh Thông', 'Well Versed'),
+    MathOn('lunatic', 'evil-moon', 3, 'Nhập Ma', 'Possessed'),
+    MathOn('extra', 'spell-book', 3, 'Ngoại Hạng', 'Extra Class'),
+    MathOn('phantasm', 'magic-portal', 4, 'Ảo Mộng', 'Phantasm'),
+    MathOn('asian', 'school-bag', 4, 'Con Nhà Người Ta', 'The Kid Next Door', 'math-asian-first'),
+    Math1000('easy', 'compass', 2, 'Lão Luyện', 'Seasoned'),
+    Math1000('normal', 'pencil-ruler', 2, 'Thông Thạo', 'Fluent'),
+    Math1000('hard', 'laurels', 3, 'Xuất Chúng', 'Outstanding'),
+    Math1000('lunatic', 'dragon-spiral', 3, 'Đại Ma Đầu', 'Archfiend'),
+    Math1000('extra', 'medal', 4, 'Phi Thường', 'Extraordinary'),
+    Math1000('phantasm', 'infinity', 4, 'Ảo Diệu', 'Marvellous'),
+    { Key: 'math-asian', Group: 'games', Icon: 'brainstorm', Stars: 4, vi: ['Thần Toán', '1000 điểm ở độ khó Asian'], en: ['Divine Calculation', '1000 points on Asian'], Of: p => p.math.Asian ?? 0, Goal: 1000 },
+    MathTop('easy', 2000, 'podium', 3, 'Vô Địch Thiên Hạ', 'Unbeaten Under Heaven'),
+    MathTop('normal', 3000, 'upgrade', 4, 'Bách Chiến Bách Thắng', 'A Hundred Victories'),
+    MathTop('hard', 4000, 'brain', 4, 'Kỳ Tài', 'Prodigy'),
+    MathTop('lunatic', 5000, 'moon', 5, 'Phong Thần', 'Deified'),
+    MathTop('extra', 5000, 'burning-book', 5, 'Siêu Nhiên', 'Supernatural'),
+    MathTop('phantasm', 4000, 'portal', 6, 'Bất Khả Thi', 'Impossible'),
+    MathTop('asian', 3000, 'bowl-of-rice', 6, 'Máy Tính Chạy Bằng Cơm', 'Rice-Powered Calculator'),
     { Key: 'math-100', Group: 'games', Icon: 'calculator', Stars: 2, vi: ['Tính Nhẩm', '/quick-math 100 điểm'], en: ['Mental Math', '/quick-math: 100 points'], Of: p => Math.max(0, ...Object.values(p.math)), Goal: 100 },
     { Key: 'math-all', Group: 'games', Icon: 'graduate-cap', Stars: 3, vi: ['Toàn Tài', `Có điểm ở cả ${Difficulties.length} độ khó`], en: ['All-Rounder', `Score on all ${Difficulties.length} difficulties`], Of: p => Object.values(p.math).filter(n => n > 0).length, Goal: Difficulties.length },
-    { Key: 'math-asian', Group: 'games', Icon: 'brainstorm', Stars: 4, vi: ['Thần Toán', '1000 điểm ở độ khó Asian'], en: ['Divine Calculation', '1000 points on Asian'], Of: p => p.math.Asian ?? 0, Goal: 1000 },
-    { Key: '2048-512', Group: 'games', Icon: 'cubeforce', Stars: 2, vi: ['Tụ Hợp', '/game-2048 ra ô 512'], en: ['Coming Together', '/game-2048: tile 512'], Of: p => Math.max(0, ...Object.values(p.tiles)), Goal: 512 },
-    { Key: '2048-1024', Group: 'games', Icon: 'cube', Stars: 3, vi: ['Dung Hợp', '/game-2048 ra ô 1024'], en: ['Fusion', '/game-2048: tile 1024'], Of: p => Math.max(0, ...Object.values(p.tiles)), Goal: 1024 },
-    { Key: '2048-tile', Group: 'games', Icon: 'cubes', Stars: 4, vi: ['Hợp Nhất', '/game-2048 ra ô 2048'], en: ['Merged as One', '/game-2048: tile 2048'], Of: p => Math.max(0, ...Object.values(p.tiles)), Goal: 2048 },
-    { Key: '2048-hidden', Group: 'games', Icon: 'blindfold', Stars: 5, vi: ['Tâm Nhãn', 'Ra ô 512 khi bàn cờ ẩn'], en: ['Mind\'s Eye', 'Tile 512, hidden board'], Of: p => Math.max(p.tiles.hidden ?? 0, p.tiles.anomaly ?? 0), Goal: 512 },
-    { Key: '2048-4096', Group: 'games', Icon: 'rocket', Stars: 6, vi: ['Siêu Việt', '/game-2048 ra ô 4096'], en: ['Beyond', '/game-2048: tile 4096'], Of: p => Math.max(0, ...Object.values(p.tiles)), Goal: 4096 },
-    // Challenges: 512 usually takes about 290 moves, 270 only a good game (simulated)
-    { Key: '2048-modes', Group: 'games', Icon: 'divided-square', Stars: 3, vi: ['Tứ Tượng', `Ô 256 ở cả ${Object.keys(Game2048_Modes).length} chế độ`], en: ['Four Symbols', `Tile 256 in all ${Object.keys(Game2048_Modes).length} modes`], Of: p => Object.keys(Game2048_Modes).filter(m => p.tiles[m] >= 256).length, Goal: Object.keys(Game2048_Modes).length },
-    { Key: '2048-fast', Group: 'games', Icon: 'fast-arrow', Stars: 4, vi: ['Thần Tốc', 'Ô 512 trong 270 bước'], en: ['Godspeed', 'Tile 512 within 270 moves'], Of: p => (Of2048(p).reachedAt?.[512] <= 270) ? 1 : 0, Goal: 1 },
-    { Key: '2048-noundo', Group: 'games', Icon: 'return-arrow', Stars: 4, vi: ['Bất Hối', 'Ô 1024 không dùng Undo'], en: ['No Regrets', 'Tile 1024 without Undo'], Of: p => (Of2048(p).tile >= 1024 && Of2048(p).undos === 0) ? 1 : 0, Goal: 1 },
-    { Key: '2048-swap', Group: 'games', Icon: 'clockwise-rotation', Stars: 4, vi: ['Biến Hóa', 'Ô 512 ở chế độ Swap'], en: ['Shifting Ground', 'Tile 512 in Swap mode'], Of: p => p.tiles.swap ?? 0, Goal: 512 },
-    { Key: '2048-anomaly', Group: 'games', Icon: 'lightning-storm', Stars: 6, vi: ['Nghịch Thiên', 'Ô 512 ở chế độ Anomaly'], en: ['Against Heaven', 'Tile 512 in Anomaly'], Of: p => p.tiles.anomaly ?? 0, Goal: 512 },
-    // Between the 512 and the 2048 of each mode (owner's wish), 2048 stays the last one of these 3
-    ...[['hidden', 'third-eye', 6, 'Tuệ Nhãn', 'Eye of Wisdom'], ['swap', 'juggler', 5, 'Ứng Biến', 'Quick to Adapt'], ['anomaly', 'sparkles', 6, 'Kỳ Tích', 'Miracle']]
-        .map(([mode, Icon, Stars, vi, en]) => ({ Key: `2048-${mode}-1024`, Group: 'games', Icon, Stars, vi: [vi, `Ô 1024 ở chế độ ${Game2048_Modes[mode].name}`], en: [en, `Tile 1024 in ${Game2048_Modes[mode].name} mode`], Of: p => p.tiles[mode] ?? 0, Goal: 1024 })),
-    { Key: '2048-modes-1024', Group: 'games', Icon: 'octogonal-eye', Stars: 6, vi: ['Bát Quái', `Ô 1024 ở cả ${Object.keys(Game2048_Modes).length} chế độ`], en: ['Eight Trigrams', `Tile 1024 in all ${Object.keys(Game2048_Modes).length} modes`], Of: p => Object.keys(Game2048_Modes).filter(m => p.tiles[m] >= 1024).length, Goal: Object.keys(Game2048_Modes).length },
-    ...[['default', 8192, 'trophy', 'Thần Thoại', 'Myth', 'thường'], ['hidden', 2048, 'eyeball', 'Thiên Nhãn', 'Heaven\'s Eye'], ['swap', 2048, 'card-random', 'Thiên Biến Vạn Hóa', 'Ever-Changing'], ['anomaly', 2048, 'dragon-head', 'Siêu Phàm', 'Superhuman']]
-        .map(([mode, tile, Icon, vi, en, Name = Game2048_Modes[mode].name]) => ({ Key: `2048-${mode}-${tile}`, Group: 'games', Icon, Stars: 6, Secret: true, vi: [vi, `Ô ${tile} ở chế độ ${Name}`], en: [en, `Tile ${tile} in ${Game2048_Modes[mode].name} mode`], Of: p => p.tiles[mode] ?? 0, Goal: tile })),
-    { Key: '2048-lost', Group: 'games', Icon: 'skull-crack', Stars: 2, Secret: true, vi: ['Thảm Bại', '2048: thua trước ô 64'], en: ['Crushing Defeat', '2048: lose before tile 64'], Of: p => (Of2048(p).lost && Of2048(p).tile < 64) ? 1 : 0, Goal: 1 },
+    ClimbFrom('lunatic', 'ladder', 5, 'Vượt Cấp', 'Skipping Grades'),
+    ClimbFrom('hard', 'salmon', 6, 'Vượt Vũ Môn', 'Leaping the Dragon Gate'),
     { Key: 'math-fast', Group: 'games', Icon: 'supersonic-arrow', Stars: 4, Secret: true, vi: ['Chớp Nhoáng', 'Trả lời đúng trong 2 giây'], en: ['In a Flash', 'Right answer within 2s'], Of: p => (OfMath(p).Fastest <= 2) ? 1 : 0, Goal: 1 },
     { Key: 'math-close', Group: 'games', Icon: 'alarm-clock', Stars: 4, Secret: true, vi: ['Ngàn Cân Treo Sợi Tóc', 'Trả lời khi còn dưới 0.5s'], en: ['By a Hair', 'Right with under 0.5s left'], Of: p => (OfMath(p).Left < 0.5) ? 1 : 0, Goal: 1 },
-    { Key: 'game-727', Group: 'games', Icon: 'seven-pointed-star', Stars: 5, Secret: true, vi: ['Khi Sensei Thấy Nó', 'Hết ván, điểm có số 727'], en: ['When You See It', 'End a game with 727 in it'], Of: p => ((Of2048(p).over && Has727(Of2048(p).score)) || Has727(OfMath(p).Score)) ? 1 : 0, Goal: 1 },
+    { Key: 'game-727', Group: 'games', Icon: 'seven-pointed-star', Stars: 5, Secret: true, vi: ['Khi Sensei Thấy Nó', 'Hết ván, điểm có số 727'], en: ['When You See It', 'End a game with 727 in it'], Of: p => (Done2048(p, g => g.over && (Has727(g.score) || Has727(g.points))) || Has727(OfMath(p).Score)) ? 1 : 0, Goal: 1 },
+
+    ...Stamps2048,
 
     Checks(10, 'spyglass', 1, 'Hiếu Kỳ', 'Curious'),
     Checks(100, 'mountain-climbing', 2, 'Kiên Trì', 'Persistent'),
@@ -161,7 +291,13 @@ const Stamps = [
     { Key: 'omikuji-again', Group: 'omikuji', Icon: 'knot', Stars: 3, vi: ['Hữu Duyên', 'Gặp lại một thẻ 5 lần'], en: ['Fated', 'Draw the same card 5 times'], Of: p => Math.max(0, ...Object.values(p.cards)), Goal: 5 },
     { Key: 'omikuji-fortunes', Group: 'omikuji', Icon: 'crystal-ball', Stars: 4, vi: ['Vận Mệnh', `Đủ ${Fortunes.length} vận thường`], en: ['Every Fate', `All ${Fortunes.length} normal fortunes`], Of: p => Fortunes.filter(f => OfFortune(p, f)).length, Goal: Fortunes.length },
     { Key: 'omikuji-character', Group: 'omikuji', Icon: 'paper-lantern', Stars: 3, vi: ['Kỳ Ngộ', 'Gặp một thẻ nhân vật'], en: ['Chance Meeting', 'Draw a character card'], Of: p => Math.min(Met(p, Characters), 1), Goal: 1 },
-    { Key: 'omikuji-rin', Group: 'omikuji', Icon: 'fox', Stars: 5, vi: ['Bái Kiến', 'Gặp Yukizora Rin'], en: ['The Audience', 'Draw Yukizora Rin'], Of: p => Met(p, Characters.filter(c => c.Fortune === '神託')), Goal: 1 },
+    // One per character, in the order of the trip (cards.js)
+    Meet('hikaru', 'omikuji-hikaru', 'feather', 4, 'Dẫn Lộ', 'Leading the Way'),
+    Meet('neko', 'omikuji-neko', 'paw-print', 4, 'Ẩn Danh', 'Anonymous'),
+    Meet('akira', 'omikuji-akira', 'oni', 4, 'Hậu Thuẫn', 'Strong Backing'),
+    Meet('nakao', 'omikuji-nakao', 'lighthouse', 4, 'Hải Dương Học', 'Oceanography'),
+    Meet('youko', 'omikuji-youko', 'quill-ink', 4, 'Mật Ước', 'Secret Pact'),
+    Meet('fox', 'omikuji-rin', 'fox', 5, 'Bái Kiến', 'The Audience'),
     { Key: 'omikuji-places', Group: 'omikuji', Icon: 'treasure-map', Stars: 3, vi: ['Chu Du', `Đi đủ ${Places.length} nơi`], en: ['Grand Tour', `Visit all ${Places.length} places`], Of: p => Places.filter(k => Normal.some(c => c.Place === k && p.cards[c.Key])).length, Goal: Places.length },
     { Key: 'omikuji-scenes', Group: 'omikuji', Icon: 'mountains', Stars: 5, vi: ['Toàn Cảnh', `Rút đủ ${Normal.length} cảnh`], en: ['Panorama', `Draw all ${Normal.length} scenes`], Of: p => Met(p, Normal), Goal: Normal.length },
     { Key: 'omikuji-characters', Group: 'omikuji', Icon: 'meeple-circle', Stars: 6, vi: ['Viên Mãn', `Gặp đủ ${Characters.length} nhân vật`], en: ['Full Circle', `Meet all ${Characters.length} characters`], Of: p => Met(p, Characters), Goal: Characters.length },
@@ -178,6 +314,7 @@ for (const s of Stamps) {
     const [vi = '', en = '', hintVi = '', hintEn = ''] = Notes[s.Key] ?? []
     s.Note = { vi, en }
     s.Hint = { vi: hintVi, en: hintEn }
+    if (s.After && !hintVi) { const [first, firstEn] = ['vi', 'en'].map(l => Stamps.find(x => x.Key === s.After)[l][0]); s.Hint = { vi: `có ấn ${first} trước, em mới cho xem ấn này.`, en: `get ${firstEn} first, then I'll show you this one.` } }
 }
 
 module.exports = { Stamps, Groups, Colors }

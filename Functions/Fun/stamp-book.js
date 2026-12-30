@@ -10,6 +10,7 @@ const { HowgayUser } = require('../../Database/Fun/howgay')
 const { OmikujiUser } = require('../../Database/Fun/omikuji')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 const Game2048Best = require('../../Database/Fun/game-2048-best')
+const { ModsOf } = require('./Game-2048/2048-Mods')
 const { DbReady } = require('../../Database/connect')
 const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 const { SeiaEmbed } = require('../../Utils/embed')
@@ -36,7 +37,7 @@ const StampsFor = (GuildID, UserID) => Stamps.filter(s => OnlyOn[s.Group]?.(Guil
 
 // Commands that can bring more than the "used n commands" stamps. The global level grows on other servers too, without a message here:
 // looked at after every command (AfterCommand)
-const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'quick-math': ['games'], 'game-2048': ['games'] }
+const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'quick-math': ['games'], 'game-2048': ['game2048', 'games'] }
 
 const LastSeasonOf = (doc) => OmikujiConfig.Key.reduce((n, tier) => n + (doc?.Counts?.[tier] || 0), 0)
 
@@ -65,8 +66,8 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         Need('global', () => GlobalExp.findOne({ UserID }).select('-_id total').lean()),
         Need('howgay', () => HowgayUser.find({ UserID }).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
         Need('omikuji', () => OmikujiUser.findOne(Me).select('-_id Cards Counts').lean()),
-        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Score').lean()),
-        Need('games', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean())
+        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Score Level').lean()),
+        Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean())
     ])
     const Gay = Checks ?? [], Averages = Sum(Gay.map(d => d.AverageCounts))
     return {
@@ -88,8 +89,9 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
             Special: Sum(Gay.flatMap(d => [d.SingleSpecial, d.AverageSpecial]))
         },
         math: Best((Scores ?? []).map(d => [d.GameKey, d.Score])),
-        //The tile of the best game, or of the one that just stopped (a bigger tile with fewer points is possible)
-        tiles: Best([...(Games ?? []).map(d => [d.mode, d.tile]), ...(Did.Game2048) ? [[Did.Game2048.mode, Did.Game2048.tile]] : []])
+        mathLevel: Best((Scores ?? []).map(d => [d.GameKey, d.Level])),
+        //The best game of every set of mods + the ones that just stopped (a bigger tile with fewer points is possible)
+        games2048: [...(Games ?? []).map(d => ({ mode: d.mode, mods: ModsOf(d.mode), tile: d.tile || 0 })).filter(g => g.mods), ...(Did.Game2048 ?? [])]
     }
 }
 
@@ -133,7 +135,8 @@ async function GiveStamps(GuildID, UserID, groups, { own = true, Book, Did } = {
 async function BookOf(GuildID, UserID) {
     const Book = await ReadBook(GuildID, UserID), All = StampsFor(GuildID, UserID)
     const p = await ProgressOf(GuildID, UserID, [...new Set(All.filter(s => !s.Why).map(s => s.Group))], Book)
-    return All.map(s => ({ ...s, At: Book.Stamps[s.Key] ?? null, Now: (s.Why) ? 0 : Math.min(s.Of(p), s.Goal) }))
+    //After: like a secret one until the user has the stamp before it
+    return All.map(s => ({ ...s, Secret: s.Secret || (!!s.After && !Book.Stamps[s.After]), At: Book.Stamps[s.Key] ?? null, Now: (s.Why) ? 0 : Math.min(s.Of(p), s.Goal) }))
         .map(s => (s.Limited && !s.At && s.Now < s.Goal) ? { ...s, Why: 'over' } : s)
 }
 
@@ -207,7 +210,8 @@ async function AfterMore(interaction, groups, Did) {
 After every command that worked: counts it, then looks at the stamps it can have brought.
 interaction.Did = what just happened and isn't in the database, set by the command itself (for stamps like "tile 512 within 270 moves"):
 - /omikuji: { Drew: the card }, only when one was really drawn
-- /game-2048: { Game2048: { mode, tile, score, lost, over, undos, reachedAt } } when the game stops (over = lost or ended, false = only saved)
+- /game-2048: { Game2048: [{ mode, mods, tile, score, points, lost, over, undos, spentAt, defused, feats }] } every game that stopped (over = lost or ended,
+  false = only saved), Feats() in Game-2048/2048-Play.js
 - /quick-math (single player): { Math: { Score, Fastest, Left } } (seconds: quickest right answer, least time left at one)
 */
 async function AfterCommand(interaction) {

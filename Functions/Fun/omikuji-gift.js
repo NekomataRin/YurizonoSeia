@@ -16,7 +16,8 @@ const { CardTexts } = require('../Images/omikuji-card')
 
 /*
 The welcome slips of /omikuji (v2.2.0, owner's idea: a welcome for the new /omikuji that helps new people to their first stamps):
-OmikujiConfig.Welcome free draws, once per person, no end date. The same chances as a daily draw, they count in the stats and for the stamps.
+OmikujiConfig.Welcome free draws, once per person on every server that has /omikuji (owner's rule: a server that gets it later gives them
+too, also to people who opened theirs somewhere else), no end date. The same chances as a daily draw, they count in the stats and for the stamps.
 A button under /omikuji for whoever didn't open them yet, also when today's slip is already drawn
 */
 const N = OmikujiConfig.Welcome
@@ -83,7 +84,7 @@ async function OfferGift(interaction, message, Payload, vi) {
 
     const Embed = (desc) => SeiaEmbed(press, '#ffd426').setTitle(`<:LYG_Omikuji:1084322622491344937> Omikuji • ${vi ? `${N} Quẻ Chào Mừng` : `${N} Welcome Slips`}`).setDescription(desc)
     const Gift = await OpenGift(guild.id, user.id)
-    if (!Gift) return press.followUp({ embeds: [Embed(vi ? 'Sensei mở quà này rồi mà, mỗi người chỉ có một lần thôi nha!' : 'You already opened these, Sensei. They only come once!')] })
+    if (!Gift) return press.followUp({ embeds: [Embed(vi ? 'Sensei mở quà này rồi mà, ở mỗi server chỉ có một lần thôi nha!' : 'You already opened these, Sensei. They only come once per server!')] })
     const { cards, before } = Gift, Text = GiftText(user, cards, before, vi)
     try {
         const Pictures = await OmikujiGiftImages({ cards, before, vi })

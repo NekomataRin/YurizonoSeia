@@ -1,36 +1,14 @@
 const { model, Schema } = require('mongoose')
 
+/*
+Saved games of /game-2048: one document per player, server and set of mods (v2.3.0, before: one per player and server).
+gameStats = Game2048.Save(): mode (the set of mods, 2048-Mods.js KeyOf), the state of the board, the one before it for the undo...
+Older documents have another shape, Game2048.Load reads both. A game that's over is deleted once its score is saved
+*/
 const Game2048Db = new Schema({
     guildID: String,
     userID: String,
-    gameStats: {
-        mode: String,
-        scores: {
-            current: Number,
-            last: Number,
-        },
-        board: {
-            current: [[Number]],
-            last: [[Number]]
-        },
-        moveCount: Number,
-        undoUsed: Boolean,
-        // lost = no move left, ended = the player ended it (v2.2.0). Neither = a saved game that can go on
-        lost: Boolean,
-        ended: Boolean,
-        TilesIndexes: {
-            lastAddedTile: [Number],
-            preNewTile: [Number]
-        },
-        lastSwapped: [[Number]],
-        preSwapped: [[Number]],
-        swapCount: Number,
-        showOnce: Boolean,
-        // Challenges of /stamp-book: undos used, tile -> move it was first there
-        undos: Number,
-        reachedAt: Schema.Types.Mixed,
-        timestamp: String
-    }
+    gameStats: Schema.Types.Mixed
 })
 
 Game2048Db.index({ guildID: 1, userID: 1 })
