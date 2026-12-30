@@ -6,6 +6,10 @@ const OmikujiConfig = {
     // Everything that is left (94.3%) is shared evenly by the 52 normal cards (cards.js does it: 1.813% each)
     Chances: { '奇縁': 1, '神託': 0.7 },
 
+    // Welcome slips: free draws everybody gets once (Functions/Fun/omikuji-gift.js), 10 per picture. 0 = none
+    // 20 = about 4 stamps for somebody new and a character for 2 out of 3 people (10: 3 stamps, less than half meet one)
+    Welcome: 20,
+
     // Daily reset time (UTC hour)
     ResetHourUTC: 22,
 

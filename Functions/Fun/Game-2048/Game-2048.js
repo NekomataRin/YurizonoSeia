@@ -14,13 +14,14 @@ const Lines = {
     down: [0, 1, 2, 3].map(c => [3, 2, 1, 0].map(r => [r, c]))
 }
 
-// Slides one line to the wall, every tile merges at most once -> [new line, points gained]
+// Slides one line to the wall, every tile merges at most once -> [new line, points gained, places of the merged tiles]
 function SlideLine(line) {
     const tiles = line.filter(v => v !== 0)
-    const result = []
+    const result = [], merged = []
     let gained = 0
     for (let i = 0; i < tiles.length; i++) {
         if (tiles[i] === tiles[i + 1]) {
+            merged.push(result.length)
             result.push(tiles[i] * 2)
             gained += tiles[i] * 2
             i++
@@ -29,8 +30,12 @@ function SlideLine(line) {
         }
     }
     while (result.length < 4) result.push(0)
-    return [result, gained]
+    return [result, gained, merged]
 }
+
+// Hidden modes: shown for the first 5 moves, then 2 moves out of every 7
+const Shown = (moves) => moves <= 5 || [4, 5].includes(moves % 7)
+const SWAP_EVERY = 5
 
 class Game2048 {
     constructor(mode = 'default') {
@@ -45,11 +50,23 @@ class Game2048 {
         this.moveCount = 0
         this.swapCount = 0
         this.lastSwapped = []
-        this.lost = false
+        this.preSwapped = []     // the same of the move before, for the undo (like preNewTile)
+        this.lost = false        // no move left
+        this.ended = false       // ended by the player: it can't be loaded again either
         this.lastAddedTile = []
         this.preNewTile = []
-        this.showOnce = false
+        this.showOnce = false    // hidden modes: shown until the next move (a loaded game, the last board)
+        this.ResetLastMove()
         this.ResetFeats()
+    }
+
+    // What the last move did, only to draw it (not saved)
+    ResetLastMove() {
+        this.gained = 0
+        this.merged = []
+    }
+    get over() {
+        return this.lost || this.ended
     }
 
     // For the challenges of /stamp-book: undos used (null = unknown, a game saved before v2.0.0), first move each bigger tile was there
@@ -70,7 +87,9 @@ class Game2048 {
         this.moveCount = 0
         this.swapCount = 0
         this.lastSwapped = []
-        this.lost = false
+        this.preSwapped = []
+        this.lost = this.ended = false
+        this.ResetLastMove()
         this.ResetFeats()
         return this
     }
@@ -84,11 +103,14 @@ class Game2048 {
         this.moveCount = Stats.moveCount || 0
         this.undoUsed = Boolean(Stats.undoUsed)
         this.lastSwapped = Stats.lastSwapped || []
+        this.preSwapped = Stats.preSwapped || []
         this.swapCount = Stats.swapCount || 0
         this.showOnce = Boolean(Stats.showOnce)
         this.lastAddedTile = Stats.TilesIndexes?.lastAddedTile || []
         this.preNewTile = Stats.TilesIndexes?.preNewTile || []
         this.lost = Boolean(Stats.lost)
+        this.ended = Boolean(Stats.ended)
+        this.ResetLastMove()
         this.undos = Stats.undos ?? null
         this.biggest = this.MaxTile()
         this.reachedAt = { ...Stats.reachedAt }
@@ -104,8 +126,10 @@ class Game2048 {
             moveCount: this.moveCount,
             undoUsed: this.undoUsed,
             lost: this.lost,
+            ended: this.ended,
             TilesIndexes: { lastAddedTile: this.lastAddedTile || [], preNewTile: this.preNewTile || [] },
             lastSwapped: this.lastSwapped || [],
+            preSwapped: this.preSwapped || [],
             swapCount: this.swapCount || 0,
             showOnce: true,
             undos: this.undos,
@@ -146,6 +170,9 @@ class Game2048 {
         this.curArr[ax][ay] = this.curArr[bx][by]
         this.curArr[bx][by] = temp
         this.lastSwapped = [filled[i], filled[j]]
+        //The newest tile was one of them: it's on the other place now (always shown in the hidden modes, also after an undo)
+        const New = this.lastSwapped.findIndex(([r, c]) => r === this.lastAddedTile?.[0] && c === this.lastAddedTile?.[1])
+        if (New >= 0) this.lastAddedTile = this.lastSwapped[1 - New]
     }
 
     // No empty cell and no equal neighbours = lost
@@ -169,19 +196,23 @@ class Game2048 {
 
     // direction: 'up' | 'down' | 'left' | 'right'. Returns false when nothing moved
     Move(direction) {
-        const before = Copy(this.curArr)
+        const before = Copy(this.curArr), merges = []
         let gained = 0
 
         for (const cells of Lines[direction]) {
-            const [line, points] = SlideLine(cells.map(([r, c]) => this.curArr[r][c]))
+            const [line, points, merged] = SlideLine(cells.map(([r, c]) => this.curArr[r][c]))
             gained += points
             cells.forEach(([r, c], k) => this.curArr[r][c] = line[k])
+            merges.push(...merged.map(k => cells[k]))
         }
         if (JSON.stringify(before) === JSON.stringify(this.curArr)) return false
 
         this.lastArr = before
         this.lastScore = this.score
         this.score += gained
+        this.gained = gained
+        this.merged = merges
+        this.showOnce = false
         this.undoUsed = false
         this.moveCount++
         this.swapCount++
@@ -191,8 +222,9 @@ class Game2048 {
             this.reachedAt[this.biggest] = this.moveCount
         }
 
+        this.preSwapped = this.lastSwapped || []
         this.lastSwapped = []
-        if (this.settings.swap && this.moveCount % 5 === 0) this.SwapTiles()
+        if (this.settings.swap && this.moveCount % SWAP_EVERY === 0) this.SwapTiles()
 
         this.CheckLose()
         return true
@@ -206,26 +238,38 @@ class Game2048 {
         this.undoUsed = true
         if (this.undos !== null) this.undos++
         this.lastAddedTile = this.preNewTile || []
-        this.lastSwapped = []
+        this.lastSwapped = this.preSwapped || []
         this.moveCount--
         this.swapCount = Math.max(this.swapCount - 1, 0)
         this.lost = false
+        this.showOnce = false
+        this.ResetLastMove()
         return true
     }
 
+    /*
+    What the player can see right now, for the picture (Functions/Images/game-2048.js) and ToString. Changes nothing.
+    - cells: value + is it the new tile / a merged one / a swapped one. value null = hidden: it doesn't say if there's a tile or not
+    - hidden modes: visible, turnsIn = moves until that changes. Swap modes: swapIn = moves until 2 tiles swap
+    */
+    View() {
+        const { hidden, swap } = this.settings, moves = this.moveCount, visible = !hidden || this.over || this.showOnce || Shown(moves)
+        const At = (list, r, c) => (list || []).some(([x, y]) => x === r && y === c)
+        const cells = this.curArr.map((row, r) => row.map((value, c) => {
+            const added = At([this.lastAddedTile || []], r, c), swapped = At(this.lastSwapped, r, c)
+            return { value: (visible || added || swapped) ? value : null, added: added && value > 0, swapped, merged: visible && !swapped && At(this.merged, r, c) }
+        }))
+        let turnsIn = 1
+        while (hidden && Shown(moves + turnsIn) === visible) turnsIn++
+        return {
+            cells, visible, turnsIn: (hidden) ? turnsIn : null, swapIn: (swap) ? SWAP_EVERY - moves % SWAP_EVERY : null,
+            mode: this.mode, score: this.score, gained: this.gained, moves, tile: (visible) ? this.MaxTile() : null, undo: !this.undoUsed && moves > 0
+        }
+    }
+
+    // The board as emojis, when the picture can't be drawn
     ToString() {
-        const phase = this.moveCount % 7
-        const visible = !this.settings.hidden || [4, 5].includes(phase) || this.lost || this.moveCount <= 5 || this.showOnce
-        const [addRow, addCol] = this.lastAddedTile || [-1, -1]
-        const swapped = this.lastSwapped || []
-
-        const str = this.curArr.map((row, i) => row.map((v, j) => {
-            const shown = visible || (i === addRow && j === addCol) || swapped.some(([x, y]) => x === i && y === j)
-            return (shown) ? (EmojisGame_2048[v] || EmojisGame_2048[0]) : EmojisGame_2048[0]
-        }).join(' ')).join('\n') + '\n'
-
-        if (this.showOnce) this.showOnce = false
-        return str
+        return this.View().cells.map(row => row.map(({ value }) => EmojisGame_2048[value] || EmojisGame_2048[0]).join(' ')).join('\n') + '\n'
     }
 }
 

@@ -15,12 +15,15 @@ const Game2048Db = new Schema({
         },
         moveCount: Number,
         undoUsed: Boolean,
+        // lost = no move left, ended = the player ended it (v2.2.0). Neither = a saved game that can go on
         lost: Boolean,
+        ended: Boolean,
         TilesIndexes: {
             lastAddedTile: [Number],
             preNewTile: [Number]
         },
         lastSwapped: [[Number]],
+        preSwapped: [[Number]],
         swapCount: Number,
         showOnce: Boolean,
         // Challenges of /stamp-book: undos used, tile -> move it was first there

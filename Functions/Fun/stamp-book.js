@@ -88,7 +88,8 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
             Special: Sum(Gay.flatMap(d => [d.SingleSpecial, d.AverageSpecial]))
         },
         math: Best((Scores ?? []).map(d => [d.GameKey, d.Score])),
-        tiles: Best((Games ?? []).map(d => [d.mode, d.tile]))
+        //The tile of the best game, or of the one that just stopped (a bigger tile with fewer points is possible)
+        tiles: Best([...(Games ?? []).map(d => [d.mode, d.tile]), ...(Did.Game2048) ? [[Did.Game2048.mode, Did.Game2048.tile]] : []])
     }
 }
 
@@ -186,11 +187,27 @@ async function Announce(interaction, New, First) {
     return interaction.followUp({ embeds: [Embed], files, flags: MessageFlags.Ephemeral }).then(() => true, () => false)
 }
 
+// Tells the user about their new stamps + the ones that waited (late = their Keys). Not possible = next time
+async function Tell(interaction, New, late, First = false) {
+    const { guild, user } = interaction, News = [...New, ...Stamps.filter(s => late.includes(s.Key))]
+    if (!News.length) return
+    const told = await Announce(interaction, News, First)
+    if (told && late.length) await Told(guild.id, user.id, late)
+    if (!told && New.length) await TellLater(guild.id, user.id, New)
+}
+
+// Something they did with a button after the command itself was done (the welcome slips of /omikuji): doesn't count as a command.
+// interaction = the one of the button, Did = like interaction.Did
+async function AfterMore(interaction, groups, Did) {
+    const { guild, user } = interaction, { New, First } = await GiveStamps(guild.id, user.id, groups, { Did })
+    await Tell(interaction, New, [], First)
+}
+
 /*
 After every command that worked: counts it, then looks at the stamps it can have brought.
 interaction.Did = what just happened and isn't in the database, set by the command itself (for stamps like "tile 512 within 270 moves"):
 - /omikuji: { Drew: the card }, only when one was really drawn
-- /game-2048: { Game2048: { mode, tile, score, lost, undos, reachedAt } } when the game stops
+- /game-2048: { Game2048: { mode, tile, score, lost, over, undos, reachedAt } } when the game stops (over = lost or ended, false = only saved)
 - /quick-math (single player): { Math: { Score, Fastest, Left } } (seconds: quickest right answer, least time left at one)
 */
 async function AfterCommand(interaction) {
@@ -199,12 +216,7 @@ async function AfterCommand(interaction) {
     await Write(guild.id, user.id, { $inc: { Uses: 1 } })
     const Book = await ReadBook(guild.id, user.id), late = Book.Untold
     const { New, First } = await GiveStamps(guild.id, user.id, ['uses', 'global', ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did })
-    const News = [...New, ...Stamps.filter(s => late.includes(s.Key))]
-    if (News.length) {
-        const told = await Announce(interaction, News, First)
-        if (told && late.length) await Told(guild.id, user.id, late)
-        if (!told && New.length) await TellLater(guild.id, user.id, New)
-    }
+    await Tell(interaction, New, late, First)
 
     //The result of /how-gay belongs to the person who was checked: told after a command of their own
     const target = (commandName === 'how-gay') ? interaction.options.getUser('user') : null
@@ -213,4 +225,4 @@ async function AfterCommand(interaction) {
     if (Theirs.New.length) await TellLater(guild.id, target.id, Theirs.New)
 }
 
-module.exports = { AfterCommand, GiveStamps, TellLater, BookOf, OwnersOf, ProgressOf, StampsFor, StampLine }
+module.exports = { AfterCommand, AfterMore, GiveStamps, TellLater, BookOf, OwnersOf, ProgressOf, StampsFor, StampLine }

@@ -1,7 +1,7 @@
-const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js')
+const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
 
 const { SeiaEmbed } = require('../../Utils/embed')
-const { LocaleLang } = require('../../Utils/language')
+const { NotYours } = require('../../Utils/buttons')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
 
@@ -79,10 +79,7 @@ async function SetupGame(interaction, LangKey, multi) {
     return new Promise(resolve => {
         const collector = message.createMessageComponentCollector({ idle: IDLE_MS })
         collector.on('collect', async (i) => {
-            if (i.user.id !== interaction.user.id) {
-                const theirs = (LocaleLang(i) === 'vi')
-                return void i.reply({ content: theirs ? 'Mấy nút này không phải của Sensei đâu nha~' : 'These aren\'t your buttons, Sensei~', flags: MessageFlags.Ephemeral }).catch(() => {})
-            }
+            if (i.user.id !== interaction.user.id) return void NotYours(i)
             const value = i.values?.[0]
             if (i.customId === 'qm:diff' && QM.Difficulties.includes(value)) pick.difficulty = value
             if (i.customId === 'qm:time') pick.time = QM.Times.find(t => String(t) === value) ?? null

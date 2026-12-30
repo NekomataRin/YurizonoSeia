@@ -3,13 +3,20 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.1.0 (heh.)
+> v2.2.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.2.0
+
+- `/omikuji` (Lazy Gang): 20 free welcome slips, once per person, no end date. A button under `/omikuji` opens them, also when the slip of today is already drawn. Same chances as a daily draw, they count in the stats and for the stamps
+- `/game-2048`: the board is a picture (new / merged / swapped tiles, score, best score, countdowns of the Hidden and Swap modes), a setup card (mode, best scores, saved game), clear buttons: "Save for later" (the old X was a save button all along) and "End the game" (twice). A new game over a saved one asks first, fast clicking doesn't get stuck
+- Fixes: an undo in the Hidden / Swap / Anomaly modes shows exactly the tiles that were seen before that move, the same game can't be opened twice
+- `/stamp-book`: 5 new stamps for tile 1024 (one per mode of 2048 + all 4 modes), 97 in all (77 on All Factor). "When You See It" needs a finished 2048 game
 
 ## Changelog - v2.1.0
 
