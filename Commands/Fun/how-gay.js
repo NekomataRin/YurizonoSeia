@@ -3,7 +3,7 @@ const path = require('path')
 const wait = require('node:timers/promises').setTimeout
 
 const { SeiaEmbed, AvatarOf } = require('../../Utils/embed')
-const { GetLanguage } = require('../../Utils/language')
+const { GetLanguage, IsVi } = require('../../Utils/language')
 const { OnCooldown } = require('../../Utils/cooldown')
 const Config = require('../../Utils/config')
 const Log = require('../../Utils/logger')
@@ -14,6 +14,7 @@ const Rejected = require('../../Assets/Howgay/rejected')
 const Comments = { 'en-US': require('../../Assets/Howgay/Texts/allcases'), 'vi': require('../../Assets/Howgay/Texts/allcases-vn') }
 const { RollTicks, AverageTicks, FormatTicks, SpecialDbKey, Evaluate } = require('../../Functions/Fun/howgay')
 const { HowgayUser, HowgayGuild } = require('../../Database/Fun/howgay')
+const { StartCheck } = require('../../Functions/Fun/howgay-history')
 
 const Pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
 
@@ -62,6 +63,23 @@ module.exports = {
 
     async execute(interaction) {
         await interaction.deferReply()
+        //Paused for a moment while the old stats are written (howgay-history.js): no cooldown for that
+        const Saved = StartCheck()
+        if (!Saved) {
+            return interaction.editReply({
+                embeds: [SeiaEmbed(interaction, 'Yellow').setTitle('<:imgay:1356678016348197047> /how-gay').setDescription((await IsVi(interaction))
+                    ? '<:SeiaSip:1244890166116618340> Em đang chép lại thống kê `/how-gay` ngày xưa vào sổ, Sensei đợi em chừng một phút rồi thử lại nhé!'
+                    : '<:SeiaSip:1244890166116618340> I\'m writing the old `/how-gay` stats back into my book. Give me about a minute and try again, Sensei!')]
+            })
+        }
+        try {
+            await this.Check(interaction)
+        } finally {
+            Saved()
+        }
+    },
+
+    async Check(interaction) {
         const cdtime = 20000
 
         const LangKey = await GetLanguage(interaction)

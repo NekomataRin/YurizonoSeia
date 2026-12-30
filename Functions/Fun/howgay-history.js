@@ -20,6 +20,8 @@ result. The database only had what came after its last restart from zero + the 1
   nothing is added up, a result can't count twice, running it again changes nothing. Deleted messages can't come back
 - Not for the people in Assets/Howgay/rejected.js (owner's rule), nor for bots
 - The old numbers are saved in backups/ first
+- /how-gay is paused only while the numbers are written (less than a minute, Alone), not during the hour of reading: a check made then is
+  read as well. /how-gay-stats-reset waits until all of it is done (Restoring), else what was deleted would come back
 */
 const KEY = 'v11-2026-12-howgay-history'
 const STATE = path.join(__dirname, '..', '..', 'backups', 'howgay-history.json')
@@ -171,9 +173,37 @@ async function Write(client, GuildID, Results) {
     return { users, results }
 }
 
+// Checks of /how-gay that are running, and the pause while the numbers are written
+let writing = false, checks = 0, restoring = true
+// A check starts. -> null = paused, else what to call once it's saved
+function StartCheck() {
+    if (writing) return null
+    checks++
+    let open = true
+    return () => {
+        if (open) checks--
+        open = false
+    }
+}
+// Do() while no check runs: new ones are refused, the ones that started before are waited for (30s at most)
+async function Alone(Do) {
+    writing = true
+    try {
+        for (let i = 0; checks > 0 && i < 60; i++) await wait(500, null, { ref: false })
+        return await Do()
+    } finally {
+        writing = false
+    }
+}
+// Not all of it is done yet (on every start until it was looked up once)
+const Restoring = () => restoring
+
 async function Run(client) {
     const Meta = mongoose.connection.db.collection('seiameta')
-    if (await Meta.findOne({ _id: KEY })) return
+    if (await Meta.findOne({ _id: KEY })) {
+        restoring = false
+        return
+    }
 
     let State = {}
     try { State = JSON.parse(fs.readFileSync(STATE, 'utf8')) } catch { }        // none yet, or cut off: from the start
@@ -189,11 +219,23 @@ async function Run(client) {
         State[GuildID] ??= { New: null, Old: null, Done: false, Results: [] }
         await ReadServer(client, GuildID, State[GuildID], Save).catch(err => {
             if (err.status !== 403) throw err
+            State[GuildID].Closed = true
             Log.Warn(`/how-gay: Seia can't read the old messages of ${client.guilds.cache.get(GuildID)?.name ?? GuildID}: ${err.message}`)
         })
     }
     Save()
+    //Who is a bot: asked before the pause, discord.js remembers it
+    for (const id of new Set(Guilds.flatMap(GuildID => State[GuildID].Results.map(r => r[1])))) await client.users.fetch(id).catch(() => null)
 
+    const { file, All } = await Alone(() => WriteAll(client, Guilds, State, Save))
+    await Meta.updateOne({ _id: KEY }, { $set: { doneAt: new Date(), ...All } }, { upsert: true })
+    restoring = false
+    fs.rmSync(STATE, { force: true })
+    Log.Info(`/how-gay: ${All.results} old results are back for ${All.users} people (the numbers before: backups/${file})`)
+}
+// What was sent since the last page, the backup, then the numbers
+async function WriteAll(client, Guilds, State, Save) {
+    for (const GuildID of Guilds) if (!State[GuildID].Closed) await ReadServer(client, GuildID, State[GuildID], Save)
     const file = SaveBackup('howgay-before-history', { users: await HowgayUser.collection.find().toArray(), guilds: await HowgayGuild.collection.find().toArray() })
     const All = { users: 0, results: 0 }
     for (const GuildID of Guilds) {
@@ -201,9 +243,7 @@ async function Run(client) {
         All.users += users
         All.results += results
     }
-    await Meta.updateOne({ _id: KEY }, { $set: { doneAt: new Date(), ...All } }, { upsert: true })
-    fs.rmSync(STATE, { force: true })
-    Log.Info(`/how-gay: ${All.results} old results are back for ${All.users} people (the numbers before: backups/${file})`)
+    return { file, All }
 }
 
 // Runs in the background. clientReady can come again after a reconnect: only once per start
@@ -222,4 +262,4 @@ async function RestoreHowgay(client) {
     }
 }
 
-module.exports = { RestoreHowgay, ReadResult, CountUp, Better, Write, ReadServer }
+module.exports = { RestoreHowgay, StartCheck, Restoring, ReadResult, CountUp, Better, Write, ReadServer }
