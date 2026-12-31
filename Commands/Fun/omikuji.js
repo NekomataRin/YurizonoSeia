@@ -11,7 +11,7 @@ const OmikujiConfig = require('../../Assets/Omikuji/config')
 const { DrawCard } = require('../../Assets/Omikuji/cards')
 const { SlipEmbed } = require('../../Functions/Fun/omikuji')
 const { OmikujiCardImage } = require('../../Functions/Images/omikuji-card')
-const { HasGift, OfferGift, GiftRow, GiftLine, CountDraws } = require('../../Functions/Fun/omikuji-gift')
+const { GiftsOf, OfferGift, GiftRow, GiftLine, CountDraws } = require('../../Functions/Fun/omikuji-gift')
 
 // Next daily reset (22:00 UTC, Discord's clock). After 22:00 it is tomorrow's 22:00, not today's
 function NextReset() {
@@ -45,15 +45,15 @@ module.exports = {
 
         //The welcome slips, once per person on every server that has /omikuji: offered under the slip of today, or alone when that one is already drawn
         const { id: GuildID } = interaction.guild, UserID = interaction.user.id
-        const Gift = await HasGift(GuildID, UserID).catch(err => { Log.Error('/omikuji: welcome slips not checked:', err); return false })
+        const Gifts = await GiftsOf(GuildID, UserID).catch(err => { Log.Error('/omikuji: free slips not checked:', err); return [] }), Gift = Gifts.length > 0
         const Offer = async (Payload) => {
-            const message = await interaction.editReply(Payload([GiftRow(vi)]))
+            const message = await interaction.editReply(Payload([GiftRow(vi, Gifts)]))
             OfferGift(interaction, message, Payload, vi).catch(err => Log.Error('/omikuji: welcome slips:', err))
         }
         const Until = (Gift) ? await GetCooldown(UserID, 'Omikuji') : 0
         if (Until > Clock.Now()) {
             const Embed = SeiaEmbed(interaction, '#ffd426').setTitle('<:LYG_Omikuji:1084322622491344937> Omikuji')
-                .setDescription((vi ? `Quẻ hôm nay Sensei rút rồi, <t:${Math.floor(Until / 1000)}:R> mới có quẻ mới.` : `You already drew today's slip, Sensei. The next one comes <t:${Math.floor(Until / 1000)}:R>.`) + GiftLine(vi))
+                .setDescription((vi ? `Quẻ hôm nay Sensei rút rồi, <t:${Math.floor(Until / 1000)}:R> mới có quẻ mới.` : `You already drew today's slip, Sensei. The next one comes <t:${Math.floor(Until / 1000)}:R>.`) + GiftLine(vi, Gifts))
             return Offer(components => V2({ embeds: [Embed], components }))
         }
         if (await OnCooldown(interaction, 'Omikuji', LangKey)) return
@@ -68,7 +68,7 @@ module.exports = {
             else {
                 //With a button = a V2 box, the line about the gift goes away with it
                 const Slip = Embed.data.description
-                await Offer(components => V2({ embeds: [Embed.setDescription(Slip + ((components.length) ? GiftLine(vi) : ''))], files: [File], attachments: [], components }))
+                await Offer(components => V2({ embeds: [Embed.setDescription(Slip + ((components.length) ? GiftLine(vi, Gifts) : ''))], files: [File], attachments: [], components }))
             }
         } catch (err) {
             //The draw counts all the same: everything on the card as text

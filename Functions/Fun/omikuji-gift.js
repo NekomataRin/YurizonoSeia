@@ -9,6 +9,7 @@ const OmikujiConfig = require('../../Assets/Omikuji/config')
 const { DrawCard } = require('../../Assets/Omikuji/cards')
 const { OmikujiUser, OmikujiGuild } = require('../../Database/Fun/omikuji')
 const OmikujiGift = require('../../Database/Fun/omikuji-gift')
+const OmikujiEvent = require('../../Database/Fun/omikuji-event')
 const { Persist } = require('./running-games')
 const { AfterMore } = require('./stamp-book')
 const { OmikujiGiftImages } = require('../Images/omikuji-gift')
@@ -18,10 +19,20 @@ const { CardTexts } = require('../Images/omikuji-card')
 The welcome slips of /omikuji (v2.2.0, owner's idea: a welcome for the new /omikuji that helps new people to their first stamps):
 OmikujiConfig.Welcome free draws, once per person on every server that has /omikuji (owner's rule: a server that gets it later gives them
 too, also to people who opened theirs somewhere else), no end date. The same chances as a daily draw, they count in the stats and for the stamps.
-A button under /omikuji for whoever didn't open them yet, also when today's slip is already drawn
+A button under /omikuji for whoever didn't open them yet, also when today's slip is already drawn.
+OmikujiConfig.Gifts = gifts for an occasion (New Year 2027, owner's idea): the same button opens everything that is still closed at once
 */
-const N = OmikujiConfig.Welcome
-const HasGift = async (GuildID, UserID) => N > 0 && !(await OmikujiGift.exists({ GuildID, UserID }))
+const Welcome = { Key: 'welcome', Draws: OmikujiConfig.Welcome, vi: 'quẻ chào mừng', en: 'welcome slips' }
+const EventID = (Key, GuildID, UserID) => `${Key}:${GuildID}:${UserID}`
+// What somebody can still open: [Welcome, ...Gifts]
+async function GiftsOf(GuildID, UserID) {
+    const now = Clock.Now(), Open = (GuildID === process.env.GUILD_ID) ? OmikujiConfig.Gifts.filter(g => now >= g.From && now < g.Until) : []
+    const [had, opened] = await Promise.all([OmikujiGift.exists({ GuildID, UserID }), (Open.length) ? OmikujiEvent.find({ _id: { $in: Open.map(g => EventID(g.Key, GuildID, UserID)) } }).lean() : []])
+    return [...(Welcome.Draws > 0 && !had) ? [Welcome] : [], ...Open.filter(g => !opened.some(d => d.Key === g.Key))]
+}
+const DrawsOf = (gifts) => gifts.reduce((n, g) => n + g.Draws, 0)
+// "20 quẻ chào mừng", several at once = "30 quẻ miễn phí"
+const GiftName = (gifts, vi) => `${DrawsOf(gifts)} ${(gifts.length === 1) ? gifts[0][(vi) ? 'vi' : 'en'] : (vi) ? 'quẻ miễn phí' : 'free slips'}`
 
 // Adds draws to the stats of the user and of the server
 async function CountDraws(GuildID, UserID, cards) {
@@ -31,30 +42,52 @@ async function CountDraws(GuildID, UserID, cards) {
     await OmikujiGuild.updateOne({ GuildID }, { $inc: Inc }, { upsert: true })
 }
 
-// Opens them. -> { cards, before (what they had: Key -> times drawn) }, null = already opened (two clicks, two messages)
+// Opens all of them. -> { cards, before (what they had: Key -> times drawn), gifts }, null = already opened (two clicks, two messages)
 async function OpenGift(GuildID, UserID) {
     const before = (await OmikujiUser.findOne({ GuildID, UserID }).select('-_id Cards').lean())?.Cards ?? {}
-    const cards = Array.from({ length: N }, () => DrawCard())
-    //Written down first: nobody gets them twice
-    const { upsertedCount } = await OmikujiGift.updateOne({ GuildID, UserID }, { $setOnInsert: { At: Clock.Now(), Cards: cards.map(c => c.Key) } }, { upsert: true })
-        .catch(err => { if (err.code !== 11000) throw err; return { upsertedCount: 0 } })
-    if (!upsertedCount) return null
-    await Persist('Omikuji welcome slips', () => CountDraws(GuildID, UserID, cards))
-    return { cards, before }
+    const cards = [], gifts = []
+    for (const gift of await GiftsOf(GuildID, UserID)) {
+        const drawn = Array.from({ length: gift.Draws }, () => DrawCard()), Note = { $setOnInsert: { At: Clock.Now(), Cards: drawn.map(c => c.Key) } }
+        try {
+            //Written down first: nobody gets them twice
+            const { upsertedCount } = (gift === Welcome) ? await OmikujiGift.updateOne({ GuildID, UserID }, Note, { upsert: true })
+                : await OmikujiEvent.updateOne({ _id: EventID(gift.Key, GuildID, UserID) }, { $setOnInsert: { Key: gift.Key, GuildID, UserID, ...Note.$setOnInsert } }, { upsert: true })
+            if (!upsertedCount) continue
+        } catch (err) {
+            if (err.code === 11000) continue
+            //The ones before it are already written down: they get those, this one stays closed for the next time
+            if (!cards.length) throw err
+            Log.Error('/omikuji: a gift not opened:', err)
+            break
+        }
+        cards.push(...drawn)
+        gifts.push(gift)
+    }
+    if (!cards.length) return null
+    await Persist('Omikuji free slips', () => CountDraws(GuildID, UserID, cards))
+    return { cards, before, gifts }
 }
 
-const GiftRow = (vi) => new ActionRowBuilder().addComponents(new ButtonBuilder()
-    .setCustomId('omikuji-gift').setEmoji('1254109761125875802').setLabel(vi ? `| Mở ${N} quẻ chào mừng` : `| Open ${N} welcome slips`).setStyle(ButtonStyle.Success))
-const GiftLine = (vi) => vi
-    ? `\n-# <:mikalove:1254109761125875802> Em còn để dành **${N} quẻ chào mừng** cho Sensei đó, bấm nút bên dưới để mở nhé! Chỉ có một lần thôi.`
-    : `\n-# <:mikalove:1254109761125875802> I kept **${N} welcome slips** for you, Sensei! Press the button below to open them, only once.`
+const GiftRow = (vi, gifts = [Welcome]) => new ActionRowBuilder().addComponents(new ButtonBuilder()
+    .setCustomId('omikuji-gift').setEmoji('1254109761125875802').setLabel(`| ${vi ? 'Mở' : 'Open'} ${GiftName(gifts, vi)}`).setStyle(ButtonStyle.Success))
+const GiftLine = (vi, gifts = [Welcome]) => {
+    const All = gifts.map(g => `**${GiftName([g], vi)}**`).join((vi) ? ' và ' : ' and ')
+    return vi
+        ? `\n-# <:mikalove:1254109761125875802> Em còn để dành ${All} cho Sensei đó, bấm nút bên dưới để mở nhé! Chỉ có một lần thôi.`
+        : `\n-# <:mikalove:1254109761125875802> I kept ${All} for you, Sensei! Press the button below to open them, only once.`
+}
+
+// "30 quẻ miễn phí" -> "30 Quẻ Miễn Phí"
+const Titled = (name) => name.replace(/(^|\s)(\p{L})/gu, (_, space, letter) => space + letter.toUpperCase())
 
 // What they got, under the title: the characters, else the best fortune
-function GiftText(user, cards, before, vi) {
+function GiftText(user, cards, before, vi, gifts = [Welcome]) {
     const lang = (vi) ? 'vi' : 'en', order = Object.keys(OmikujiConfig.Fortunes), best = cards.reduce((a, b) => (order.indexOf(b.Fortune) < order.indexOf(a.Fortune)) ? b : a)
     const characters = [...new Set(cards.filter(c => c.Character))], fresh = new Set(cards.filter(c => !before[c.Key])).size, fortune = OmikujiConfig.Fortunes[best.Fortune]
+    const NewYear = gifts.some(g => g.Key === 'newyear-2027'), first = gifts.includes(Welcome)
     return [
-        vi ? `Chào mừng ${user} Sensei tới với thế giới của **LazyTale**! Đây là ${N} quẻ em để dành cho Sensei.` : `Welcome to the world of **LazyTale**, ${user} Sensei! These are the ${N} slips I kept for you.`,
+        ...(NewYear) ? [vi ? `Chúc mừng năm mới 2027, ${user} Sensei! Đây là quà của **Yukizora Rin** gửi tặng mọi người.` : `Happy New Year 2027, ${user} Sensei! This is a gift from **Yukizora Rin** to everybody.`] : [],
+        ...(first) ? [vi ? `Chào mừng ${user} Sensei tới với thế giới của **LazyTale**! Đây là ${cards.length} quẻ em để dành cho Sensei.` : `Welcome to the world of **LazyTale**, ${user} Sensei! These are the ${cards.length} slips I kept for you.`] : [],
         (characters.length)
             ? `▸ **${vi ? 'Nhân vật' : 'Characters'}:** ${characters.map(c => `**${CardTexts(c, vi).Title}**`).join(', ')}`
             : `▸ **${vi ? 'Vận cao nhất' : 'Best fortune'}:** \`${best.Fortune}\` **${fortune[lang]}**`,
@@ -82,12 +115,14 @@ async function OfferGift(interaction, message, Payload, vi) {
     await interaction.editReply(Payload([])).catch(() => {})
     if (!press) return
 
-    const Embed = (desc) => SeiaEmbed(press, '#ffd426').setTitle(`<:LYG_Omikuji:1084322622491344937> Omikuji • ${vi ? `${N} Quẻ Chào Mừng` : `${N} Welcome Slips`}`).setDescription(desc)
+    const Embed = (desc) => SeiaEmbed(press, '#ffd426').setTitle(`<:LYG_Omikuji:1084322622491344937> Omikuji${title}`).setDescription(desc)
+    let title = ''
     const Gift = await OpenGift(guild.id, user.id)
     if (!Gift) return press.followUp({ embeds: [Embed(vi ? 'Sensei mở quà này rồi mà, ở mỗi server chỉ có một lần thôi nha!' : 'You already opened these, Sensei. They only come once per server!')] })
-    const { cards, before } = Gift, Text = GiftText(user, cards, before, vi)
+    const { cards, before, gifts } = Gift, Text = GiftText(user, cards, before, vi, gifts)
+    title = ` • ${Titled(GiftName(gifts, vi))}`
     try {
-        const Pictures = await OmikujiGiftImages({ cards, before, vi })
+        const Pictures = await OmikujiGiftImages({ cards, before, vi, title: GiftName(gifts, vi).replace(/^\d+ /, '').toUpperCase() })
         await press.followUp(V2({ embeds: [Embed(Text)], stacked: Pictures.map(([, Ref]) => Ref), files: Pictures.map(([File]) => File) }))
     } catch (err) {
         //They count all the same: as text
@@ -97,4 +132,4 @@ async function OfferGift(interaction, message, Payload, vi) {
     await AfterMore(press, ['omikuji'], { Drew: cards[0] })
 }
 
-module.exports = { HasGift, OpenGift, OfferGift, GiftRow, GiftLine, GiftText, CountDraws }
+module.exports = { GiftsOf, OpenGift, OfferGift, GiftRow, GiftLine, GiftText, CountDraws }

@@ -9,6 +9,10 @@ const OmikujiConfig = {
     // Welcome slips: free draws everybody gets once on every server that has /omikuji (Functions/Fun/omikuji-gift.js), 10 per picture. 0 = none
     // 20 = about 4 stamps for somebody new and a character for 2 out of 3 people (10: 3 stamps, less than half meet one)
     Welcome: 20,
+    // More free draws, only on the main server, once per person, open From - Until (Discord's clock). Never rename a Key: it's who already has it
+    Gifts: [
+        { Key: 'newyear-2027', Draws: 10, From: Date.parse('2027-01-01T00:00:00+07:00'), Until: Date.parse('2028-01-01T00:00:00+07:00'), vi: 'quẻ mừng năm mới 2027', en: 'New Year 2027 slips' }
+    ],
 
     // Daily reset time (UTC hour)
     ResetHourUTC: 22,

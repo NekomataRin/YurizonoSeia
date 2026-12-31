@@ -41,14 +41,14 @@ function drawCard(ctx, x, y, card, picture, fresh, vi) {
     P.text(ctx, (card.Character) ? place[lang] : time[lang], cx, y + ART_H + 117, { size: 25, min: 18, color: P.GREY, align: 'center', maxW })
 }
 
-// Pure renderer. cards = the cards in order, before = what the user had (Key -> times drawn). -> 1 picture per PER cards
-async function RenderOmikujiGift({ cards, before = {}, vi = false }) {
+// Pure renderer. title = what they are, cards = the cards in order, before = what the user had (Key -> times drawn). -> 1 picture per PER cards
+async function RenderOmikujiGift({ cards, before = {}, vi = false, title = (vi) ? 'QUẺ CHÀO MỪNG' : 'WELCOME SLIPS' }) {
     const seen = new Set(Object.keys(before)), fresh = cards.map(({ Key }) => !seen.has(Key) && !!seen.add(Key)), Pictures = []
     for (let from = 0; from < cards.length; from += PER) {
         const part = cards.slice(from, from + PER), { canvas, ctx } = await P.NewPicture(W, H)
         const pictures = await Promise.all(part.map(c => P.LoadImage(ThumbOf(c))))
         const nw = P.number(ctx, `${from + 1} - ${from + part.length} / ${cards.length}`, W - M, 90, { size: 46, color: P.GOLD, align: 'right', line: 6 })
-        P.text(ctx, vi ? 'QUẺ CHÀO MỪNG' : 'WELCOME SLIPS', M, 92, { size: 58, weight: 'italic 700', color: P.GOLD, line: 7, maxW: W - M * 2 - nw - 40 })
+        P.text(ctx, title, M, 92, { size: 58, weight: 'italic 700', color: P.GOLD, line: 7, maxW: W - M * 2 - nw - 40 })
         part.forEach((card, i) => drawCard(ctx, M + (i % COLS) * (TILE_W + GAP), TOP + Math.floor(i / COLS) * STEP, card, pictures[i], fresh[from + i], vi))
         P.drawFooter(ctx, W, H, 'Omikuji', vi, M)
         Pictures.push(await P.Encode(canvas))
