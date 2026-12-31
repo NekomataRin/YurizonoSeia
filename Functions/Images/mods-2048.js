@@ -9,7 +9,7 @@ per mod in the colour of its kind, and the mod select of the setup: slanted pane
 osu! is copied. Owner's wish: sharp (pointed corners, strong flat colours, no gloss, no glow) and minimal glyphs, a few strokes each
 */
 const Kinds = [
-    { vi: 'Thử thách', en: 'Challenge', Color: '#ff4f8b', Mods: ['rotate', 'hidden', 'blitz', 'controls'] },
+    { vi: 'Thử thách', en: 'Challenge', Color: '#ff4f8b', Mods: ['rotate', 'hidden', 'blitz', 'controls', 'limit'] },
     { vi: 'Bàn cờ', en: 'Board', Color: '#8b63ff', Mods: ['frozen', 'gravity', 'twins', 'swap', 'stone'] },
     { vi: 'Bom', en: 'Bombs', Color: '#ff8a1f', Mods: ['bomb', 'bomb-random', 'bomb-true'] }
 ]
@@ -43,6 +43,8 @@ const Glyphs = {
     frozen: Pen => { for (let i = 0; i < 3; i++) Pen.Turn(i / 6, () => { Pen.Line([[50, 4], [50, 96]]); Pen.Line([[36, 12], [50, 27], [64, 12]]); Pen.Line([[36, 88], [50, 73], [64, 88]]) }) },
     //A gamepad's cross, struck through
     controls: Pen => { Pen.Solid([[35, 4], [65, 4], [65, 35], [96, 35], [96, 65], [65, 65], [65, 96], [35, 96], [35, 65], [4, 65], [4, 35], [35, 35]]); Pen.Cut([[14, 86], [86, 14]]) },
+    //Moves crossed off one after the other
+    limit: Pen => { for (const x of [16, 38, 60, 82]) Pen.Line([[x, 10], [x, 90]]); Pen.Line([[2, 76], [98, 24]]) },
     gravity: Pen => { Pen.Line([[50, 4], [50, 60]]); Pen.Solid([[20, 44], [80, 44], [50, 78]]); Pen.Line([[14, 93], [86, 93]]) },
     twins: Pen => { Pen.Line([[68, 24], [68, 8], [8, 8], [8, 68], [24, 68]]); Pen.Solid([[34, 34], [94, 34], [94, 94], [34, 94]]) },
     swap: Pen => { Pen.Line([[6, 31], [70, 31]]); Pen.Solid([[62, 10], [96, 31], [62, 52]]); Pen.Line([[94, 71], [30, 71]]); Pen.Solid([[38, 50], [4, 71], [38, 92]]) },
@@ -117,7 +119,8 @@ function drawBadge(ctx, mod, x, y, w, Color = KindOf(mod).Color) {
 /* ---- Mod select ---- */
 
 // Everything the select has to know about a game. Fits(mods) = can they be played together?
-const Game2048 = { Kinds, Mods, Fits: (mods) => !Refuse(mods), Times, Title: 'Game 2048', Limit: (vi) => (vi) ? `Tối đa ${MAX} mod, có Blitz thì ${MAX_BLITZ}` : `Up to ${MAX} mods, ${MAX_BLITZ} with Blitz` }
+const Game2048 = { Kinds, Mods, Fits: (mods) => !Refuse(mods), Times, Title: 'Game 2048', Limit: (vi) => (vi) ? `Tối đa ${MAX} mod, có Blitz thì ${MAX_BLITZ}` : `Up to ${MAX} mods, ${MAX_BLITZ} with Blitz`,
+    More: (vi) => (vi) ? 'Nhiều nhất 2 mod Bàn cờ, riêng Băng giá + Trọng lực + Song sinh thì đủ cả 3' : 'At most 2 Board mods, only Frozen + Gravity + Twins go together as 3' }
 const W = 1100, M = 28, GAP = 18, COL = (W - M * 2 - GAP * 2) / 3, SLANT = 16, ROW = 94, TOP = 176
 const Slanted = (ctx, x, y, w, h) => P.polygon(ctx, [[x + SLANT, y], [x + w, y], [x + w - SLANT, y + h], [x, y + h]])
 
@@ -176,9 +179,64 @@ async function RenderModSelect({ mods, best = 0, vi = false, Game = Game2048 }) 
     if (Object.keys(Game.Mods).some(mod => !mods.includes(mod) && !Game.Fits([...mods, mod]))) P.text(ctx, vi ? 'Mờ = không ghép được với mod đang chọn' : 'Faint = doesn\'t fit with the picked mods', M + 6, H - 24, { size: 22, color: P.GREY })
     return P.Encode(canvas)
 }
+
+/*
+Which mod goes with which (v2.12.0, owner's idea, /minigames): one row per mod, in it the badges of all the others: bright = they can be played
+together, faint and crossed out = they can't. Read from Game.Fits, so it's always what the game really allows
+*/
+async function RenderModChart({ vi = false, Game = Game2048 }) {
+    const { canvas, ctx } = await P.NewPicture(P.SCREEN_W, P.SCREEN_H), M = 44, LABEL = 330, right = P.SCREEN_W - M, more = Game.More?.(vi)
+    const list = Game.Kinds.flatMap(kind => kind.Mods.map(mod => ({ mod, kind }))), top = (more) ? 186 : 150, row = Math.min((P.SCREEN_H - top - 62) / list.length, 92), cell = (right - M - LABEL) / list.length, bw = Math.min(cell - 12, (row - 10) / BADGE)
+    const tw = P.text(ctx, Game.Title, right, 82, { size: 40, color: P.GOLD, align: 'right', line: 6 })
+    P.text(ctx, vi ? 'MOD NÀO ĐI VỚI MOD NÀO' : 'WHICH MODS GO TOGETHER', M, 86, { size: 60, weight: 'italic 700', line: 7, maxW: right - M - tw - 40 })
+    P.text(ctx, Game.Limit(vi), M + 2, 130, { size: 29, color: P.GREY })
+    if (more) P.text(ctx, more, M + 2, 166, { size: 29, color: P.GREY, maxW: right - M })
+
+    list.forEach(({ mod, kind }, r) => {
+        const y = top + r * row, mid = y + row / 2, h = bw * BADGE
+        ctx.fillStyle = (r % 2) ? '#0e0f15' : '#181a24'
+        ctx.fillRect(M, y, right - M, row)
+        ctx.fillStyle = kind.Color
+        ctx.fillRect(M, y, 9, row)
+        P.text(ctx, (vi) ? Game.Mods[mod].nameVi : Game.Mods[mod].name, M + bw + 38, mid + 11, { size: 31, color: P.Bright(kind.Color, 0.6), maxW: LABEL - bw - 50 })
+        drawBadge(ctx, mod, M + 22, mid - h / 2, bw, kind.Color)
+        list.forEach((other, c) => {
+            const x = M + LABEL + c * cell + (cell - bw) / 2
+            if (other.mod === mod) return
+            const fits = Game.Fits([mod, other.mod])
+            ctx.save()
+            if (!fits) ctx.globalAlpha = 0.16
+            drawBadge(ctx, other.mod, x, mid - h / 2, bw, other.kind.Color)
+            ctx.restore()
+            if (fits) return
+            const s = h * 0.3, cx = x + bw / 2
+            ctx.save()
+            ctx.lineWidth = 6
+            ctx.strokeStyle = '#ff5a4d'
+            ctx.beginPath()
+            ctx.moveTo(cx - s, mid - s)
+            ctx.lineTo(cx + s, mid + s)
+            ctx.moveTo(cx + s, mid - s)
+            ctx.lineTo(cx - s, mid + s)
+            ctx.stroke()
+            ctx.restore()
+        })
+    })
+    P.text(ctx, vi ? 'Sáng = ghép được, gạch đỏ = không ghép được' : 'Bright = they fit, red cross = they don\'t', M + 2, P.SCREEN_H - 24, { size: 28, color: P.GREY })
+    P.text(ctx, `${Game.Title}  ·  Yurizono Seia`, right, P.SCREEN_H - 24, { size: 26, color: '#fb8bff', align: 'right' })
+    return P.Encode(canvas)
+}
+// Always the same picture until the next start: drawn once per game + language
+const Charts = new Map()
+async function ModChartImage({ vi, Game = Game2048 }) {
+    const key = `${Game.Title}-${vi}`, file = 'mod-chart.jpg'
+    if (!Charts.has(key)) Charts.set(key, await RenderModChart({ vi, Game }))
+    return [new AttachmentBuilder(Charts.get(key), { name: file }), `attachment://${file}`]
+}
+
 async function ModSelectImage(state) {
     const file = 'mods-2048.jpg'
     return [new AttachmentBuilder(await RenderModSelect(state), { name: file }), `attachment://${file}`]
 }
 
-module.exports = { drawBadge, BADGE, RenderModSelect, ModSelectImage }
+module.exports = { drawBadge, BADGE, RenderModSelect, ModSelectImage, RenderModChart, ModChartImage }

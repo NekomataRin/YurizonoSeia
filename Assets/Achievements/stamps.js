@@ -111,7 +111,7 @@ const Has727 = (score) => String(score ?? '').replace(/\D/g, '').includes('727')
 /*
 /game-2048, its own section (v2.3.0, owner's idea). A game with several mods counts for the stamps of each of them, no stamp wants an exact
 set of mods (only "no mod" ones want none); the stamps of Anomaly want Hidden + Swap, whatever else is on. The highest tile of a mod (owner, v2.10.0: 2048 was
-far too much for the hard ones): what a careful simulated player still reaches: 1024 in under 8% of the games = 512 (Hidden + Swap, the 3 bombs), 2048 hardly
+far too much for the hard ones): what a careful simulated player still reaches: 1024 in under 8% of the games = 512 (Hidden + Swap, the 3 bombs, Move Limit), 2048 hardly
 ever = 1024 (Swap, Crossed Wires, Blitz, Gravity, Stone), else 2048 / 4096, no mod 8192. The number in a Key is the tile it had before: a Key never changes.
 "Few moves" = moves made until that tile was there, an undone one counts too (an undo gives another new tile), only without mods
 */
@@ -178,6 +178,10 @@ const Stamps2048 = [
         Mod2048('controls', 1024, 'keyboard', 4, 'Vô Chiêu Thắng Hữu Chiêu', 'The Technique of No Technique')
     ),
     ...Steps(
+        Mod2048('limit', 256, 'piggy-bank', 3, 'Tiết Kiệm', 'Thrifty'),
+        Mod2048('limit', 512, 'tally-mark-5', 4, 'Thần Cơ Diệu Toán', 'Master Strategist')
+    ),
+    ...Steps(
         Mod2048('frozen', 256, 'snowman', 2, 'Rét Run', 'Shivering'),
         Mod2048('frozen', 1024, 'snowflake-2', 3, 'Phá Băng', 'Icebreaker'),
         Mod2048('frozen', 2048, 'snowflake-1', 3, 'Băng Tâm', 'Heart of Ice')
@@ -231,6 +235,7 @@ const Stamps2048 = [
     Feat2048('hidden', 'on-target', 3, 'Nhắm Mắt Cũng Trúng', 'With My Eyes Shut', 'Ra ô 512 lúc bàn cờ đang ẩn', 'Tile 512 while the board is hidden', g => g.feats?.blind),
     Feat2048('gravity', 'falling-rocks', 2, 'Tuyết Lở', 'Avalanche', 'Trọng lực: gộp 4 cặp một nước', 'Gravity: 4 pairs in one move', g => g.feats?.avalanche),
     Feat2048('twins', 'double-fish', 2, 'Song Hỷ Lâm Môn', 'Double Happiness', 'Song sinh: mọc hai ô 4 một lúc', 'Twins: two new 4s at once', g => g.feats?.twoFours),
+    Feat2048('limit', 'sewing-string', 4, 'Không Thừa Không Thiếu', 'Not One to Spare', 'Đếm nước: kịp mốc ở nước cuối', 'Move Limit: in time, last move', g => g.feats?.lastMove),
     Feat2048('swap', 'lucky-fisherman', 2, 'Đổi Đời', 'Change of Fortune', 'Ô lớn nhất (512+) bị đổi chỗ', 'The biggest tile (512+) is swapped', g => g.feats?.swapBig),
     Feat2048('stone', 'stone-path', 3, 'Đá Cản Địa', 'In the Way', 'Thua khi đá nằm giữa bàn cờ', 'Lose with the rock in the middle', g => g.feats?.stoneMiddle),
     Feat2048('bomb', 'bomber', 3, 'Chuyên Gia Gỡ Bom', 'Bomb Squad', 'Bom đôi: gỡ 50 quả một ván', 'Double Trouble: 50 defused in a game', g => g.mods.includes('bomb') && g.defused >= 50),

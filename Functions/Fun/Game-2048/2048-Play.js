@@ -51,9 +51,15 @@ only the number of the cell (1 - 16, from the top left), never its value (owner'
 function LiveLines(view, vi, from) {
     const Line = (v, e) => (vi) ? v : e, At = (ms) => `<t:${Math.round((from + ms) / 1000)}:R>`
     const Cell = (at) => Line(`**ô ${at}** (hàng ${Math.ceil(at / 4)}, cột ${(at - 1) % 4 + 1})`, `**cell ${at}** (row ${Math.ceil(at / 4)}, column ${(at - 1) % 4 + 1})`)
-    const { clock, fuse, bombs, ice, bonus, defused, pressed, tried, mixed } = view, lines = [], unseen = bombs.filter(b => !b.shown)
+    const { clock, fuse, bombs, ice, bonus, defused, pressed, tried, mixed, limit } = view, lines = [], unseen = bombs.filter(b => !b.shown)
     if (clock !== null) lines.push(`<a:LYG_Clock:1084322030331105370> **${Line('Hết giờ', 'Time is up')}** ${At(clock)}${(bonus) ? ` • **+${bonus}s**` : ''}`)
     const Way = (way) => `**${Line(...{ up: ['Lên', 'Up'], down: ['Xuống', 'Down'], left: ['Trái', 'Left'], right: ['Phải', 'Right'] }[way])}**`
+    if (limit) {
+        const { goal, left, raised } = limit, Moves = Line(`**${left} nước**`, `**${left}** move${(left === 1) ? '' : 's'}`)
+        lines.push((raised) ? `<a:LYG_Star:1084085189174632538> **${Line(`Kịp ô ${goal / 2} rồi!`, `Tile ${goal / 2}, in time!`)}** ${Line(`Mốc kế tiếp là **ô ${goal}**, còn ${Moves}`, `Next is **tile ${goal}**, ${Moves} left`)}`
+            : (left <= 10) ? `<:momoishock:1230898036205682778> **${Line('Sắp hết lượt!', 'Almost out of moves!')}** ${Line(`Chỉ còn ${Moves} để ra **ô ${goal}**`, `${Moves} left for **tile ${goal}**`)}`
+                : `<:SeiaPeek:1244890461592621147> ${Line(`Còn ${Moves} để ra **ô ${goal}**`, `${Moves} left for **tile ${goal}**`)}`)
+    }
     if (tried) lines.push(`<:seiaehem:1244128370669650060> ${Line(`Nút ${Way(tried.button)} đang là ${Way(tried.way)}, mà hướng đó không đi được`, `The ${Way(tried.button)} button means ${Way(tried.way)} now, and nothing can move there`)}`)
     else if (pressed) lines.push(`<:SeiaPeek:1244890461592621147> ${Line(`Nút ${Way(pressed.button)} vừa đi ${Way(pressed.way)}`, `The ${Way(pressed.button)} button went ${Way(pressed.way)}`)}`)
     if (mixed) lines.push(`<:momoishock:1230898036205682778> **${Line('Phím vừa bị tráo!', 'The buttons were mixed up!')}** ${Line('Mũi tên nào cũng có thể nói dối đó.', 'Any arrow may be lying now.')}`)
@@ -73,6 +79,7 @@ function EndText(vi, reason, { Game, kept, old, record }) {
         {
             full: Line(`Hết nước đi rồi... Ván này Sensei được ${Result}.`, `No moves left... You got ${Result}.`),
             bomb: Line(`BÙM! Bom nổ mất rồi, gg Sensei... Ván này được ${Result}.`, `BOOM! The bomb went off, gg Sensei... You got ${Result}.`),
+            moves: Line(`Hết lượt rồi Sensei ơi, chưa kịp ra **ô ${Game.goal}**... Ván này được ${Result}.`, `Out of moves, Sensei, no **tile ${Game.goal}** in time... You got ${Result}.`),
             time: Line(`Hết giờ rồi Sensei ơi! Ván này được ${Result}.`, `Time is up, Sensei! You got ${Result}.`)
         }[Game.lost] ?? ((reason === 'closed') ? Line(`Em bị tắt giữa chừng nên phải khép ván này lại. Sensei được ${Result}.`, `I'm being closed, so this game has to end here. You got ${Result}.`)
             : (reason === 'ended') ? Line(`Em khép ván này lại nha. Sensei được ${Result}.`, `This game ends here. You got ${Result}.`)

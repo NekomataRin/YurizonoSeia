@@ -36,6 +36,12 @@ const Mods = {
         name: 'Crossed Wires', nameVi: 'Loạn phím', Multi: 2.5, Every: 10,
         desc: 'Every 10 moves the 4 arrow buttons are secretly mixed up. Find out which one does what.', descVi: 'Cứ 10 nước thì 4 nút mũi tên bị tráo ngầm. Phải tự dò xem nút nào đi hướng nào.'
     },
+    limit: {
+        //The fewest moves there can be + 10%, from tile 256 on (owner's idea and numbers: the small ones are too much luck). Simulated, a player
+        //who knows about it: tile 256 in 30% of the games, 512 in 13%, 1024 in 8%
+        name: 'Move Limit', nameVi: 'Đếm nước', Multi: 3, From: 256, Extra: 0.1,
+        desc: 'Tile 256 within 130 moves, 512 within 259, 1024 within 517... (fewest possible + 10%), or it\'s over. Undone moves count too.', descVi: 'Ra ô 256 trong 130 nước, 512 trong 259, 1024 trong 517... (tối thiểu + 10%), hết lượt là thua. Nước đã Undo vẫn tính.'
+    },
     gravity: {
         name: 'Gravity', nameVi: 'Trọng lực', Multi: 2.25, Board: true,
         desc: 'After every move all tiles fall down.', descVi: 'Sau mỗi nước, mọi ô đều rơi xuống đáy.'
@@ -77,9 +83,11 @@ const BOMB_MAX = 64
 const Blocked = [
     ['swap', 'stone'], ['swap', 'gravity'], ['swap', 'twins'], ['swap', 'bomb'], ['swap', 'bomb-random'],
     ['stone', 'gravity'], ['stone', 'twins'], ['stone', 'bomb'], ['stone', 'bomb-random'], ['gravity', 'bomb-random'], ['rotate', 'gravity'],
-    //0 - 5%. Blitz (0%) stays: with its clock nobody gets there often anyway, how far one comes is what counts
-    ['controls', 'twins'], ['controls', 'swap'], ['controls', 'stone'], ['controls', 'bomb'], ['controls', 'bomb-random'], ['controls', 'bomb-true']
+    //2 new tiles per move: the limit would be twice as wide, and with half of it tile 256 is there in time in 1% of the games
+    ['limit', 'twins']
 ]
+// Crossed Wires goes with everything (owner, v2.12.0): it only changes what the 4 arrows do, not the board. 0 - 5% get to tile 1024 with the
+// hard ones, that's what the multiplier is for
 // The only 3 board mods that fit together (every pair of them does)
 const Trio = ['frozen', 'gravity', 'twins']
 const MAX = 3, MAX_BLITZ = 4
@@ -128,4 +136,7 @@ function NextTurn(mod, moves) {
     return at
 }
 
-module.exports = { EveryAt, NextTurn, Mods, Order, BOMB_MAX, MAX, MAX_BLITZ, Sort, KeyOf, ModsOf, Refuse, Multi, Points, IsTimed, Names, Times }
+// Move Limit: moves to reach a tile. Every move brings a new one, worth 24/11 on average (10 times a 2, once a 4)
+const MoveLimit = (tile) => Math.ceil(tile * 11 / 24 * (1 + Mods.limit.Extra))
+
+module.exports = { EveryAt, NextTurn, MoveLimit, Mods, Order, BOMB_MAX, MAX, MAX_BLITZ, Sort, KeyOf, ModsOf, Refuse, Multi, Points, IsTimed, Names, Times }

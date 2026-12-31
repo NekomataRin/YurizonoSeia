@@ -92,6 +92,8 @@ module.exports = {
     '2048-combo-blitz-4': '<:HikariShock:1309817736322355202>',
 
     // tile 256 of each mod + the hidden ones with a condition
+    '2048-limit-256': '<:SaltBread1:1400872812884791310>',
+    '2048-limit-512': '<a:LYG_TighnariNotes:1090126010571300874>',
     '2048-controls-256': '<:LYG_CirnoBaka:1183281225620783154>',
     '2048-controls-512': '<a:LYG_OkayuPeek:970314505433268266>',
     '2048-controls-1024': '<:TenshiSmug:1205836795527569469>',
@@ -112,6 +114,7 @@ module.exports = {
     '2048-feat-hidden': '<:SaltSleepy:1400872856174461058>',
     '2048-feat-gravity': '<a:ShirokoPls:1230150896697086102>',
     '2048-feat-twins': '<:MikaFlag2:1416618259318439997>',
+    '2048-feat-limit': '<:SakuyaSweat:1152869716998762557>',
     '2048-feat-swap': '<:Kuro_TF:1019945232210595912>',
     '2048-feat-stone': '<:nagisadisgust:1254453391371796521>',
     '2048-feat-bomb': '<:Senko_Gun:1473176767782191245>',

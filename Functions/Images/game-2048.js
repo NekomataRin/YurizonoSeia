@@ -31,6 +31,7 @@ const Ends = {
     full: { vi: ['HẾT NƯỚC ĐI', 'Ván này đã xong'], en: ['NO MOVES LEFT', 'This game is over'], Color: '#ff5a4d' },
     bomb: { vi: ['BÙM!', 'Bom nổ, ván này đã xong'], en: ['BOOM!', 'The bomb went off'], Color: BOMB },
     time: { vi: ['HẾT GIỜ', 'Ván này đã xong'], en: ['TIME IS UP', 'This game is over'], Color: '#ff5a4d' },
+    moves: { vi: ['HẾT LƯỢT', 'Chưa kịp ra ô {goal}'], en: ['OVER THE LIMIT', 'No tile {goal} in time'], Color: '#ff5a4d' },
     ended: { vi: ['ĐÃ KẾT THÚC', 'Sensei dừng ván này'], en: ['GAME ENDED', 'You ended this game'], Color: '#ff5a4d' }
 }
 // 83.4s -> "1:24"
@@ -39,6 +40,7 @@ function StatusLines(view, vi) {
     const { turnsIn, visible, undo, moves, clock, fuse, bombs, bonus, ice } = view, Line = (v, e) => (vi) ? v : e, lines = [], [bomb] = bombs, unseen = bombs.filter(b => !b.shown).map(b => b.at)
     const InMoves = (n) => Line(`${n} nước`, `${n} move${(n === 1) ? '' : 's'}`), Soon = (n, now = 1) => (n <= now) ? '#ff8a5c' : P.GREY
     if (clock !== null) lines.push([(bonus) ? Line(`Còn lại (+${bonus}s)`, `Time left (+${bonus}s)`) : Line('Còn lại', 'Time left'), MinSec(clock), (clock < 30000) ? BOMB : P.GOLD])
+    if (view.limit) lines.push([Line(`Ra ô ${view.limit.goal} trong`, `Tile ${view.limit.goal} within`), InMoves(view.limit.left), (view.limit.left <= 10) ? BOMB : P.GOLD])
     if (bomb) lines.push([(!unseen.length) ? Line('Bom nổ sau', 'It blows in') : Line(`Bom ở ô ${unseen.join(', ')}, nổ sau`, `Bomb in ${unseen.join(', ')}, blows in`), (fuse !== null) ? MinSec(fuse) : (bombs.length > 1) ? Line(`${bombs.map(b => b.left).join(' và ')} nước`, `${bombs.map(b => b.left).join(' and ')} moves`) : InMoves(bomb.left), BOMB])
     else if (fuse !== null) lines.push([Line('Bom kế tiếp sau', 'Next bomb in'), MinSec(fuse), P.GREY])
     else if (view.bombIn) lines.push([Line('Bom kế tiếp sau', 'Next bomb in'), InMoves(view.bombIn), Soon(view.bombIn, 2)])
@@ -70,7 +72,7 @@ async function RenderGame2048({ view, best = 0, end = null, vi = false }) {
     drawNumber(ctx, RX, 160, RW, 106, vi ? 'Điểm' : 'Score', P.Num(view.points), { size: 58, note: (view.gained) ? `+${P.Num(view.gained)}` : '' })
     drawNumber(ctx, RX, 276, RW, 88, (record) ? (vi ? 'Kỷ lục mới!' : 'New best!') : (vi ? 'Kỷ lục' : 'Best'), P.Num(Math.max(Points(best, view.mods), view.points)), { color: P.GOLD, size: 40, frame: (record) ? P.GOLD : null })
     const w = (RW - 12) / 2
-    drawNumber(ctx, RX, 374, w, 88, vi ? 'Số nước' : 'Moves', P.Num(view.moves), { size: 40 })
+    drawNumber(ctx, RX, 374, w, 88, vi ? 'Số nước' : 'Moves', (view.limit) ? `${view.limit.spent} / ${view.limit.all}` : P.Num(view.moves), { size: 40 })
     drawNumber(ctx, RX + w + 12, 374, w, 88, vi ? 'Ô lớn nhất' : 'Best tile', view.tile ?? '?', { size: 40, color: (view.tile) ? P.Bright(TileOf(view.tile).Color, 0.4) : P.GREY })
 
     const SY = 472, SH = 172
@@ -78,7 +80,7 @@ async function RenderGame2048({ view, best = 0, end = null, vi = false }) {
     if (End) {
         const [title, line] = End[(vi) ? 'vi' : 'en']
         P.text(ctx, title, RX + RW / 2, SY + 86, { size: 42, color: P.Bright(End.Color, 0.45), align: 'center', maxW: RW - 36, line: 5 })
-        P.text(ctx, line, RX + RW / 2, SY + 126, { size: 25, color: P.GREY, align: 'center', maxW: RW - 36 })
+        P.text(ctx, line.replace('{goal}', view.limit?.goal), RX + RW / 2, SY + 126, { size: 25, color: P.GREY, align: 'center', maxW: RW - 36 })
     } else {
         const lines = StatusLines(view, vi), step = Math.min(42, (SH - 14) / lines.length), size = Math.min(28, step - 4)
         lines.forEach(([label, value, color], i) => {

@@ -1,6 +1,6 @@
 //-- Game 2048: one engine for every mod (2048-Mods.js), one object per game (players never share a board)
 const EmojisGame_2048 = require('../../../Assets/Game-2048/game-emojis')
-const { Mods, EveryAt, NextTurn, BOMB_MAX, KeyOf, ModsOf, Points, IsTimed } = require('./2048-Mods')
+const { Mods, EveryAt, NextTurn, MoveLimit, BOMB_MAX, KeyOf, ModsOf, Points, IsTimed } = require('./2048-Mods')
 const Clock = require('../../../Utils/clock')
 
 /*
@@ -75,7 +75,7 @@ class Game2048 {
         this.now = { cells: Empty(), score: 0, moves: 0, gained: 0 }
         this.last = null         // the state before the last move, null = nothing to undo
         this.locked = false      // the last move can't be undone (it brought a bomb: no second try for a better place)
-        this.lost = null         // 'full' = no move left, 'bomb', 'time'
+        this.lost = null         // 'full' = no move left, 'bomb', 'time', 'moves' = the next tile didn't come in time (Move Limit)
         this.ended = false       // ended by the player: it can't be loaded again either
         this.tried = null        // Crossed Wires: { button, way } of a press that couldn't move anything
         this.showOnce = false    // hidden: shown until the next move (a loaded game, the last board)
@@ -83,6 +83,7 @@ class Game2048 {
         this.fuse = (this.On('bomb-true')) ? Mods['bomb-true'].Seconds * 1000 : 0           // Time Bomb: ms until this bomb blows / the next one lands
         this.early = 0           // ... ms the next one lands earlier because the last move defused one (an undo gives them back)
         this.bonus = 0           // seconds the last move added to the clock
+        this.raised = false      // Move Limit: the last move reached the tile, the next one is the goal now
 
         // For the stamps: undos used (null = unknown, a game saved before v2.0.0), biggest tile so far, moves made until each tile
         // was there the first time (an undone move was made too)
@@ -110,6 +111,20 @@ class Game2048 {
     }
     get canUndo() {
         return this.last !== null && !this.locked && !this.over
+    }
+
+    /*
+    Move Limit: the next tile, and the moves left for it. An undone move was made too (else an undo until a 4 comes would beat the limit),
+    and a tile that was undone still counts as reached, like the time it adds in Blitz: an undo never ends the game
+    */
+    get goal() {
+        return Math.max(Mods.limit.From, this.biggest * 2)
+    }
+    get spent() {
+        return this.now.moves + (this.undos ?? 0)
+    }
+    get movesLeft() {
+        return (this.On('limit')) ? Math.max(MoveLimit(this.goal) - this.spent, 0) : null
     }
 
     Feat(name, happened) {
@@ -198,6 +213,7 @@ class Game2048 {
         this.Feat('twoFours', this.On('twins') && this.now.cells.flat().filter(cell => cell?.added && cell.v === 4).length === 2)
         this.AfterMove()
         this.Grow(blind)
+        if (!this.lost && this.movesLeft === 0) this.lost = 'moves'
         if (!this.lost) this.CheckFull()
         return true
     }
@@ -277,6 +293,8 @@ class Game2048 {
         const max = this.MaxTile(), grown = max > this.biggest
         this.Feat('turnUp', grown && max >= 256 && this.On('rotate') && this.now.moves % Mods.rotate.Every === 0)
         this.Feat('blind', grown && max >= 512 && blind)
+        this.raised = grown && this.On('limit') && max >= Mods.limit.From
+        this.Feat('lastMove', this.raised && this.spent === MoveLimit(max))
         this.Feat('buzzer', grown && max >= 128 && this.On('blitz') && this.clock <= 5000)
         for (let tile = this.biggest * 2; tile <= max && this.biggest; tile *= 2) {
             this.spentAt[tile] = this.now.moves + (this.undos ?? 0)
@@ -339,6 +357,7 @@ class Game2048 {
         this.early = 0
         this.tried = null
         this.bonus = 0
+        this.raised = false
         if (this.undos !== null) this.undos++
         this.showOnce = false
         return true
@@ -363,6 +382,7 @@ class Game2048 {
       value (owner's rule): 2 swapped tiles = value null + swapped (v2.4.0, their numbers were shown before: whoever remembers the board
       knows them anyway), a bomb / ice = `at`, the number of its cell (1 - 16). swaps = the cells of swapped tiles that aren't shown
     - pressed / tried = { button, way } of the last press that moved / didn't move anything (Crossed Wires), mixed = the buttons were just mixed up
+    - limit = { goal: the next tile, left: moves left for it, all, spent, raised: the last move reached the one before } (Move Limit)
     - ...In = moves until it happens, ice and each of bombs (the next one to blow first) = { at, left, shown }, clock / fuse = ms
     */
     View() {
@@ -384,6 +404,7 @@ class Game2048 {
             swaps: EVERY_CELL.flatMap(([r, c], i) => (cells[r][c]?.swapped && !Seen(cells[r][c])) ? [i + 1] : []),
             ice: Told(ice, ice?.frozen), bombs, bombIn: (bombs.length) ? null : In('bomb') ?? In('bomb-random'),
             clock: (this.On('blitz')) ? Math.max(this.clock, 0) : null, fuse: (this.On('bomb-true')) ? Math.max(this.fuse, 0) : null, bonus: this.bonus,
+            limit: (this.On('limit')) ? { goal: this.goal, left: this.movesLeft, all: MoveLimit(this.goal), spent: this.spent, raised: this.raised } : null,
             defused: (this.mods.some(mod => Mods[mod].Bomb)) ? this.now.out ?? 0 : null,
             score, points: this.points, gained: Points(gained, this.mods), moves, tile: (visible) ? this.MaxTile() : null, undo: this.canUndo, locked: this.locked
         }
