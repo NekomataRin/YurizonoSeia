@@ -45,7 +45,15 @@ const Glyphs = {
     twins: Pen => { Pen.Line([[68, 24], [68, 8], [8, 8], [8, 68], [24, 68]]); Pen.Solid([[34, 34], [94, 34], [94, 94], [34, 94]]) },
     swap: Pen => { Pen.Line([[6, 31], [70, 31]]); Pen.Solid([[62, 10], [96, 31], [62, 52]]); Pen.Line([[94, 71], [30, 71]]); Pen.Solid([[38, 50], [4, 71], [38, 92]]) },
     stone: Pen => { Pen.Solid([[24, 26], [58, 10], [92, 36], [84, 82], [34, 92], [6, 60]]); Pen.Cut([[24, 26], [50, 46], [92, 36]]); Pen.Cut([[50, 46], [34, 92]]) },
-    bomb: Pen => Round(Pen, () => Pen.Cut([[17, 62], [21, 48], [33, 38]])),
+    //Double Trouble: a bomb twice, smaller
+    bomb: Pen => {
+        for (const [x, y] of [[-1, 42], [45, 2]]) {
+            const At = ([a, b]) => [x + a * 0.56, y + b * 0.56]
+            Pen.Dot(...At([42, 60]), 21)
+            Pen.Solid([[56, 22], [80, 46], [70, 56], [46, 32]].map(At))
+            Pen.Line([[66, 36], [80, 20], [92, 20]].map(At))
+        }
+    },
     'bomb-random': Pen => Round(Pen, () => { for (const [x, y] of [[27, 46], [42, 60], [57, 74]]) Pen.Hole(x, y, 7) }),
     'bomb-true': Pen => Round(Pen, () => Pen.Cut([[42, 37], [42, 61], [60, 70]]))
 }

@@ -21,9 +21,9 @@ const QuickMathConfig = {
     StackAdd: [5, 4.5, 4, 3.5, 3, 2.5, 2],
     // Score multiplier of the whole score, both modes (owner's scale: 0.5 for the easiest, 10 for the hardest)
     MultiList: [0.5, 1, 2, 3.5, 5, 7.5, 10],
-    // Single player (v2.4.0): the answer is picked with a button. How many choices, one of them right (owner's numbers). Even: 2 columns
-    // in Functions/Fun/quick-math-choices.js
-    Choices: [4, 4, 4, 4, 6, 6, 6],
+    // Single player (v2.4.0): the answer is picked with a button. How many choices, one of them right: 4, 6 or 8, evenly over the difficulties
+    // (owner's numbers, v2.6.0, the same in Iochi Mari's /song-guess). Even: 2 columns in Functions/Fun/quick-math-choices.js
+    Choices: [4, 4, 6, 6, 6, 8, 8],
     // Wrong answers / questions without one a game survives, + 1 back at each new level (never more than this)
     Lives: 3,
     Emojis: [

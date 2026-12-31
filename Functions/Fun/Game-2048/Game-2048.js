@@ -1,13 +1,13 @@
 //-- Game 2048: one engine for every mod (2048-Mods.js), one object per game (players never share a board)
 const EmojisGame_2048 = require('../../../Assets/Game-2048/game-emojis')
-const { Mods, BOMB_MAX, KeyOf, ModsOf, Points, IsTimed } = require('./2048-Mods')
+const { Mods, EveryAt, NextTurn, BOMB_MAX, KeyOf, ModsOf, Points, IsTimed } = require('./2048-Mods')
 const Clock = require('../../../Utils/clock')
 
 /*
 A cell = null (empty) or an object that carries everything about its tile, so nothing gets lost when it slides, falls, turns or swaps:
 { v: value, added / merged / swapped: what the last move did to it, frozen: moves it stays frozen, bomb: moves left, of: moves it had (both 0
 with a real time bomb, the clock counts then) } or { stone: true }.
-A state = { cells, score, moves, gained } = everything one undo brings back. The clocks aren't in it: an undo gives no time back
+A state = { cells, score, moves, gained, out: bombs defused so far } = everything one undo brings back. The clocks aren't in it: an undo gives no time back
 */
 const N = 4, EVERY_CELL = Array.from({ length: N * N }, (_, i) => [Math.floor(i / N), i % N])
 const Empty = () => Array.from({ length: N }, () => Array(N).fill(null))
@@ -70,7 +70,8 @@ class Game2048 {
         this.ended = false       // ended by the player: it can't be loaded again either
         this.showOnce = false    // hidden: shown until the next move (a loaded game, the last board)
         this.clock = (this.On('blitz')) ? Mods.blitz.Start * 1000 : 0                       // Blitz: ms left
-        this.fuse = (this.On('bomb-true')) ? Mods['bomb-true'].Seconds * 1000 : 0           // True Time Bomb: ms until this bomb blows / the next one lands
+        this.fuse = (this.On('bomb-true')) ? Mods['bomb-true'].Seconds * 1000 : 0           // Time Bomb: ms until this bomb blows / the next one lands
+        this.early = 0           // ... ms the next one lands earlier because the last move defused one (an undo gives them back)
         this.bonus = 0           // seconds the last move added to the clock
 
         // For the stamps: undos used (null = unknown, a game saved before v2.0.0), biggest tile so far, moves made until each tile
@@ -148,7 +149,9 @@ class Game2048 {
         const next = (this.over || !Lines[direction]) ? null : this.Try(direction)
         if (!next) return false
 
-        const carrier = this.Bomb(), blind = this.On('hidden') && !this.showOnce && !Shown(this.now.moves), merges = next.cells.flat().filter(cell => cell?.merged && !this.now.cells.some(line => line.includes(cell))).length
+        const blind = this.On('hidden') && !this.showOnce && !Shown(this.now.moves), merges = next.cells.flat().filter(cell => cell?.merged && !this.now.cells.some(line => line.includes(cell))).length
+        //Bombs that go away with this move = their tiles were merged
+        const gone = this.Bombs().filter(cell => !next.cells.some(line => line.includes(cell)))
         this.last = this.now
         //New objects: `last` must stay what was seen. The marks of the move before go away
         const cells = next.cells.map(row => row.map(cell => {
@@ -156,17 +159,18 @@ class Game2048 {
             const { v, merged, frozen, bomb, of } = cell, old = this.last.cells.some(line => line.includes(cell))
             return { v, ...(merged && !old) ? { merged } : {}, ...(frozen) ? { frozen } : {}, ...(bomb !== undefined) ? { bomb, of } : {} }
         }))
-        this.now = { cells, score: this.last.score + next.gained, moves: this.last.moves + 1, gained: next.gained }
+        this.now = { cells, score: this.last.score + next.gained, moves: this.last.moves + 1, gained: next.gained, out: (this.last.out ?? 0) + gone.length }
         this.locked = false
         this.showOnce = false
 
-        //The bomb went away with this move = its tile was merged
-        if (carrier && !this.Bomb()) {
+        for (const { v, bomb } of gone) {
             this.defused++
-            this.Feat('lastTurn', carrier.bomb === 1)
-            this.Feat('bomb64', this.On('bomb-random') && carrier.v === BOMB_MAX)
+            this.Feat('lastTurn', bomb === 1)
+            this.Feat('bomb64', this.On('bomb-random') && v === BOMB_MAX)
             this.Feat('fast', this.On('bomb-true') && this.fuse >= (Mods['bomb-true'].Seconds - 1) * 1000)
         }
+        this.early = (gone.length && this.On('bomb-true')) ? Math.max(this.fuse - EveryAt(Mods['bomb-true'], this.now.moves) * 1000, 0) : 0
+        this.fuse -= this.early
         this.Feat('avalanche', this.On('gravity') && !this.On('twins') && merges >= 4)
         this.Feat('chain', !this.On('twins') && merges >= 5)
 
@@ -181,7 +185,7 @@ class Game2048 {
 
     // What the mods do after a move, always in this order
     AfterMove() {
-        const { cells, moves } = this.now, Turn = (mod) => this.On(mod) && moves % Mods[mod].Every === 0
+        const { cells, moves } = this.now, Turn = (mod) => this.On(mod) && NextTurn(Mods[mod], moves - 1) === moves
         if (Turn('swap')) {
             const [a, b] = this.TwoTiles()
             if (b) {
@@ -210,11 +214,16 @@ class Game2048 {
         if (Turn('rotate')) this.now.cells = cells.map((row, r) => row.map((_, c) => cells[N - 1 - c][r]))
         if (this.On('gravity')) this.Fall()
 
-        //Bombs that count moves. The one on the board first: merged with its last move = saved
+        //Bombs that count moves. The ones on the board first: merged with its last move = saved. New ones only when all of them are gone
         for (const kind of ['bomb', 'bomb-random'].filter(k => this.On(k))) {
-            const carrier = this.Bomb()
-            if (carrier && --carrier.bomb <= 0) this.lost = 'bomb'
-            else if (!carrier && Turn(kind)) this.PlaceBomb((kind === 'bomb') ? cell => cell.added : undefined, Mods[kind].Fuse)
+            const carriers = this.Bombs(), { Fuse, Count = 1 } = Mods[kind]
+            for (const cell of carriers) if (--cell.bomb <= 0) this.lost = 'bomb'
+            if (carriers.length || !Turn(kind)) continue
+            //Several at once: on tiles that were there before this move, the new one only when there aren't enough of them
+            for (let i = 0; i < Count; i++) {
+                const Fits = (cell) => cell.bomb === undefined && cell.v <= BOMB_MAX
+                if (Count === 1 || !this.PlaceBomb(cell => Fits(cell) && !cell.added, Fuse)) this.PlaceBomb(Fits, Fuse)
+            }
         }
     }
     TwoTiles() {
@@ -228,11 +237,17 @@ class Game2048 {
         Do(Pick(tiles))
         return true
     }
-    Bomb() {
-        return this.now.cells.flat().find(cell => cell?.bomb !== undefined) ?? null
+    Bombs() {
+        return this.now.cells.flat().filter(cell => cell?.bomb !== undefined)
     }
+    Bomb() {
+        return this.Bombs()[0] ?? null
+    }
+    // -> false when no tile fits
     PlaceBomb(Test = cell => cell.v <= BOMB_MAX, Fuse = () => 0) {
-        if (this.Mark(Test, cell => { cell.bomb = cell.of = Fuse(cell.v) })) this.locked = true
+        const placed = this.Mark(Test, cell => { cell.bomb = cell.of = Fuse(cell.v) })
+        if (placed) this.locked = true
+        return placed
     }
 
     // A bigger tile than ever before: when it came, and the time it adds in Blitz (an undone tile gives nothing twice)
@@ -300,6 +315,8 @@ class Game2048 {
         if (!this.canUndo) return false
         this.now = this.last
         this.last = null
+        this.fuse += this.early
+        this.early = 0
         this.bonus = 0
         if (this.undos !== null) this.undos++
         this.showOnce = false
@@ -324,16 +341,16 @@ class Game2048 {
     - hidden: visible, turnsIn = moves until that changes. Only a new tile is always shown. Of the others only the place is told, never the
       value (owner's rule): 2 swapped tiles = value null + swapped (v2.4.0, their numbers were shown before: whoever remembers the board
       knows them anyway), a bomb / ice = `at`, the number of its cell (1 - 16). swaps = the cells of swapped tiles that aren't shown
-    - ...In = moves until it happens, bomb / ice = { at, left, shown }, clock / fuse = ms
+    - ...In = moves until it happens, ice and each of bombs (the next one to blow first) = { at, left, shown }, clock / fuse = ms
     */
     View() {
         const { cells, score, moves, gained } = this.now, visible = !this.On('hidden') || this.over || this.showOnce || Shown(moves)
         const CellNo = (Test) => EVERY_CELL.findIndex(([r, c]) => Test(cells[r][c])) + 1, Seen = (cell) => visible || !!cell.added
-        const In = (mod) => (this.On(mod)) ? Mods[mod].Every - moves % Mods[mod].Every : null
+        const In = (mod) => (this.On(mod)) ? NextTurn(Mods[mod], moves) - moves : null
         const Told = (cell, left) => (cell) ? { at: CellNo(x => x === cell), left, shown: Seen(cell) } : null
         let turnsIn = 1
         while (this.On('hidden') && Shown(moves + turnsIn) === visible && turnsIn < 9) turnsIn++
-        const carrier = this.Bomb(), ice = cells.flat().find(cell => cell?.frozen)
+        const bombs = this.Bombs().map(cell => Told(cell, cell.bomb)).sort((a, b) => a.left - b.left), ice = cells.flat().find(cell => cell?.frozen)
         return {
             cells: cells.map(row => row.map(cell => {
                 if (cell?.stone) return { stone: true }
@@ -343,8 +360,9 @@ class Game2048 {
             mods: this.mods, mode: this.mode, visible, turnsIn: (this.On('hidden')) ? turnsIn : null,
             swapIn: In('swap'), stoneIn: In('stone'), rotateIn: In('rotate'), freezeIn: (ice) ? null : In('frozen'),
             swaps: EVERY_CELL.flatMap(([r, c], i) => (cells[r][c]?.swapped && !Seen(cells[r][c])) ? [i + 1] : []),
-            ice: Told(ice, ice?.frozen), bomb: Told(carrier, carrier?.bomb), bombIn: (carrier) ? null : In('bomb') ?? In('bomb-random'),
+            ice: Told(ice, ice?.frozen), bombs, bombIn: (bombs.length) ? null : In('bomb') ?? In('bomb-random'),
             clock: (this.On('blitz')) ? Math.max(this.clock, 0) : null, fuse: (this.On('bomb-true')) ? Math.max(this.fuse, 0) : null, bonus: this.bonus,
+            defused: (this.mods.some(mod => Mods[mod].Bomb)) ? this.now.out ?? 0 : null,
             score, points: this.points, gained: Points(gained, this.mods), moves, tile: (visible) ? this.MaxTile() : null, undo: this.canUndo, locked: this.locked
         }
     }

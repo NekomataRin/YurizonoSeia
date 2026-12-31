@@ -3,13 +3,22 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.5.1 (heh.)
+> v2.6.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.6.0
+
+- New `/lore` (Lazy Gang only, like `/omikuji`): the world of LazyTale in short. The map and the old world, 7 regions + Nanaoden, 5 roads, 9 characters, the beginning and the two endings, who wrote what. A menu picks the section, buttons turn the pages. Texts from the lore forum, corrected to what `/omikuji` shows today. The portrait of a character stays hidden until you met them in `/omikuji`. The pictures are made with AI (ComfyUI), there is no budget: every page says so
+- `/quick-math` single player: 4 answers on Easy + Normal, 6 from Hard to Extra, 8 on Phantasm + Asian (before: 4 up to Lunatic, then 6)
+- `/game-2048`: the bombs were too easy. Time Bomb is called Double Trouble now: 2 bombs at once on any tile from 2 to 64, every 10 moves, x3.25. True Time Bomb is called Time Bomb: 20 seconds instead of 30, x3.75. Random Bomb: every 15 moves instead of 30, x3. The longer a game, the more often they come (up to every 5 moves / 5 seconds after the last one / 8 moves). Saved games, scores and stamps are kept (best scores are shown with the new multipliers), "Bomb Squad" = 50 bombs. Fixed: with Frozen a bomb could miss its turn (the ice took the only tile it was allowed to land on). The number of defused bombs is shown
+- Stamp Book: new stars for all 199 stamps, shared out like a bell (5 / 15 / 30 / 30 / 15 / 5% for 1 - 6 stars) instead of the shares of a gacha. 11 stamps have 6 stars, at least one in every section
+- Names of the level stamps: the server level is the position in the sect (Errand Runner - The Ancestor, every server is one), the global level the realm of cultivation (Qi Refining - Ascension, one per person). Before, a person had two realms at once
+- Level up messages show position and cultivation, a new realm gets its own message
 
 ## Changelog - v2.5.1
 

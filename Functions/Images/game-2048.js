@@ -36,10 +36,10 @@ const Ends = {
 // 83.4s -> "1:24"
 const MinSec = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 function StatusLines(view, vi) {
-    const { turnsIn, visible, undo, moves, clock, fuse, bomb, bonus, ice } = view, Line = (v, e) => (vi) ? v : e, lines = []
+    const { turnsIn, visible, undo, moves, clock, fuse, bombs, bonus, ice } = view, Line = (v, e) => (vi) ? v : e, lines = [], [bomb] = bombs, unseen = bombs.filter(b => !b.shown).map(b => b.at)
     const InMoves = (n) => Line(`${n} nước`, `${n} move${(n === 1) ? '' : 's'}`), Soon = (n, now = 1) => (n <= now) ? '#ff8a5c' : P.GREY
     if (clock !== null) lines.push([(bonus) ? Line(`Còn lại (+${bonus}s)`, `Time left (+${bonus}s)`) : Line('Còn lại', 'Time left'), MinSec(clock), (clock < 30000) ? BOMB : P.GOLD])
-    if (bomb) lines.push([(bomb.shown) ? Line('Bom nổ sau', 'It blows in') : Line(`Bom ở ô ${bomb.at}, nổ sau`, `Bomb in cell ${bomb.at}, blows in`), (fuse !== null) ? MinSec(fuse) : InMoves(bomb.left), BOMB])
+    if (bomb) lines.push([(!unseen.length) ? Line('Bom nổ sau', 'It blows in') : Line(`Bom ở ô ${unseen.join(', ')}, nổ sau`, `Bomb in ${unseen.join(', ')}, blows in`), (fuse !== null) ? MinSec(fuse) : (bombs.length > 1) ? Line(`${bombs.map(b => b.left).join(' và ')} nước`, `${bombs.map(b => b.left).join(' and ')} moves`) : InMoves(bomb.left), BOMB])
     else if (fuse !== null) lines.push([Line('Bom kế tiếp sau', 'Next bomb in'), MinSec(fuse), P.GREY])
     else if (view.bombIn) lines.push([Line('Bom kế tiếp sau', 'Next bomb in'), InMoves(view.bombIn), Soon(view.bombIn, 2)])
     if (turnsIn) lines.push((visible) ? [Line('Bàn cờ ẩn sau', 'Board hides in'), InMoves(turnsIn), P.GREY] : [Line('Hiện lại sau', 'Board is back in'), InMoves(turnsIn), P.GOLD])

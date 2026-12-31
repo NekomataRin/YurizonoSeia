@@ -21,7 +21,7 @@ const Notices = {
             {
                 Name: '<a:LYG_Star:1084085189174632538> All Factor chính thức mở full access',
                 Value: `▸ Mọi lệnh của em giờ đều dùng được ở đây, lệnh quản lý thì vẫn cần role Mod
-▸ Trừ \`/omikuji\` và \`/omikuji-stats\`: All Factor chưa có lore riêng nên chưa thể làm bộ quẻ riêng cho server`
+▸ Trừ \`/omikuji\`, \`/omikuji-stats\` và \`/lore\`: All Factor chưa có lore riêng nên chưa thể làm bộ quẻ riêng cho server`
             }
         ]
     }

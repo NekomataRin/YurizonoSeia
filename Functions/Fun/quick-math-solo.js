@@ -51,14 +51,15 @@ function InterruptedEmbed(interaction, vi, { Difficulty, Level, Question, Score,
         : `## Game Interrupted!\n▸ ${interaction.user}\n**Difficulty** \`${Key}\` | **Level** \`${Level}\` | **Question** \`${Question}\` | **Score** \`${Score}\`\n> ${(closed) ? 'I was closed in the middle of the game, I\'m sorry, Sensei...' : 'Something broke and I couldn\'t go on, I\'m sorry, Sensei...'}\n> Your score so far still counts, and you can start a new game right away.${(NewBest) ? BestLine(vi) : ''}`)
 }
 
-// The choices in 2 rows. no = number of the question (a press on an older one doesn't count), shown = the answer is told: the right one is
+// The choices in rows of 3 at most (4 long numbers don't fit next to each other on a phone). no = number of the question (a press on an older one doesn't count), shown = the answer is told: the right one is
 // green, the one that was picked by mistake red. Then [Stop], asked = pressed once
 function ChoiceRows(vi, no, { list, right }, { shown = false, picked = null, asked = false } = {}) {
     const Choice = (text, i) => new ButtonBuilder().setCustomId(`qm:${no}:${i}`).setLabel(text).setDisabled(shown)
         .setStyle((!shown) ? ButtonStyle.Primary : (i === right) ? ButtonStyle.Success : (i === picked) ? ButtonStyle.Danger : ButtonStyle.Secondary)
-    const per = list.length / 2, all = list.map(Choice)
+    const all = list.map(Choice), rows = []
+    for (let left = Math.ceil(all.length / 3); left > 0; left--) rows.push(new ActionRowBuilder().addComponents(all.splice(0, Math.ceil(all.length / left))))
     return [
-        new ActionRowBuilder().addComponents(all.slice(0, per)), new ActionRowBuilder().addComponents(all.slice(per)),
+        ...rows,
         new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`qm:${no}:stop`).setEmoji('911168125289005166').setDisabled(shown)
             .setStyle((asked) ? ButtonStyle.Danger : ButtonStyle.Secondary)
             .setLabel((asked) ? (vi ? '| Bấm lần nữa để dừng' : '| Press again to stop') : (vi ? '| Dừng ván' : '| Stop the game')))

@@ -6,7 +6,12 @@ Mods of /game-2048 (v2.3.0, owner's idea: like osu!, a game is played with 0 - 4
 - Board: it changes what happens on the board (at most 2 of them, see Fits)
 - Timed: real time, so the game can't be saved. Bomb: only one kind of bomb per game
 The multipliers and the pairs that don't fit come from thousands of simulated games: how many reach tile 1024
+The names of 2 bombs changed in v2.6.0 (owner), their keys can't: 'bomb' = Double Trouble (was Time Bomb), 'bomb-true' = Time Bomb (was True Time Bomb)
+- Every: moves between two turns. Least + Ramp (bombs, owner, v2.6.0: the longer the game, the more bombs) = one move less every `Ramp` moves,
+  down to `Least`; Time Bomb: the same with the seconds until the next one after a bomb was defused (the time to defuse it stays `Seconds`)
 */
+// Moves to defuse a bomb by tile: with 10 for all of them a 64 can't be saved
+const Fuse = (tile) => ({ 8: 12, 16: 16, 32: 22, 64: 30 })[tile] ?? 10
 const Mods = {
     rotate: {
         name: 'Rotate', nameVi: 'Xoay vần', Multi: 1.25, Every: 10, Emoji: '<:WHAT:1086172189482549248>',
@@ -35,9 +40,9 @@ const Mods = {
         desc: 'Every move brings 2 new tiles instead of 1.', descVi: 'Mỗi nước mọc 2 ô mới thay vì 1.'
     },
     bomb: {
-        //One every 10 moves was too few (owner, v2.4.0); 8 or 7 hardly change anything, 5 = tile 1024 in 23% of the simulated games, not 37%
-        name: 'Time Bomb', nameVi: 'Bom hẹn giờ', Multi: 2.5, Bomb: true, Every: 5, Fuse: () => 10,
-        desc: 'Every 5 moves the new tile carries a bomb (one at a time). Merge it within 10 moves, or it\'s gg.', descVi: 'Cứ 5 nước thì ô mới mang theo bom (mỗi lúc một quả). Gộp nó trong 10 nước, không thì gg.'
+        //2 at once on any small tile (owner, v2.6.0; it was one on the new tile). Tile 1024 in 4% of the simulated games (23% before)
+        name: 'Double Trouble', nameVi: 'Bom đôi', Multi: 3.25, Bomb: true, Every: 10, Least: 5, Ramp: 100, Count: 2, Fuse,
+        desc: 'Every 10 moves 2 bombs land on tiles from 2 to 64, later on up to every 5 moves (once both are gone). 10 - 30 moves to merge each, the bigger the longer.', descVi: 'Cứ 10 nước thì 2 quả bom rơi vào hai ô từ 2 tới 64, càng về sau càng dày, tới mỗi 5 nước (gỡ hết mới có lượt mới). Có 10 - 30 nước để gộp mỗi quả, ô càng lớn càng lâu.'
     },
     swap: {
         name: 'Swap', nameVi: 'Đổi chỗ', Multi: 2.5, Board: true, Every: 5,
@@ -48,13 +53,14 @@ const Mods = {
         desc: 'A rock blocks one cell and rolls to another one every 10 moves.', descVi: 'Một tảng đá chắn mất một ô, cứ 10 nước lại lăn sang chỗ khác.'
     },
     'bomb-random': {
-        //Moves to defuse by tile: with 10 for all of them a 64 can't be saved
-        name: 'Random Bomb', nameVi: 'Bom ngẫu nhiên', Multi: 2.75, Bomb: true, Every: 30, Fuse: (tile) => ({ 8: 12, 16: 16, 32: 22, 64: 30 })[tile] ?? 10,
-        desc: 'Every 30 moves a bomb lands on any tile from 2 to 64. 10 - 30 moves to merge it, the bigger the longer.', descVi: 'Cứ 30 nước thì bom rơi vào một ô bất kỳ từ 2 tới 64. Có 10 - 30 nước để gộp, ô càng lớn càng lâu.'
+        //Every 30 moves was too easy (owner, v2.6.0): tile 1024 in 2.5% of the simulated games, not 12%
+        name: 'Random Bomb', nameVi: 'Bom ngẫu nhiên', Multi: 3, Bomb: true, Every: 15, Least: 8, Ramp: 75, Fuse,
+        desc: 'Every 15 moves a bomb lands on any tile from 2 to 64, later on up to every 8 moves. 10 - 30 moves to merge it, the bigger the longer.', descVi: 'Cứ 15 nước thì bom rơi vào một ô bất kỳ từ 2 tới 64, càng về sau càng dày, tới mỗi 8 nước. Có 10 - 30 nước để gộp, ô càng lớn càng lâu.'
     },
     'bomb-true': {
-        name: 'True Time Bomb', nameVi: 'Bom giờ thật', Multi: 3.25, Bomb: true, Timed: true, Seconds: 30,
-        desc: 'Every 30 real seconds a bomb lands on any tile from 2 to 64. 30 seconds to merge it.', descVi: 'Cứ 30 giây thật thì bom rơi vào một ô bất kỳ từ 2 tới 64. Có đúng 30 giây để gộp.'
+        //30 seconds were too easy (owner, v2.6.0): tile 1024 in 1.1% of the simulated games, not 19%; with 15 a bomb on a 64 can hardly be saved
+        name: 'Time Bomb', nameVi: 'Bom hẹn giờ', Multi: 3.75, Bomb: true, Timed: true, Seconds: 20, Least: 5, Ramp: 50,
+        desc: 'A bomb lands on any tile from 2 to 64, 20 real seconds to merge it. The next one comes after 20 seconds, later on after 5.', descVi: 'Bom rơi vào một ô bất kỳ từ 2 tới 64, có đúng 20 giây thật để gộp. Gỡ xong thì 20 giây sau có quả mới, càng về sau càng nhanh, tới 5 giây.'
     }
 }
 const Order = Object.keys(Mods)
@@ -62,7 +68,7 @@ const Order = Object.keys(Mods)
 const BOMB_MAX = 64
 
 // Pairs hardly anybody gets to tile 1024 with (0 - 8% of the simulated games, each of the 2 alone does better). Only new games: a saved one
-// or a best score with a pair that was blocked later goes on as before (Stone + Time Bomb, v2.4.0)
+// or a best score with a pair that was blocked later goes on as before (Stone + Double Trouble, v2.4.0)
 const Blocked = [
     ['swap', 'stone'], ['swap', 'gravity'], ['swap', 'twins'], ['swap', 'bomb'], ['swap', 'bomb-random'],
     ['stone', 'gravity'], ['stone', 'twins'], ['stone', 'bomb'], ['stone', 'bomb-random'], ['gravity', 'bomb-random'], ['rotate', 'gravity']
@@ -106,4 +112,13 @@ const IsTimed = (mods) => mods.some(m => Mods[m].Timed)
 const Names = (mods, vi) => (mods.length) ? mods.map(m => (vi) ? Mods[m].nameVi : Mods[m].name).join(' + ') : (vi) ? 'Không mod' : 'No mod'
 const Times = (mods) => `x${Multi(mods)}`
 
-module.exports = { Mods, Order, BOMB_MAX, MAX, MAX_BLITZ, Sort, KeyOf, ModsOf, Refuse, Multi, Points, IsTimed, Names, Times }
+// Every of a mod after that many moves (Time Bomb: Seconds)
+const EveryAt = ({ Every, Seconds, Least, Ramp }, moves) => (Ramp) ? Math.max((Seconds ?? Every) - Math.floor(moves / Ramp), Least) : Every
+// Its first turn after that many moves. Only depends on the moves: an undo or a saved game changes nothing
+function NextTurn(mod, moves) {
+    let at = 0
+    while (at <= moves) at += EveryAt(mod, at)
+    return at
+}
+
+module.exports = { EveryAt, NextTurn, Mods, Order, BOMB_MAX, MAX, MAX_BLITZ, Sort, KeyOf, ModsOf, Refuse, Multi, Points, IsTimed, Names, Times }

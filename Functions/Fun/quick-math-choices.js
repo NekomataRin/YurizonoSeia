@@ -5,7 +5,7 @@ const { FormatAnswer } = require('./quick-math')
 The choices of a single player question (v2.4.0): the right answer + wrong ones that can't be told apart without solving it.
 All numbers here are cents (hundredths), like Eqt.Cents.
 
-They stand on a grid: 2 columns (the right number and a slip next to it: a real mistake like + instead of -, or a few units off) x 2 or 3 rows
+They stand on a grid: 2 columns (the right number and a slip next to it: a real mistake like + instead of -, or a few units off) x 2 - 4 rows
 (the same two, 10 / 20 / 100... away). The right one stands on a random place of that grid, so nothing about the numbers themselves (the one
 in the middle, the smallest, the one closest to the others) gives it away, and knowing only its last digit still leaves one choice per row
 */

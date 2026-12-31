@@ -9,15 +9,16 @@ const { FindCard, RankCards } = require('../../Assets/RankCards')
 
 // Every write of the global EXP goes through this file, so `Servers` always adds up to `total`
 
-// EXP from a message: `amount` earned on a server, at = Discord's time of the message
+// EXP from a message: `amount` earned on a server, at = Discord's time of the message. -> their new total, null when it wasn't saved
 async function AddGlobalExp(UserID, GuildID, amount, at) {
-    const Add = () => GlobalExp.updateOne({ UserID }, { $inc: { total: amount, [`Servers.${GuildID}`]: amount }, $set: { ReachedAt: at } }, { upsert: true })
+    const Add = () => GlobalExp.findOneAndUpdate({ UserID }, { $inc: { total: amount, [`Servers.${GuildID}`]: amount }, $set: { ReachedAt: at } }, { upsert: true, new: true }).lean()
     try {
         //First EXP ever on 2 servers at the same moment: one of them finds the document already made, once more is enough
-        await Add().catch(err => { if (err.code !== 11000) throw err; return Add() })
+        return (await Add().catch(err => { if (err.code !== 11000) throw err; return Add() })).total
     } catch (err) {
         //The server's EXP is already saved, level ups must go on
         Log.Error(`Global EXP of ${UserID} (+${amount}) not saved:`, err)
+        return null
     }
 }
 

@@ -1,11 +1,11 @@
 const Level = require('../../Database/Ranking/Leveling')
-const { FromTotal } = require('../../Utils/Ranking/lvlcalc')
+const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 const Log = require('../../Utils/logger')
 const { Guilds, Exp, Restrictions } = require('../../Utils/Ranking/guilds')
 const { GivesExp } = require('../../Functions/Ranking/exp-channels')
 const { ExpMultiplier } = require('../../Functions/Ranking/exp-event')
 const { UpdateRankRoles } = require('../../Functions/Ranking/rank-roles')
-const { LevelUpMessage, NewRoleMessage } = require('../../Functions/Ranking/level-up')
+const { LevelUpMessage, NewRoleMessage, RealmUp } = require('../../Functions/Ranking/level-up')
 const { SavedLanguage } = require('../../Utils/language')
 const { AddGlobalExp } = require('../../Functions/Ranking/global-exp')
 const { GiveStamps, TellLater } = require('../../Functions/Fun/stamp-book')
@@ -58,22 +58,23 @@ module.exports = async (client, message) => {
     const { total } = await AddExp(message, xpToGive)
     const { level } = FromTotal(total), oldLevel = FromTotal(total - xpToGive).level
     //Global EXP: its own number, saved apart from the server's
-    await AddGlobalExp(message.author.id, message.guild.id, xpToGive, message.createdTimestamp)
+    const world = await AddGlobalExp(message.author.id, message.guild.id, xpToGive, message.createdTimestamp)
+    const global = (world === null) ? null : { from: GlobalFromTotal(world - xpToGive).level, to: GlobalFromTotal(world).level }, Broke = !!global && RealmUp(global.from, global.to)
 
     //Milestone roles (servers with RankRoles)
     const Roles = await UpdateRankRoles(message.member, total)
-    if (level === oldLevel && !Roles.length) return
+    if (level === oldLevel && !Roles.length && !Broke) return
 
     //In the language they chose with /setup-language. Never chosen (null: many people only chat) = the server's (Lang in guilds.js),
     //with a small line about how to change it. (undefined = the database didn't answer)
     const Channel = client.channels.cache.get(GuildConfig.LevelUpChannel) || message.channel, Saved = await SavedLanguage(message.author.id).catch(() => undefined)
     const vi = (Saved ?? GuildConfig.Lang ?? 'vi') === 'vi', Who = { member: message.member, user: message.author, vi, Hint: Saved === null }
-    if (level === oldLevel) return Channel.send(NewRoleMessage({ ...Who, Roles }))
+    if (level === oldLevel && !Broke) return Channel.send(NewRoleMessage({ ...Who, Roles }))
 
     //Stamps of that level (/stamp-book). The first look can give others too: those are told in private, after their next command
     const { New } = await GiveStamps(message.guild.id, message.author.id, ['level', 'global']).catch(err => { Log.Error('Stamp book:', err); return { New: [] } })
     const Here = New.filter(s => ['level', 'global'].includes(s.Group)), Others = New.filter(s => !Here.includes(s))
     if (Others.length) await TellLater(message.guild.id, message.author.id, Others).catch(err => Log.Error('Stamp book:', err))
 
-    await Channel.send(await LevelUpMessage({ ...Who, total, oldLevel, Roles, New: Here }))
+    await Channel.send(await LevelUpMessage({ ...Who, total, oldLevel, global, Roles, New: Here }))
 }

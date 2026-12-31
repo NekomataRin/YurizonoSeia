@@ -21,7 +21,7 @@ One running game of /game-2048 (v2.2.0): a picture of the board + the buttons.
 - saved after every move, so a crash loses nothing; a new game without a single move saves nothing and leaves an older save alone
 - a press is answered at once, the board is drawn after that (Utils/buttons.js)
 - killed in the middle (Android, battery): the next start closes the board that was left behind (Settle2048), else its buttons stay dead
-- real time (Blitz, True Time Bomb) = Discord's clock, from the moment the board was shown to the press of a button: a wrong clock of the
+- real time (Blitz, Time Bomb) = Discord's clock, from the moment the board was shown to the press of a button: a wrong clock of the
   phone, a slow drawing or a slow upload never costs time. Pressing while the board is still drawn counts from the press before
 */
 const IDLE_MS = 180000, COOLDOWN_MS = 20000
@@ -51,10 +51,12 @@ only the number of the cell (1 - 16, from the top left), never its value (owner'
 function LiveLines(view, vi, from) {
     const Line = (v, e) => (vi) ? v : e, At = (ms) => `<t:${Math.round((from + ms) / 1000)}:R>`
     const Cell = (at) => Line(`**ô ${at}** (hàng ${Math.ceil(at / 4)}, cột ${(at - 1) % 4 + 1})`, `**cell ${at}** (row ${Math.ceil(at / 4)}, column ${(at - 1) % 4 + 1})`)
-    const { clock, fuse, bomb, ice, bonus } = view, lines = []
+    const { clock, fuse, bombs, ice, bonus, defused } = view, lines = [], unseen = bombs.filter(b => !b.shown)
     if (clock !== null) lines.push(`<a:LYG_Clock:1084322030331105370> **${Line('Hết giờ', 'Time is up')}** ${At(clock)}${(bonus) ? ` • **+${bonus}s**` : ''}`)
-    if (bomb && !bomb.shown) lines.push(`<:momoishock:1230898036205682778> ${Line('Bom ở', 'Bomb in')} ${Cell(bomb.at)}${(fuse === null) ? Line(`, còn **${bomb.left} nước**`, `, **${bomb.left}** move${(bomb.left === 1) ? '' : 's'} left`) : ''}`)
-    if (fuse !== null) lines.push(`<:hoshinooops:1230898513186000996> **${(bomb) ? Line('Bom nổ', 'It blows') : Line('Bom kế tiếp', 'Next bomb')}** ${At(fuse)}`)
+    if (unseen.length) lines.push(`<:momoishock:1230898036205682778> ${unseen.map(b => `${Line('Bom ở', 'Bomb in')} ${Cell(b.at)}${(fuse === null) ? Line(`, còn **${b.left} nước**`, `, **${b.left}** move${(b.left === 1) ? '' : 's'} left`) : ''}`).join(' | ')}`)
+    //A bomb is gone with its tile: without this line it seemed to vanish by itself (bug report, v2.6.0)
+    if (defused) lines.push(`<:MomoiNi:1260866228671479849> ${Line(`Đã gỡ **${defused}** quả bom`, `**${defused}** bomb${(defused === 1) ? '' : 's'} defused`)}`)
+    if (fuse !== null) lines.push(`<:hoshinooops:1230898513186000996> **${(bombs.length) ? Line('Bom nổ', 'It blows') : Line('Bom kế tiếp', 'Next bomb')}** ${At(fuse)}`)
     if (ice && !ice.shown) lines.push(`-# ${Line('Đang đóng băng:', 'Frozen:')} ${Cell(ice.at)}, ${Line(`còn ${ice.left} nước`, `${ice.left} move${(ice.left === 1) ? '' : 's'} left`)}`)
     return lines
 }
@@ -97,7 +99,7 @@ function Painter(interaction, vi, Game, best) {
         } catch (err) {
             if (drawn) Log.Error('/game-2048: picture failed, emojis instead:', err)
             drawn = false
-            const Told = [['bomb', vi ? 'Bom' : 'Bomb'], ['ice', vi ? 'Băng' : 'Ice']].filter(([key]) => view[key]?.shown).map(([key, name]) => ` ▸ ${name}: ${vi ? 'ô' : 'cell'} ${view[key].at}${(view[key].left) ? ` (${view[key].left})` : ''}`).join('') + ((view.swaps.length) ? ` ▸ ${vi ? 'Vừa đổi chỗ: ô' : 'Swapped: cells'} ${view.swaps.join(', ')}` : '')
+            const Told = [...view.bombs.map(b => [b, vi ? 'Bom' : 'Bomb']), [view.ice, vi ? 'Băng' : 'Ice']].filter(([it]) => it?.shown).map(([it, name]) => ` ▸ ${name}: ${vi ? 'ô' : 'cell'} ${it.at}${(it.left) ? ` (${it.left})` : ''}`).join('') + ((view.swaps.length) ? ` ▸ ${vi ? 'Vừa đổi chỗ: ô' : 'Swapped: cells'} ${view.swaps.join(', ')}` : '')
             Embed.addFields({ name: `▸ ${vi ? 'Điểm' : 'Score'}: ${Num(Game.points)} ▸ ${vi ? 'Số nước' : 'Moves'}: ${Num(Game.moveCount)}${Told}`, value: Game.ToString() })
             return V2({ embeds: [Embed], files: [], attachments: [], components: rows })
         }
