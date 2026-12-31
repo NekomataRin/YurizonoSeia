@@ -10,6 +10,7 @@ const QM = require('../../Assets/QuickMath/config')
 const { CreateEqt, IsCorrect, MultiOf, AnswerPoints } = require('./quick-math')
 const { GameEmbed, Capital } = require('./quick-math-setup')
 const { StartGame, Sender, SendLate } = require('./running-games')
+const { Answers } = require('./answers')
 const { RankingImage } = require('../Images/ranking')
 const { NameOf } = require('../Images/panels')
 
@@ -50,24 +51,32 @@ function Ranking(players) {
 }
 
 // One question: resolves with { winner: message } | { skip: true } | { stop: true } | {} (time is up).
-// onGuess(message, right) is called for every answer; anything else is just chat
-function WaitRoom(interaction, message, { time, Eqt, ignore, onGuess }) {
+// inbox = Answers() of this game, onGuess(message, right) is called for every answer
+function WaitRoom(interaction, message, { time, Eqt, inbox, onGuess }) {
     return new Promise(resolve => {
         let done = false
-        const typed = interaction.channel.createMessageCollector({ filter: m => !m.author.bot && !ignore(m.author.id) && LooksLikeAnswer(m.content), time })
-        const pressed = message.createMessageComponentCollector({ time })
+        const pressed = message.createMessageComponentCollector({ time: time + 5000 })
         const finish = (value) => {
             if (done) return
             done = true
             resolve(value)          //before stop(): stop() fires 'end' right away
-            typed.stop('done')
+            inbox.Skip()
             pressed.stop('done')
         }
-        typed.on('collect', (m) => {
-            if (done) return
-            const right = IsCorrect(m.content, Eqt)
-            onGuess(m, right)
-            if (right) finish({ winner: m })
+        const Read = async () => {
+            const end = performance.now() + time, last = message.createdTimestamp + time
+            while (!done) {
+                const m = await inbox.Next(message, Math.max(end - performance.now(), 0), last)
+                if (!m) return finish({})
+                if (done) return
+                const right = IsCorrect(m.content, Eqt)
+                onGuess(m, right)
+                if (right) finish({ winner: m })
+            }
+        }
+        Read().catch(err => {
+            Log.Error('/quick-math multiplayer: answers not read:', err)
+            finish({})
         })
         pressed.on('collect', async (i) => {
             if (i.user.id !== interaction.user.id) {
@@ -77,7 +86,6 @@ function WaitRoom(interaction, message, { time, Eqt, ignore, onGuess }) {
             await i.deferUpdate().catch(() => {})
             finish((i.customId === 'qm-room:stop') ? { stop: true } : { skip: true })
         })
-        typed.on('end', () => finish({}))
     })
 }
 
@@ -121,8 +129,8 @@ async function FinalMessage(interaction, LangKey, { difficulty, questions, done,
 const ClosedText = (vi, done, questions) => (done >= questions) ? null : vi ? `ván bị gián đoạn ở câu ${done + 1}, em bị tắt giữa chừng` : `cut short at question ${done + 1}, I was closed in the middle of it`
 const ClosedQuestion = (interaction, vi, difficulty) => V2({ embeds: [GameEmbed(interaction, difficulty, vi ? 'Ván bị gián đoạn ở câu này, em xin lỗi mọi người...' : 'The game was cut short at this question, I\'m sorry, everyone...', 'Grey')], allowedMentions: { parse: [] } })
 
-// setup = { difficulty, time, questions }, ignore(userId) = true for players busy with a single player game in this channel
-async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, ignore = () => false) {
+// setup = { difficulty, time, questions }
+async function PlayRoom(interaction, LangKey, { difficulty, time, questions }) {
     const vi = (LangKey === 'vi'), Key = Capital(difficulty)
     const quiet = { allowedMentions: { parse: [] } }        //names are shown, nobody gets pinged
     const Send = Sender(interaction)
@@ -152,10 +160,13 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
     const Interrupted = async () => {
         if (over) return
         over = true
+        inbox.Close()
         const Question = (asking) ? message?.edit(ClosedQuestion(interaction, vi, difficulty)).catch(() => {}) : null
         if (players.size) await Send({ ...await FinalMessage(interaction, LangKey, { difficulty, questions, done, players: players.values(), ending: ClosedText(vi, done, questions), picture: false }), ...quiet })
         await Promise.all([Question, game.End()])
     }
+    //Only messages that look like a number are answers, the rest is chat
+    const inbox = Answers(interaction.channel, m => !m.author.bot && LooksLikeAnswer(m.content))
     const game = StartGame(interaction.id, { Kind: 'room', GuildID: interaction.guild.id, ChannelID: interaction.channel.id, UserID: interaction.user.id, LangKey }, Interrupted)
 
     //The setup card (Components V2) becomes the start of the game
@@ -180,7 +191,7 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
 
         let guessed = false
         const end = await WaitRoom(interaction, message, {
-            time: time * 1000, Eqt, ignore,
+            time: time * 1000, Eqt, inbox,
             onGuess: (m, right) => {
                 guessed = true
                 const p = PlayerOf(m)
@@ -230,6 +241,7 @@ async function PlayRoom(interaction, LangKey, { difficulty, time, questions }, i
     }
     if (over) return
     over = true
+    inbox.Close()
 
     //The result first, the database after. Can't be sent: it takes the place of the last question.
     //Nothing goes through (no internet): it's sent later, the copy of the game stays until then

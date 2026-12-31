@@ -1,10 +1,11 @@
-const { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
+const { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder } = require('discord.js')
 
 const { SeiaEmbed, Cut } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
 const { Changelogs } = require('../../Assets/Changelog')
 const { version: Version } = require('../../package.json')
 const { V2 } = require('../../Utils/container')
+const { PageButtons, PageAfter } = require('../../Utils/pages')
 const { WorksOn } = require('../../Handlers/commandHandler')
 const { Categories, CategoryOf, Mention } = require('../../Utils/commands')
 
@@ -12,6 +13,8 @@ const Sparkle = '<a:LYG_Sparkle:1084084997398470747>'
 const Invite = 'https://discord.gg/bQBQYU5vhb'
 // A Components V2 message holds 4000 characters of text, title + footer included
 const MaxPage = 3500
+// Commands on one page at most (v2.4.0, owner's wish: no long pages), the menu picks the category and the arrows turn its pages
+const PerPage = 8
 
 // Who can use a command = the label its description starts with. A page is split into these sections, in this order
 const Labels = [
@@ -41,25 +44,27 @@ function Describe(command, vi) {
 // Without the commands this server doesn't have (MainOnly)
 const CommandsOf = ({ client, guild }, Folder) => client.commands.filter(c => c.Category === Folder && WorksOn(c, guild.id)).sort((a, b) => a.data.name.localeCompare(b.data.name))
 
-// Pages of one category: "Everyone" commands first, then the staff ones (more pages only when it's too long)
+// Pages of one category, all about as long: "Everyone" commands first, then the staff ones
 function CategoryPages(interaction, Folder, vi) {
     const Cat = CategoryOf(Folder)
     const List = CommandsOf(interaction, Folder).map(c => Describe(c, vi))
     const Head = `${Cat.Emoji} **${Cat[vi ? 'vi' : 'en']}** · ${List.length} ${vi ? 'lệnh' : 'commands'}`
-    const Texts = []
-    let Text = ''
+    const Texts = [], per = Math.ceil(List.length / Math.ceil(List.length / PerPage))
+    let Text = '', on = 0
     for (const G of Groups) {
         const Lines = List.filter(c => c.Group === G.Key).map(c => c.Line)
         if (!Lines.length) continue
         const GroupHead = `\n**${G[vi ? 'vi' : 'en']}**\n`
-        Text += GroupHead
-        for (const Line of Lines) {
-            if (Head.length + Text.length + Line.length > MaxPage) {
+        Lines.forEach((Line, i) => {
+            const full = on === per || Head.length + Text.length + GroupHead.length + Line.length > MaxPage
+            if (full) {
                 Texts.push(Text)
-                Text = GroupHead
+                Text = ''
+                on = 0
             }
-            Text += `${Line}\n`
-        }
+            Text += `${(full || !i) ? GroupHead : ''}${Line}\n`
+            on++
+        })
     }
     Texts.push(Text)
 
@@ -67,7 +72,7 @@ function CategoryPages(interaction, Folder, vi) {
     const Foot = `-# \`[ ]\` ${vi ? 'bắt buộc' : 'required'} · \`( )\` ${vi ? 'tuỳ chọn' : 'optional'}${(Clickable) ? ` · ${vi ? 'bấm vào tên lệnh để dùng' : 'click a command to use it'}` : ''}`
     return Texts.map((t, i) => SeiaEmbed(interaction, Cat.Color)
         .setTitle(`${Sparkle} **Yurizono Seia: ${vi ? 'Lệnh' : 'Commands'}** ${Sparkle}`)
-        .setDescription(`${Head}${(Texts.length > 1) ? ` (${i + 1}/${Texts.length})` : ''}\n${t}\n${Foot}`))
+        .setDescription(`${Head}\n${t}\n${Foot}`))
 }
 
 module.exports = {
@@ -138,19 +143,14 @@ module.exports = {
                 { label: '| Credits', description: vi ? 'Những người đã đóng góp cho bot' : 'The people who helped the bot', emoji: '<a:ShirokoChill:1230150488360615937>', value: 'credits', default: current === 'credits' },
                 { label: '| FAQ', description: vi ? 'Mọi câu hỏi vui về con bot' : 'Fun questions about the bot', emoji: '<a:ShirokoWot:1230151146249781298>', value: 'faq', default: current === 'faq' }
             ))
-        const PageRow = (i, total) => new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('help-prev').setEmoji('1086297531379613767').setStyle(ButtonStyle.Success).setDisabled(i === 0),
-            new ButtonBuilder().setCustomId('help-page').setLabel(`| ${vi ? 'Trang' : 'Page'}: ${i + 1}/${total} |`).setStyle(ButtonStyle.Secondary).setDisabled(true),
-            new ButtonBuilder().setCustomId('help-next').setEmoji('1086297678624854077').setStyle(ButtonStyle.Danger).setDisabled(i === total - 1)
-        )
 
         const Sections = { home: Home, clog: Changelog, credits: Credits, faq: FAQ }
         const Pages = {}
         const PagesOf = (section) => (section.startsWith('cat:')) ? (Pages[section] ??= CategoryPages(interaction, section.slice(4), vi)) : [Sections[section]]
-        //Components V2: the menu (and ◀ ▶ when a category has more pages) sits inside the box
+        //Components V2: the menu (and the arrows when a category has more pages) sits inside the box
         const Render = (section, page, rows = true) => {
             const List = PagesOf(section)
-            const Rows = (!rows) ? [] : (List.length > 1) ? [PageRow(page, List.length), Menu(section)] : [Menu(section)]
+            const Rows = (!rows) ? [] : [Menu(section), ...(List.length > 1) ? [PageButtons(page, List.length, (i, n) => `| ${vi ? 'Trang' : 'Page'} ${i + 1}/${n} |`)] : []]
             return V2({ embeds: [List[page]], components: Rows })
         }
 
@@ -161,9 +161,7 @@ module.exports = {
             if (i.customId === 'help-menu') {
                 section = i.values[0]
                 page = 0
-            } else {
-                page = (i.customId === 'help-next') ? Math.min(page + 1, PagesOf(section).length - 1) : Math.max(page - 1, 0)
-            }
+            } else page = PageAfter(i.customId, page, PagesOf(section).length)
             await i.update(Render(section, page)).catch(() => {})
         })
         collector.on('end', () => interaction.editReply(Render(section, page, false)).catch(() => {}))

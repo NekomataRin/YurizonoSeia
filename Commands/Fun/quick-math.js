@@ -10,8 +10,8 @@ const { SetupGame } = require('../../Functions/Fun/quick-math-setup')
 const { PlaySolo } = require('../../Functions/Fun/quick-math-solo')
 const { PlayRoom } = require('../../Functions/Fun/quick-math-room')
 
-// Users setting up or playing a game: one at a time (the cooldown only starts at the end). id -> { multi, channel }
-const Playing = new Map()
+// Users setting up or playing a game: one at a time (the cooldown only starts at the end)
+const Playing = new Set()
 // Channels with a multiplayer game running
 const Rooms = new Set()
 
@@ -55,7 +55,7 @@ module.exports = {
         if (multi && Rooms.has(channel.id)) return interaction.editReply({ embeds: [RoomTaken()] })
 
         let room = false
-        Playing.set(user.id, { multi, channel: channel.id })
+        Playing.add(user.id)
         try {
             const setup = await SetupGame(interaction, LangKey, multi)
             if (!setup) return
@@ -65,11 +65,7 @@ module.exports = {
             if (Rooms.has(channel.id)) return void await interaction.editReply(V2({ embeds: [RoomTaken()] }))
             Rooms.add(channel.id)
             room = true
-            //The answers of a single player game in the same channel aren't answers of this one
-            await PlayRoom(interaction, LangKey, setup, (id) => {
-                const p = Playing.get(id)
-                return !!p && !p.multi && p.channel === channel.id
-            })
+            await PlayRoom(interaction, LangKey, setup)
         } catch (err) {
             //commandrun would write the error on the first message of the game, far up the channel: tell the player down here
             Log.Error('/quick-math stopped:', err)

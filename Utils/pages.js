@@ -1,4 +1,4 @@
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
+const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
 const { V2 } = require('./container')
 
 const PREV = '1086297531379613767', NEXT = '1086297678624854077'
@@ -52,16 +52,27 @@ async function SendPages(interaction, Embeds, Label = (i, n) => `| Page ${i + 1}
 Same buttons, for pages with a picture (/leaderboard): Render(i) -> { embeds, files } of page i, made the first time
 that page is shown (then kept). A press is acknowledged at once (drawing can take more than Discord's 3 seconds), then the
 page is drawn and shown. Every edit sends the page's files again (attachments: [] drops the previous picture).
-Buttons(i, total, Label) = another row than the arrows, its buttons use the same IDs ('next', 'prev'): the Details button of /how-gay-stats,
-or a select menu whose values are page numbers (/stamp-book).
+Buttons(i, total, Label) = another row than the arrows (or several), its buttons use the same IDs ('next', 'prev'): the Details button of
+/how-gay-stats, or a select menu whose values are page numbers.
+Sections = the pages come in groups (/stamp-book): [{ first, count, option }], first = its first page, option = its line in the menu. A menu
+picks the section, the arrows only turn the pages inside it, like the collection of Iochi Mari's /song-gacha-stats: no menu gets long
 */
-async function SendRenderedPages(interaction, Count, Render, Label = (i, n) => `| Page ${i + 1}/${n} |`, Time = 120000, Buttons = PageButtons) {
+const SectionAt = (Sections, i) => Sections.find(s => i >= s.first && i < s.first + s.count)
+function SectionRows(Sections, i, Label) {
+    const now = SectionAt(Sections, i)
+    return [
+        new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('section')
+            .addOptions(Sections.map(s => ({ ...s.option, value: String(s.first), default: s === now })))),
+        ...(now.count > 1) ? [PageButtons(i - now.first, now.count, Label)] : []
+    ]
+}
+async function SendRenderedPages(interaction, Count, Render, Label = (i, n) => `| Page ${i + 1}/${n} |`, Time = 120000, Buttons = PageButtons, Sections = null) {
     const Rendered = new Map()
     const Get = (i) => {
         if (!Rendered.has(i)) Rendered.set(i, Render(i).catch((err) => { Rendered.delete(i); throw err }))
         return Rendered.get(i)
     }
-    const Page = async (i, buttons = true) => V2({ ...await Get(i), attachments: [], components: (buttons && Count > 1) ? [Buttons(i, Count, Label)] : [] })
+    const Page = async (i, buttons = true) => V2({ ...await Get(i), attachments: [], components: (!buttons || Count < 2) ? [] : (Sections) ? SectionRows(Sections, i, Label) : [Buttons(i, Count, Label)] })
 
     let current = 0
     const message = await interaction.editReply(await Page(0))
@@ -70,7 +81,8 @@ async function SendRenderedPages(interaction, Count, Render, Label = (i, n) => `
     const collector = message.createMessageComponentCollector({ filter: i => i.user.id === interaction.user.id, time: Time })
     collector.on('collect', async (i) => {
         //A menu (the page number is its value) or the arrows
-        current = (i.values?.length) ? Number(i.values[0]) : PageAfter(i.customId, current, Count)
+        const { first, count } = (Sections) ? SectionAt(Sections, current) : { first: 0, count: Count }
+        current = (i.values?.length) ? Number(i.values[0]) : first + PageAfter(i.customId, current - first, count)
         const shown = current
         await i.deferUpdate().catch(() => {})
         const payload = await Page(shown).catch(() => null)

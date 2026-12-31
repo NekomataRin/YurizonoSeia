@@ -2,19 +2,25 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
 
 const { SetCooldown } = require('../../../Utils/cooldown')
 const { V2 } = require('../../../Utils/container')
-const { NotYours } = require('../../../Utils/buttons')
+const { NotYours, Answered, Put, TooLate, EditMessage } = require('../../../Utils/buttons')
+const Game2048Db = require('../../../Database/Fun/game-2048')
+const Game2048Best = require('../../../Database/Fun/game-2048-best')
 const Clock = require('../../../Utils/clock')
 const Log = require('../../../Utils/logger')
-const { Track, Untrack, Writer, Persist } = require('../running-games')
+const { NEVER, StartGame, Writer, Persist } = require('../running-games')
 const { Game2048Image } = require('../../Images/game-2048')
-const { EditGame, GameEmbed, Num } = require('./2048-Setup')
-const { SaveBest, ResultOf, WriteSave, FinishSave } = require('./2048-Saves')
+const { GameEmbed, Num } = require('./2048-Setup')
+const { SaveBest, ResultOf, FilterOf, WriteSave, FinishSave } = require('./2048-Saves')
+const { ModsOf } = require('./2048-Mods')
+const { Game2048 } = require('./Game-2048')
 
 /*
 One running game of /game-2048 (v2.2.0): a picture of the board + the buttons.
 - [Save] keeps the game for later, as long as there are moves left. [End] gives it up for good (pressed twice). No move left / the bomb /
   the clock = over. A game with a real clock can't be saved: leaving it ends it
 - saved after every move, so a crash loses nothing; a new game without a single move saves nothing and leaves an older save alone
+- a press is answered at once, the board is drawn after that (Utils/buttons.js)
+- killed in the middle (Android, battery): the next start closes the board that was left behind (Settle2048), else its buttons stay dead
 - real time (Blitz, True Time Bomb) = Discord's clock, from the moment the board was shown to the press of a button: a wrong clock of the
   phone, a slow drawing or a slow upload never costs time. Pressing while the board is still drawn counts from the press before
 */
@@ -80,15 +86,10 @@ function EndText(vi, reason, { Game, kept, old, record }) {
 // For the stamps of /stamp-book (Functions/Fun/stamp-book.js AfterCommand)
 const Feats = (Game) => ({ mode: Game.mode, mods: Game.mods, tile: Game.MaxTile(), score: Game.score, points: Game.points, lost: Game.lost, over: Game.over, undos: Game.undos, spentAt: Game.spentAt, defused: Game.defused, feats: Game.feats })
 
-// Plays Game until it's saved / over, on `message` (the setup card). loaded = it was a saved game, old = a saved game with the same mods
-// exists that this one replaces with its first move, best = best score of these mods (raw), Did = list the result goes in for the stamps
-async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0, Did = [] }) {
-    const { user } = interaction, Who = { guildID: interaction.guild.id, userID: user.id }, Edit = EditGame(interaction, message)
-    const Saver = Writer('Game 2048', (gameStats) => WriteSave(Who, gameStats))
-    let touched = loaded, sure = false, drawn = true
-
-    //The message with the newest board. No picture = the board as emojis
-    const Payload = async (desc, { color, end = null, rows = [] } = {}) => {
+// -> Payload(text, { color, end, rows }): the message with the newest board. No picture = the board as emojis
+function Painter(interaction, vi, Game, best) {
+    let drawn = true
+    return async (desc, { color, end = null, rows = [] } = {}) => {
         const view = Game.View(), Embed = GameEmbed(interaction, (typeof desc === 'function') ? desc(view) : desc, color, Game.mods, vi)
         try {
             const [File, Ref] = await Game2048Image({ view, best, end, vi })
@@ -96,11 +97,23 @@ async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0,
         } catch (err) {
             if (drawn) Log.Error('/game-2048: picture failed, emojis instead:', err)
             drawn = false
-            const Told = [['bomb', vi ? 'Bom' : 'Bomb'], ['ice', vi ? 'Băng' : 'Ice']].filter(([key]) => view[key]?.shown).map(([key, name]) => ` ▸ ${name}: ${vi ? 'ô' : 'cell'} ${view[key].at}${(view[key].left) ? ` (${view[key].left})` : ''}`).join('')
+            const Told = [['bomb', vi ? 'Bom' : 'Bomb'], ['ice', vi ? 'Băng' : 'Ice']].filter(([key]) => view[key]?.shown).map(([key, name]) => ` ▸ ${name}: ${vi ? 'ô' : 'cell'} ${view[key].at}${(view[key].left) ? ` (${view[key].left})` : ''}`).join('') + ((view.swaps.length) ? ` ▸ ${vi ? 'Vừa đổi chỗ: ô' : 'Swapped: cells'} ${view.swaps.join(', ')}` : '')
             Embed.addFields({ name: `▸ ${vi ? 'Điểm' : 'Score'}: ${Num(Game.points)} ▸ ${vi ? 'Số nước' : 'Moves'}: ${Num(Game.moveCount)}${Told}`, value: Game.ToString() })
             return V2({ embeds: [Embed], files: [], attachments: [], components: rows })
         }
     }
+}
+// Which end the picture shows
+const EndOf = (Game, kept) => Game.lost ?? ((Game.ended) ? 'ended' : (kept) ? 'saved' : null)
+
+// Plays Game until it's saved / over, on `message` (the setup card). loaded = it was a saved game, old = a saved game with the same mods
+// exists that this one replaces with its first move, best = best score of these mods (raw), Did = list the result goes in for the stamps
+async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0, Did = [] }) {
+    const { user } = interaction, Who = { guildID: interaction.guild.id, userID: user.id }, Edit = EditMessage(interaction, message)
+    const Saver = Writer('Game 2048', (gameStats) => WriteSave(Who, gameStats))
+    //sure = [End] was pressed once, asked = its question is on the screen (a double click doesn't answer it)
+    let touched = loaded, sure = false, asked = false, presses = 0
+    const Payload = Painter(interaction, vi, Game, best)
     const Hint = (Game.timed)
         ? (vi ? '-# Ván này chạy theo giờ thật nên không lưu được, **Kết thúc ván** là dừng hẳn.' : '-# This game runs on real time and can\'t be saved, **End the game** stops it for good.')
         : (vi ? '-# **Lưu** để hôm khác chơi tiếp, **Kết thúc ván** là dừng hẳn.' : '-# **Save** to go on another day, **End the game** stops it for good.')
@@ -136,74 +149,59 @@ async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0,
     }
 
     /*
-    One picture at a time. Moves are counted right when their button is pressed; while a picture is drawn or sent, further clicks are only
-    answered and the newest board is shown after it: fast clicking never piles up, and no click waits longer than Discord's 3 seconds.
-    Edit = EditGame in 2048-Setup.js
+    Every press is answered at once, and its move is counted right then. One picture at a time: what is pressed while one is drawn or sent is
+    shown together after it, so fast clicking never piles up. press = the newest one, the board goes through it
     */
-    let busy = null, again = false, collector = null
-    const Show = (i = null) => {
-        if (busy) {
-            again = true
-            return void i?.deferUpdate().catch(() => {})
-        }
+    let busy = null, again = false, collector = null, press = null
+    const Show = () => {
+        again = true
+        if (busy) return
         clearTimeout(timer)
         const Run = async () => {
-            const payload = await Board()
-            let sent = (i) ? await i.update({ ...payload, withResponse: true }).then(r => r?.resource?.message, () => Edit(payload)) : await Edit(payload)
+            let sent = null
             while (again) {
                 again = false
-                sent = await Edit(await Board())
+                const question = sure, before = presses
+                sent = await Board().then(payload => Put(press, Edit, payload)).catch(err => void Log.Warn('Game 2048: board not shown:', err.message))
+                asked = question && before === presses && !!sent
             }
             Shown(sent)
         }
-        busy = Run().catch(err => {
-            Log.Warn('Game 2048: board not shown:', err.message)
-            Shown(null)
-        }).finally(() => { busy = null })
+        busy = Run().finally(() => { busy = null })
     }
 
     collector = message.createMessageComponentCollector({ time: IDLE_MS })
     collector.on('collect', (i) => {
         if (i.user.id !== user.id) return void NotYours(i)
-        const Quiet = () => void i.deferUpdate().catch(() => {})
-        if (collector.ended || Game.over) return Quiet()
-        //The first board isn't there yet: a press on the setup card's buttons
-        if (Game.timed && from === null) return Quiet()
+        press = Answered(i)
+        //The first board of a game with a clock isn't there yet: a press on the setup card's buttons
+        if (collector.ended || Game.over || TooLate(i) || (Game.timed && from === null)) return
         const landed = Game.timed && Pass(i.createdTimestamp)
-        if (Game.over) {
-            Quiet()
-            return collector.stop('lost')
-        }
-        if (i.customId === 'save' && !Game.timed) {
-            Quiet()
-            return collector.stop('save')
-        }
-        if (i.customId === 'end' && sure) {
-            Quiet()
+        if (Game.over) return collector.stop('lost')
+        if (i.customId === 'save' && !Game.timed) return collector.stop('save')
+        if (i.customId === 'end' && sure && asked) {
             Game.ended = true
             return collector.stop('ended')
         }
 
-        const moved = (i.customId === 'end') ? false : (i.customId === 'undo') ? Game.Undo() : Game.Move(i.customId), asked = sure
+        const moved = (i.customId === 'end') ? false : (i.customId === 'undo') ? Game.Undo() : Game.Move(i.customId), before = sure
         sure = (i.customId === 'end')
         //Nothing moved and no question to show or take back
-        if (!moved && !sure && !asked && !landed) return Quiet()
+        if (!moved && sure === before && !landed) return
         collector.resetTimer()
+        presses++
+        asked = false
         if (moved) {
+            if (!touched) Copy(true)
             touched = true
             //In the background: a slow database doesn't make the buttons wait
             Saver.Save(Game.Save())
         }
         //The last board comes with the result
-        if (Game.lost) {
-            Quiet()
-            return collector.stop('lost')
-        }
-        Show(i)
+        if (Game.lost) return collector.stop('lost')
+        Show()
     })
 
-    //Seia is being closed: the game stops like with [Save]
-    const Key = interaction.id
     const Done = new Promise(resolve => collector.once('end', (_, reason) => resolve(reason))).then(async (reason) => {
         clearTimeout(timer)
         await busy
@@ -212,26 +210,59 @@ async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0,
         if (Game.timed && !Game.over) Game.ended = true
         const record = touched && Game.score > best, kept = touched && !Game.over
         if (Game.On('hidden')) Game.showOnce = true
-        const payload = await Payload(EndText(vi, reason, { Game, kept, old, record }), { color: 'Grey', end: Game.lost ?? ((Game.ended) ? 'ended' : (kept) ? 'saved' : null) })
+        const payload = await Payload(EndText(vi, reason, { Game, kept, old, record }), { color: 'Grey', end: EndOf(Game, kept) })
         //The result first, the database after
-        await Edit(payload).catch(err => Log.Warn('Game 2048: result not shown:', err.message))
-        if (!touched) return
+        const shown = await Put(press, Edit, payload).catch(err => void Log.Warn('Game 2048: result not shown:', err.message))
+        //Not shown: tried again in the background, else the old buttons stay. Seia is being closed: the copy stays, Settle2048 does it
+        const Closed = (shown || reason !== 'closed') ? game.End((shown) ? null : () => Edit(payload).catch(GoneOrThrow)) : null
+        if (!touched) return void await Closed
 
         const Result = ResultOf(Game, Clock.Now()), Last = Game.Save()
         if (kept) Saver.Save(Last)
         else await Saver.Close()
         await Promise.all([
             Persist('Game 2048 best score', () => (kept) ? SaveBest(Who, Result) : FinishSave(Who, Last, Result)),
-            (reason === 'closed') ? Saver.Idle() : SetCooldown(user.id, 'Game2048', Clock.Now() + COOLDOWN_MS).catch(() => {})
+            (reason === 'closed') ? Saver.Idle() : SetCooldown(user.id, 'Game2048', Clock.Now() + COOLDOWN_MS).catch(() => {}),
+            Closed
         ])
         Did.push(Feats(Game))
-    }).finally(() => Untrack(Key))
-    Track(Key, async () => {
+    })
+    //The copy of running-games.js only says which message has buttons, the board itself is the saved game. Seia is being closed: the game
+    //stops like with [Save]
+    const game = StartGame(interaction.id, { Kind: '2048', GuildID: Who.guildID, ChannelID: interaction.channel.id, UserID: user.id, LangKey: (vi) ? 'vi' : 'en-US', MessageID: message.id }, async () => {
         collector.stop('closed')
         await Done
     })
+    const Copy = (moved) => game.Save({ Data: { mode: Game.mode, moved } })
+    Copy(loaded)
     Show()
     await Done
 }
 
-module.exports = { Play2048, Feats, LiveLines, EndText }
+// The message was deleted, or Seia can't write there anymore: nothing left to do
+const GoneOrThrow = (err) => { if (![...NEVER, 10008].includes(err.code)) throw err }
+
+/*
+A board Seia left behind (doc of Database/Fun/running-game.js, Functions/Fun/settle-games.js): its last state without the buttons. The game
+is saved and can go on with /game-2048, one with a clock is over. channel = null: too old for a message, its score still counts
+*/
+async function Settle2048(interaction, doc, channel) {
+    const vi = (doc.LangKey === 'vi'), { mode, moved } = doc.Data ?? {}, Who = { guildID: doc.GuildID, userID: doc.UserID }
+    const Stats = (moved && ModsOf(mode)) ? (await Game2048Db.find(FilterOf(Who, mode)).lean()).map(d => d.gameStats).sort((a, b) => Number(b.timestamp) - Number(a.timestamp))[0] : null
+    let payload
+    if (Stats) {
+        const Game = new Game2048(mode).Load(Stats), at = Number(Stats.timestamp) || doc.SavedAt
+        if (Game.timed && !Game.over) Game.ended = true
+        const Result = ResultOf(Game, at), kept = !Game.over, best = (channel) ? (await Game2048Best.findOne({ ...Who, mode }).lean())?.score ?? 0 : 0
+        if (kept) await SaveBest(Who, Result)
+        else await FinishSave(Who, Game.Save(), Result)
+        if (Game.On('hidden')) Game.showOnce = true
+        if (channel) payload = await Painter(interaction, vi, Game, best)(EndText(vi, 'closed', { Game, kept }), { color: 'Grey', end: EndOf(Game, kept) })
+    } else payload = V2({
+        embeds: [GameEmbed(interaction, vi ? 'Em bị tắt giữa chừng nên mấy nút ở đây không dùng được nữa. Sensei mở lại `/game-2048` giúp em nhé, ván nào đã lưu thì vẫn còn nguyên.' : 'I was closed in the middle of this, so its buttons don\'t work anymore. Please use `/game-2048` again, Sensei. Your saved games are still there.', 'Grey')],
+        files: [], attachments: []
+    })
+    if (channel && doc.MessageID) await channel.messages.edit(doc.MessageID, payload).catch(err => { if (err.code !== 10008) throw err })
+}
+
+module.exports = { Play2048, Settle2048, Feats, LiveLines, EndText }

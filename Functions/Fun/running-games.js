@@ -10,7 +10,8 @@ Minigames being played, so a crash never throws a result away (same rules as Ioc
 - a refused message is sent once more, then the game ends with the score so far
 - Seia is closed (Ctrl + C, Termux): StopGames settles every game before she logs out
 - she's killed (battery, Android): /quick-math keeps a copy of the game in the database, settle-games.js gives its result
-  at the next start. Games are never resumed: they're timed. /game-2048 has its own save after each move
+  at the next start. Games are never resumed: they're timed. /game-2048 has its own save after each move, its copy here only says which
+  message still has buttons
 - a game cut short starts no cooldown and pings nobody
 */
 const Running = new Map()               // Key -> Interrupt(): shows + saves the result of that game right now
@@ -75,7 +76,7 @@ function Writer(What, Write) {
 }
 
 /*
-A /quick-math game with a copy in the database. Info = { Kind, GuildID, ChannelID, UserID, LangKey }
+A game with a copy in the database. Info = { Kind, GuildID, ChannelID, UserID, LangKey }
 - Save(state): the copy, see Writer
 - End(Before): no more writes, then Before() (saves the best score, sends a result that couldn't be shown; must be safe to run twice)
   and the copy is deleted, in the same queue: a late write can't bring a finished game back. -> like Persist, value = what Before
@@ -105,13 +106,16 @@ async function StopGames(ms = 5000) {
     await Promise.race([Promise.allSettled([...Running.values()].map(Interrupt => Interrupt())), wait(ms)])
 }
 
-// Follow-ups stop working after 15 minutes, long games continue as normal messages. Refused: once more after 2 seconds, then it throws
-const Sender = (interaction) => async (payload) => interaction.followUp(payload)
-    .catch(() => interaction.channel.send(payload))
-    .catch(async () => {
+// Follow-ups stop working after 15 minutes, long games continue as normal messages (without trying the follow-up first: that would only make
+// every question later). Refused: once more after 2 seconds, then it throws
+const TOKEN_MS = 14.5 * 60 * 1000
+const Sender = (interaction) => async (payload) => {
+    const Normal = () => interaction.channel.send(payload), fresh = Clock.Now() - (interaction.createdTimestamp ?? 0) < TOKEN_MS
+    return ((fresh) ? interaction.followUp(payload).catch(Normal) : Normal()).catch(async () => {
         await wait(2000)
-        return interaction.channel.send(payload)
+        return Normal()
     })
+}
 
 // Unknown channel, no access, no permission to write there: the message will never go through
 const NEVER = [10003, 50001, 50013]

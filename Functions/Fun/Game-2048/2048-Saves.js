@@ -70,4 +70,4 @@ async function LoadSaves(Who) {
 // Best scores of the player: set of mods -> raw score
 const BestOf = async ({ guildID, userID }) => Object.fromEntries((await Game2048Best.find({ guildID, userID }).select('-_id mode score').lean()).map(d => [d.mode, d.score]))
 
-module.exports = { MAX_SAVES, SaveBest, ResultOf, WriteSave, FinishSave, LoadSaves, BestOf }
+module.exports = { MAX_SAVES, SaveBest, ResultOf, FilterOf, WriteSave, FinishSave, LoadSaves, BestOf }

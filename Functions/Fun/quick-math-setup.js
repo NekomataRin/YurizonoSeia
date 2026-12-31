@@ -26,7 +26,10 @@ function SetupRows(vi, multi, pick) {
     const Menu = (id, placeholder, options) => new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(id).setPlaceholder(placeholder).addOptions(options))
     const rows = [Menu('qm:diff', vi ? 'Độ khó' : 'Difficulty', QM.Difficulties.map((d, i) => ({
         label: (vi) ? `[${Capital(d)}] ${QM.NamesVi[i]}` : `[${Capital(d)}]`, value: d, emoji: QM.Emojis[i], default: d === pick.difficulty,
-        description: vi ? `${QM.Timer[i]} giây mỗi câu • hệ số điểm x${QM.MultiList[i]}` : `${QM.Timer[i]}s per question • score x${QM.MultiList[i]}`
+        description: [
+            ...(multi) ? [] : [vi ? `${QM.Choices[i]} đáp án` : `${QM.Choices[i]} choices`],
+            vi ? `${QM.Timer[i]} giây mỗi câu • hệ số điểm x${QM.MultiList[i]}` : `${QM.Timer[i]}s per question • score x${QM.MultiList[i]}`
+        ].join(' • ')
     })))]
     if (multi) {
         const own = (pick.difficulty) ? QM.Timer[QM.Difficulties.indexOf(pick.difficulty)] : null
@@ -50,7 +53,7 @@ function SetupCard(interaction, vi, multi, pick) {
     const text = [
         (multi)
             ? (vi ? 'Sensei là chủ phòng! Sensei thiết lập ván chơi rồi bấm **Bắt đầu** nhé.' : 'You are the host, Sensei! Please set up the game, then press **Start**.')
-            : (vi ? 'Sensei muốn chơi độ khó nào? Ván chơi bắt đầu ngay khi Sensei chọn.' : 'Which difficulty would you like, Sensei? The game starts as soon as you pick one.'),
+            : (vi ? 'Trắc nghiệm nhé: mỗi câu chỉ có một đáp án đúng. Sensei muốn chơi độ khó nào? Ván chơi bắt đầu ngay khi Sensei chọn.' : 'Multiple choice: only one answer of each question is right. Which difficulty would you like, Sensei? The game starts as soon as you pick one.'),
         `▸ **${vi ? 'Chế độ' : 'Mode'}:** \`${(multi) ? (vi ? 'Nhiều Người' : 'Multiplayer') : (vi ? 'Chơi Đơn' : 'Single Player')}\``,
         `▸ **${vi ? 'Độ khó' : 'Difficulty'}:** ${(pick.difficulty) ? `\`${Capital(pick.difficulty)}\`` : (vi ? '`chưa chọn`' : '`not picked yet`')}`
     ]

@@ -255,31 +255,22 @@ function IsCorrect(content, Eqt) {
     return ToCents(typed) === Eqt.Cents
 }
 
-// Answer time (s): grows every 2 levels from level 3 (until CapLevel), shrinks with each wrong attempt
-function SetTime(Difficulty, att, lvl) {
+// Answer time (s): grows every 2 levels from level 3 (until CapLevel)
+function SetTime(Difficulty, lvl) {
     const idx = QM.Difficulties.indexOf(Difficulty)
     let Time = QM.Timer[idx]
     for (let i = 0; i <= Math.min(Number(lvl), QM.CapLevel); i++) {
         if (i % 2 === 1 && i > 2) Time += QM.StackAdd[idx]
     }
-    switch (att) {
-        case 1: return Time
-        case 2: return Time * 0.8
-        case 3: return Time * 0.5
-        default: return Time * 0.0001
-    }
+    return Time
 }
 
 const MultiOf = (Difficulty) => QM.MultiList[QM.Difficulties.indexOf(Difficulty)]
 
-/*
-Points of a right answer, the same in both modes: (right answers with this one + 1 + time left) × multiplier of the difficulty
-- left: part of the time that was left (0 - 1)
-- attempt: the 2nd / 3rd one only gets 1/3 / 1/6 of the time part
-*/
-const TimePart = [1, 1 / 3, 1 / 6]
-function AnswerPoints(Difficulty, correct, left, attempt = 1) {
-    return (correct + 1 + Math.min(Math.max(left, 0), 1) * (TimePart[attempt - 1] ?? 0)) * MultiOf(Difficulty)
+// Points of a right answer, the same in both modes: (right answers with this one + 1 + time left) × multiplier of the difficulty.
+// left = part of the time that was left (0 - 1)
+function AnswerPoints(Difficulty, correct, left) {
+    return (correct + 1 + Math.min(Math.max(left, 0), 1)) * MultiOf(Difficulty)
 }
 
-module.exports = { CreateEqt, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, Profile }
+module.exports = { CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, Profile }

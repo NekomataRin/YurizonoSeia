@@ -148,10 +148,10 @@ async function RenderModSelect({ mods, best = 0, vi = false }) {
     })
     P.text(ctx, 'Game 2048  ·  Yurizono Seia', W - M, 676, { size: 20, color: '#fb8bff', align: 'right' })
     if (mods.length) P.text(ctx, vi ? 'Mờ = không ghép được với mod đang chọn' : 'Faint = doesn\'t fit with the picked mods', M + 6, 676, { size: 22, color: P.GREY })
-    return canvas.encode('webp', 92)
+    return P.Encode(canvas)
 }
 async function ModSelectImage(state) {
-    const file = 'mods-2048.webp'
+    const file = 'mods-2048.jpg'
     return [new AttachmentBuilder(await RenderModSelect(state), { name: file }), `attachment://${file}`]
 }
 

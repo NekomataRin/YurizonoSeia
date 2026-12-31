@@ -35,8 +35,9 @@ const Mods = {
         desc: 'Every move brings 2 new tiles instead of 1.', descVi: 'Mỗi nước mọc 2 ô mới thay vì 1.'
     },
     bomb: {
-        name: 'Time Bomb', nameVi: 'Bom hẹn giờ', Multi: 2.25, Bomb: true, Every: 10, Fuse: () => 10,
-        desc: 'Every 10 moves the new tile carries a bomb. Merge it within 10 moves, or it\'s gg.', descVi: 'Cứ 10 nước thì ô mới mang theo bom. Gộp nó trong 10 nước, không thì gg.'
+        //One every 10 moves was too few (owner, v2.4.0); 8 or 7 hardly change anything, 5 = tile 1024 in 23% of the simulated games, not 37%
+        name: 'Time Bomb', nameVi: 'Bom hẹn giờ', Multi: 2.5, Bomb: true, Every: 5, Fuse: () => 10,
+        desc: 'Every 5 moves the new tile carries a bomb (one at a time). Merge it within 10 moves, or it\'s gg.', descVi: 'Cứ 5 nước thì ô mới mang theo bom (mỗi lúc một quả). Gộp nó trong 10 nước, không thì gg.'
     },
     swap: {
         name: 'Swap', nameVi: 'Đổi chỗ', Multi: 2.5, Board: true, Every: 5,
@@ -60,10 +61,11 @@ const Order = Object.keys(Mods)
 // Biggest tile a random bomb lands on
 const BOMB_MAX = 64
 
-// Pairs hardly anybody gets to tile 1024 with (0 - 8% of the simulated games, each of the 2 alone does better)
+// Pairs hardly anybody gets to tile 1024 with (0 - 8% of the simulated games, each of the 2 alone does better). Only new games: a saved one
+// or a best score with a pair that was blocked later goes on as before (Stone + Time Bomb, v2.4.0)
 const Blocked = [
     ['swap', 'stone'], ['swap', 'gravity'], ['swap', 'twins'], ['swap', 'bomb'], ['swap', 'bomb-random'],
-    ['stone', 'gravity'], ['stone', 'twins'], ['stone', 'bomb-random'], ['gravity', 'bomb-random'], ['rotate', 'gravity']
+    ['stone', 'gravity'], ['stone', 'twins'], ['stone', 'bomb'], ['stone', 'bomb-random'], ['gravity', 'bomb-random'], ['rotate', 'gravity']
 ]
 // The only 3 board mods that fit together (every pair of them does)
 const Trio = ['frozen', 'gravity', 'twins']

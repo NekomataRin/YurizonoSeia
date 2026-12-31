@@ -192,8 +192,17 @@ function drawTag(ctx, left) {
 }
 
 /*
-One cell at x, y. cell = a cell of Game2048.View(): value null = hidden, bomb = moves left of `of` (0 = a real clock: `burnt` says how far)
+One cell at x, y. cell = a cell of Game2048.View(): value null = hidden (swapped = only where it happened), bomb = moves left of `of` (0 = a real clock: `burnt` says how far)
 */
+const Dashes = (ctx) => {
+    ctx.save()
+    Shape(ctx, 14)
+    ctx.setLineDash([12, 9])
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = 4
+    ctx.stroke()
+    ctx.restore()
+}
 function drawCell(ctx, x, y, { value, stone, added, merged, swapped, frozen, bomb, of }, burnt = 0) {
     ctx.save()
     ctx.translate(x, y)
@@ -210,6 +219,7 @@ function drawCell(ctx, x, y, { value, stone, added, merged, swapped, frozen, bom
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)'
             ctx.lineWidth = 3
             ctx.stroke()
+            if (swapped) Dashes(ctx)
         }
         return Done()
     }
@@ -232,15 +242,7 @@ function drawCell(ctx, x, y, { value, stone, added, merged, swapped, frozen, bom
             ctx.drawImage(Embers(), 0, 0)
         }
     })
-    if (swapped) {
-        ctx.save()
-        Shape(ctx, 14)
-        ctx.setLineDash([12, 9])
-        ctx.strokeStyle = '#ffffff'
-        ctx.lineWidth = 4
-        ctx.stroke()
-        ctx.restore()
-    }
+    if (swapped) Dashes(ctx)
     if (added && !swapped) {
         ctx.fillStyle = '#ffffff'
         for (const [cx, cy, d] of [[15, 15, 1], [S - 15, S - 15, -1]]) {

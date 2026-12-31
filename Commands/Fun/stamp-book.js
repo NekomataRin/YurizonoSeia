@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder } = require('discord.js')
+const { SlashCommandBuilder } = require('discord.js')
 
 const { SeiaEmbed, AvatarOf } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
@@ -55,8 +55,7 @@ module.exports = {
 
         // Page 0 = the whole book, then the details: 1 - 3 pages per section (10 stamps on 2 pictures each). Can't be drawn = as text
         const Pages = Sections.flatMap(g => {
-            const all = stamps.filter(s => s.Group === g.Key), No = (stamp) => all.indexOf(stamp) + 1
-            return StampPages(all).map((list, page, { length }) => ({ g, list, page, part: (length > 1) ? ` (${No(list[0])}-${No(list.at(-1))})` : '' }))
+            return StampPages(stamps.filter(s => s.Group === g.Key)).map((list, page) => ({ g, list, page }))
         })
         const Overview = async () => {
             try {
@@ -74,7 +73,7 @@ module.exports = {
             }
         }
         const Details = async ({ g, list, page }) => {
-            const Line = `### ${g.Emote} ${g[Lang]} · ${user}`
+            const Line = `### ${g.Emote} ${g[Lang]} · ${user}${(g.Note) ? `\n-# ${g.Note[Lang]}` : ''}`
             try {
                 const Pictures = await StampDetailsImages({ ...Who, group: g.Key, page, owners: await OwnersOf(GuildID, user.id) })
                 return { embeds: [Embed(Line)], stacked: Pictures.map(([, Ref]) => Ref), files: Pictures.map(([File]) => File) }
@@ -84,16 +83,20 @@ module.exports = {
             }
         }
 
-        const Menu = (current) => new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
-            .setCustomId('stamp-page')
-            .setPlaceholder(vi ? 'Xem chi tiết từng nhóm' : 'See the details of a section')
-            .addOptions(
-                { label: vi ? '| Cả cuốn sổ' : '| The whole book', description: vi ? `${owned.length} / ${can.length} ấn` : `${owned.length} / ${can.length} stamps`, emoji: '<a:LYG_Star:1084085189174632538>', value: '0', default: current === 0 },
-                ...Pages.map(({ g, list, part }, i) => ({
-                    label: `| ${g[Lang]}${part}`, emoji: g.Emote, value: String(i + 1), default: current === i + 1,
-                    description: (list[0].Why === 'exempt') ? (vi ? 'Được miễn' : 'Exempt') : `${Count(list)} ${vi ? 'ấn' : 'stamps'} · ${(g.Shared) ? (vi ? 'tính chung mọi server' : 'counted over every server') : (vi ? 'riêng server này' : 'this server only')}`
-                }))
-            ))
-        await SendRenderedPages(interaction, Pages.length + 1, (i) => (i) ? Details(Pages[i - 1]) : Overview(), undefined, 5 * 60 * 1000, Menu)
+        // The menu picks the whole book or a section, the arrows turn the pages of that section
+        const Menu = [
+            { first: 0, count: 1, option: { label: vi ? '| Cả cuốn sổ' : '| The whole book', description: vi ? `${owned.length} / ${can.length} ấn` : `${owned.length} / ${can.length} stamps`, emoji: '<a:LYG_Star:1084085189174632538>' } },
+            ...Sections.map(g => {
+                const mine = Pages.filter(p => p.g === g), list = stamps.filter(s => s.Group === g.Key)
+                return {
+                    first: Pages.indexOf(mine[0]) + 1, count: mine.length,
+                    option: {
+                        label: `| ${g[Lang]}`, emoji: g.Emote,
+                        description: (list[0].Why === 'exempt') ? (vi ? 'Được miễn' : 'Exempt') : `${Count(list)} ${vi ? 'ấn' : 'stamps'} · ${(g.Shared) ? (vi ? 'tính chung mọi server' : 'counted over every server') : (vi ? 'riêng server này' : 'this server only')}`
+                    }
+                }
+            })
+        ]
+        await SendRenderedPages(interaction, Pages.length + 1, (i) => (i) ? Details(Pages[i - 1]) : Overview(), vi ? (i, n) => `| Trang ${i + 1}/${n} |` : undefined, 5 * 60 * 1000, undefined, Menu)
     }
 }

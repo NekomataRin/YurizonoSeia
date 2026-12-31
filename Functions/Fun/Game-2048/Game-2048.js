@@ -321,13 +321,14 @@ class Game2048 {
     /*
     What the player can see right now, for the picture (Functions/Images/game-2048.js) and ToString. Changes nothing.
     - cells: { value, stone, added, merged, swapped, frozen, bomb }, value null = hidden: it doesn't say if there's a tile or not
-    - hidden: visible, turnsIn = moves until that changes. A bomb / ice on a tile that isn't shown is only told as `at` = the number of its
-      cell (1 - 16, owner's idea), never its value
+    - hidden: visible, turnsIn = moves until that changes. Only a new tile is always shown. Of the others only the place is told, never the
+      value (owner's rule): 2 swapped tiles = value null + swapped (v2.4.0, their numbers were shown before: whoever remembers the board
+      knows them anyway), a bomb / ice = `at`, the number of its cell (1 - 16). swaps = the cells of swapped tiles that aren't shown
     - ...In = moves until it happens, bomb / ice = { at, left, shown }, clock / fuse = ms
     */
     View() {
         const { cells, score, moves, gained } = this.now, visible = !this.On('hidden') || this.over || this.showOnce || Shown(moves)
-        const CellNo = (Test) => EVERY_CELL.findIndex(([r, c]) => Test(cells[r][c])) + 1, Seen = (cell) => visible || !!cell.added || !!cell.swapped
+        const CellNo = (Test) => EVERY_CELL.findIndex(([r, c]) => Test(cells[r][c])) + 1, Seen = (cell) => visible || !!cell.added
         const In = (mod) => (this.On(mod)) ? Mods[mod].Every - moves % Mods[mod].Every : null
         const Told = (cell, left) => (cell) ? { at: CellNo(x => x === cell), left, shown: Seen(cell) } : null
         let turnsIn = 1
@@ -337,10 +338,11 @@ class Game2048 {
             cells: cells.map(row => row.map(cell => {
                 if (cell?.stone) return { stone: true }
                 if (!cell) return { value: (visible) ? 0 : null }
-                return (Seen(cell)) ? { value: cell.v, added: !!cell.added, merged: !!cell.merged && visible, swapped: !!cell.swapped, frozen: cell.frozen ?? 0, bomb: cell.bomb, of: cell.of } : { value: null }
+                return (Seen(cell)) ? { value: cell.v, added: !!cell.added, merged: !!cell.merged && visible, swapped: !!cell.swapped, frozen: cell.frozen ?? 0, bomb: cell.bomb, of: cell.of } : { value: null, swapped: !!cell.swapped }
             })),
             mods: this.mods, mode: this.mode, visible, turnsIn: (this.On('hidden')) ? turnsIn : null,
             swapIn: In('swap'), stoneIn: In('stone'), rotateIn: In('rotate'), freezeIn: (ice) ? null : In('frozen'),
+            swaps: EVERY_CELL.flatMap(([r, c], i) => (cells[r][c]?.swapped && !Seen(cells[r][c])) ? [i + 1] : []),
             ice: Told(ice, ice?.frozen), bomb: Told(carrier, carrier?.bomb), bombIn: (carrier) ? null : In('bomb') ?? In('bomb-random'),
             clock: (this.On('blitz')) ? Math.max(this.clock, 0) : null, fuse: (this.On('bomb-true')) ? Math.max(this.fuse, 0) : null, bonus: this.bonus,
             score, points: this.points, gained: Points(gained, this.mods), moves, tile: (visible) ? this.MaxTile() : null, undo: this.canUndo, locked: this.locked

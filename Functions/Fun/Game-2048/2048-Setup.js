@@ -1,7 +1,7 @@
 const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
 
 const { SeiaEmbed } = require('../../../Utils/embed')
-const { NotYours } = require('../../../Utils/buttons')
+const { NotYours, Answered, Put, TooLate, EditMessage } = require('../../../Utils/buttons')
 const { V2 } = require('../../../Utils/container')
 const Log = require('../../../Utils/logger')
 const { Mods, Order, MAX_BLITZ, Sort, KeyOf, Refuse, Points, IsTimed, Names, Times } = require('./2048-Mods')
@@ -24,9 +24,6 @@ const GameEmbed = (interaction, desc, color = 'Yellow', mods = null, vi = false)
     .setTitle(`<:title_2048:1086287514790268939> **Game 2048${(mods) ? ` • ${Title(mods, vi)}` : ''}**`)
     .setDescription(desc)
 const Title = (mods, vi) => `${Names(mods, vi)}${(mods.length) ? ` (${Times(mods)})` : ''}`
-
-// Edits the message of the game: itself (the token of the command only lasts 15 minutes), through the command where Seia can't see the channel
-const EditGame = (interaction, message) => (payload) => message.edit(payload).catch(err => interaction.editReply(payload).catch(() => { throw err }))
 
 // "Đổi chỗ không đi cùng Đá tảng được"
 function WhyNot(mod, why, vi) {
@@ -93,6 +90,7 @@ function ModsCard(vi, { Saves, Best }, { mods, refused, sure, cards }, user) {
             `▸ **${vi ? 'Ván mới' : 'New game'}:** ${Names(mods, vi)} • ${vi ? 'hệ số điểm' : 'score'} **${Times(mods)}** • ${vi ? 'kỷ lục' : 'best'} \`${(Best[key]) ? Num(Points(Best[key], mods)) : '--'}\``,
             ...mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`x${Mods[m].Multi}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`),
             ...refused.map(([mod, why]) => `<:SeiaMuted:1244890584276008970> ${WhyNot(mod, why, vi)}.`),
+            ...(mods.includes('hidden') && mods.includes('swap')) ? [vi ? '-# Lúc bàn cờ ẩn, 2 ô đổi chỗ chỉ hiện viền đứt ở vị trí của chúng, không hiện số.' : '-# While the board is hidden, 2 swapped tiles only show where they are (dashed), not their numbers.'] : [],
             ...(IsTimed(mods)) ? [vi ? '-# Ván này chạy theo giờ thật nên không lưu lại được. Lúc em vẽ bàn cờ thì đồng hồ dừng.' : '-# This game runs on real time, so it can\'t be saved. The clock stops while I draw the board.'] : [],
             ...(Same) ? [`<a:LYG_Warning:900776122726367342> ${vi ? `Sensei đang có ván lưu đúng bộ mod này: ${SaveLine(Same, vi)}. Mở ván mới là bỏ ván đó, các ván khác vẫn còn.` : `You have a saved game with exactly these mods: ${SaveLine(Same, vi)}. A new one takes its place, the others stay.`}`] : [],
             ...(full) ? [`<a:LYG_Warning:900776122726367342> ${vi ? `Sensei đang lưu đủ ${MAX_SAVES} ván rồi. Quay lại kết thúc bớt một ván, hoặc chọn bộ mod đã có ván lưu nhé.` : `You already have ${MAX_SAVES} saved games. Go back and end one of them, or pick mods you have a saved game with.`}`] : [],
@@ -123,7 +121,7 @@ Saves / unknown / Best = 2048-Saves.js, mods = the ones picked first, Drop(Game)
 async function Setup2048(interaction, vi, { Saves, unknown, Best, mods, Drop }) {
     const Data = { Saves, unknown, Best }, { user } = interaction
     //cards = part of the menu's ID: with the same ID Discord keeps showing a mod that was refused
-    const pick = { step: (Saves.length) ? 'saves' : 'mods', mode: Saves[0]?.Game.mode, mods: Sort(mods), refused: [], sure: false, cards: 0 }
+    const pick = { step: (Saves.length) ? 'saves' : 'mods', mode: Saves[0]?.Game.mode, mods: Sort(mods), refused: [], sure: false, seen: false, presses: 0, cards: 0 }
 
     let lost = false
     const Card = async () => {
@@ -138,21 +136,20 @@ async function Setup2048(interaction, vi, { Saves, unknown, Best, mods, Drop }) 
         return V2({ embeds: [GameEmbed(interaction, text)], components: rows, files: (Picture) ? [Picture[0]] : [], attachments: [], ...(Picture) ? { stacked: [Picture[1]] } : {} })
     }
     const Closed = (desc, color) => V2({ embeds: [GameEmbed(interaction, desc, color)], files: [], attachments: [] })
-    const message = await interaction.editReply(await Card()), Edit = EditGame(interaction, message)
+    const message = await interaction.editReply(await Card()), Edit = EditMessage(interaction, message)
 
     //One card at a time, then the newest one again when something was picked meanwhile
-    let busy = null, again = false, open = true
+    let busy = null, again = false, open = true, press = null
     const Show = (i) => {
-        if (busy) {
-            again = true
-            return void i.deferUpdate().catch(() => {})
-        }
+        press = Answered(i)
+        again = true
+        if (busy) return
         const Run = async () => {
-            const card = await Card()
-            if (open) await i.update(card).catch(() => Edit(card))
             while (again && open) {
                 again = false
-                await Edit(await Card())
+                const { sure, presses } = pick, card = await Card()
+                if (open) await Put(press, Edit, card)
+                pick.seen = sure && presses === pick.presses
             }
         }
         busy = Run().catch(err => Log.Warn('Game 2048: setup not shown:', err.message)).finally(() => { busy = null })
@@ -162,17 +159,19 @@ async function Setup2048(interaction, vi, { Saves, unknown, Best, mods, Drop }) 
         const collector = message.createMessageComponentCollector({ idle: IDLE_MS })
         const Finish = async (i, result, card = null) => {
             open = false
-            await i.deferUpdate().catch(() => {})
+            const answered = Answered(i)
             await busy
-            if (card) await Edit(card).catch(() => {})
+            if (card) await Put(answered, Edit, card).catch(() => {})
+            else await answered
             resolve(result)
             collector.stop('picked')
         }
         collector.on('collect', (i) => {
             if (i.user.id !== user.id) return void NotYours(i)
-            if (!open) return void i.deferUpdate().catch(() => {})
-            const [, id] = i.customId.split(':'), asked = pick.sure
-            pick.sure = false
+            if (!open || TooLate(i)) return void Answered(i)
+            //asked = the question is there and was already on the screen (a double click doesn't answer it)
+            const [, id] = i.customId.split(':'), sure = pick.sure, asked = sure && pick.seen
+            Object.assign(pick, { sure: false, seen: false, presses: pick.presses + 1 })
             if (id === 'cancel') return void Finish(i, null, Closed(vi ? `Vâng, để lần sau nhé Sensei!${(Data.Saves.length) ? ' Các ván đang lưu vẫn còn nguyên.' : ''}` : `Okay, Sensei. Maybe next time!${(Data.Saves.length) ? ' Your saved games are still there.' : ''}`, 'Grey'))
             if (id === 'load') return void Finish(i, { Game: Data.Saves.find(s => s.Game.mode === pick.mode).Game })
             const key = KeyOf(pick.mods), Same = Data.Saves.find(s => s.Game.mode === key)
@@ -209,4 +208,4 @@ async function Setup2048(interaction, vi, { Saves, unknown, Best, mods, Drop }) 
     return Choice && { ...Choice, message }
 }
 
-module.exports = { Setup2048, EditGame, GameEmbed, Title, Num, PickMods }
+module.exports = { Setup2048, GameEmbed, Title, Num, PickMods }

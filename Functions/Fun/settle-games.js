@@ -4,13 +4,15 @@ const Log = require('../../Utils/logger')
 const { IsRunning, NEVER } = require('./running-games')
 const { SettleSolo } = require('./quick-math-solo')
 const { SettleRoom } = require('./quick-math-room')
+const { Settle2048 } = require('./Game-2048/2048-Play')
 
-const Settlers = { solo: SettleSolo, room: SettleRoom }
+const Settlers = { solo: SettleSolo, room: SettleRoom, 2048: Settle2048 }
 // After this, nobody needs a message about the game anymore (a best score still counts)
 const TOO_OLD = 24 * 60 * 60 * 1000
 
 /*
-/quick-math games Seia left in the middle (killed, or closed too fast): their result is given now, they aren't resumed.
+Games Seia left in the middle (killed, or closed too fast): their result is given now, they aren't resumed (/game-2048: its board loses the
+buttons, the game itself is saved and goes on with the command).
 The copy is only deleted once that is done; when it fails, the next start tries again.
 clientReady also fires after a reconnect: games still being played are left alone
 */

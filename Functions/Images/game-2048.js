@@ -86,12 +86,13 @@ async function RenderGame2048({ view, best = 0, end = null, vi = false }) {
         })
     }
     P.text(ctx, 'Game 2048  ·  Yurizono Seia', right, 670, { size: 20, color: '#fb8bff', align: 'right' })
-    return canvas.encode('webp', 92)
+    //JPEG: WebP took 4 times as long as everything else here together, too much for a phone after every move
+    return P.Encode(canvas)
 }
 
 // -> [attachment, image reference]
 async function Game2048Image(state) {
-    const file = 'game-2048.webp'
+    const file = 'game-2048.jpg'
     return [new AttachmentBuilder(await RenderGame2048(state), { name: file }), `attachment://${file}`]
 }
 

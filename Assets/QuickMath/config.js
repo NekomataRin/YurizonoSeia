@@ -21,6 +21,11 @@ const QuickMathConfig = {
     StackAdd: [5, 4.5, 4, 3.5, 3, 2.5, 2],
     // Score multiplier of the whole score, both modes (owner's scale: 0.5 for the easiest, 10 for the hardest)
     MultiList: [0.5, 1, 2, 3.5, 5, 7.5, 10],
+    // Single player (v2.4.0): the answer is picked with a button. How many choices, one of them right (owner's numbers). Even: 2 columns
+    // in Functions/Fun/quick-math-choices.js
+    Choices: [4, 4, 4, 4, 6, 6, 6],
+    // Wrong answers / questions without one a game survives, + 1 back at each new level (never more than this)
+    Lives: 3,
     Emojis: [
         '<:MomoiNi:1260866228671479849>',
         '<:mikaeat:1254109782592327783>',
@@ -33,7 +38,7 @@ const QuickMathConfig = {
     Colors: ['#038cfc', '#03fc66', '#e8fc03', '#fca503', '#c603fc', '#fc032c', '#1a1a1a'],
 
     // Level 1 sizes follow the old game (Easy ≤ 8, Normal ≤ 20, Hard ≤ 35, Lunatic ≤ 53...),
-    // every answer must fit in the attempt timer (and 80% / 50% of it on the 2nd / 3rd attempt)
+    // every answer must fit in the timer
     Profiles: {
         // Only positive numbers, the result (and every step) is never negative. × ÷ = times tables
         easy: { Add: [10, 30], Mul: [9, 9], Quotient: [9, 9], MaxFactors: 2, AddDecimals: false, MulDecimals: false, AddNegative: false, MulNegative: false, DivDecimals: 0, Positive: true },

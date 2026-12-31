@@ -3,13 +3,26 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.3.1 (heh.)
+> v2.4.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.4.0
+
+- `/quick-math` single player is multiple choice: 4 answers (Easy - Lunatic) or 6 (Extra - Asian), one of them right, picked with a button. 3 lives per game instead of 3 attempts per question, one back at each level. The whole game is one message. Wrong answers are made from real mistakes and placed so that no trick (last digit, middle number...) finds the right one. Multiplayer is still typed. The stamp "In a Flash" needs 3 quick answers in a row now
+- `/game-2048` Time Bomb: a bomb every 5 moves instead of 10, x2.5 instead of x2.25, no longer with Stone (saved games go on), "Bomb Squad" = 100 bombs
+- `/stamp-book` and `/help`: a menu for the section, buttons for its pages (8 commands per page at most), like Iochi Mari's collection
+- `/game-2048`: a button is answered the moment it's pressed, the board is drawn after that (before, the answer came with the picture: more than 3 seconds of drawing + upload = "This interaction failed"). Pictures are JPEG now: about a third of the work per move for the phone
+- `/game-2048`: a board left behind when Seia is closed or killed loses its dead buttons at the next start and says how to go on. A result that couldn't be shown is tried again in the background
+- `/game-2048`: [End the game] and [End it] only take the second press once their question is on the screen, presses Discord already called failed don't count
+- `/game-2048` Hidden + Swap: while the board is hidden, swapped tiles only show their place (dashed), not their number
+- Buttons from before a restart, on any message, get a private explanation instead of "This interaction failed"
+- `/quick-math` multiplayer: answers are listened to during the whole game (a quick one could arrive before Discord had confirmed the question and was lost), and when the time is up Discord is asked once for answers that never arrived. Long games no longer try the expired token of the command first
+- Stamp Book: hidden stamps of a row open one step at a time, new stars for all 177 stamps (shares like the cards of Iochi Mari's `/song-gacha`), Four Symbols / Eight Trigrams = 4 / 8 different mods in any combination
 
 ## Changelog - v2.3.1
 

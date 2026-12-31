@@ -1,6 +1,6 @@
 const { AttachmentBuilder, MessageFlags } = require('discord.js')
 
-const { Stamps, Groups, Colors } = require('../../Assets/Achievements/stamps')
+const { Stamps, Groups, Colors, FarHint } = require('../../Assets/Achievements/stamps')
 const OmikujiConfig = require('../../Assets/Omikuji/config')
 const Rejected = require('../../Assets/Howgay/rejected')
 const StampBook = require('../../Database/Fun/stamp-book')
@@ -135,8 +135,9 @@ async function GiveStamps(GuildID, UserID, groups, { own = true, Book, Did } = {
 async function BookOf(GuildID, UserID) {
     const Book = await ReadBook(GuildID, UserID), All = StampsFor(GuildID, UserID)
     const p = await ProgressOf(GuildID, UserID, [...new Set(All.filter(s => !s.Why).map(s => s.Group))], Book)
-    //After: like a secret one until the user has the stamp before it
-    return All.map(s => ({ ...s, Secret: s.Secret || (!!s.After && !Book.Stamps[s.After]), At: Book.Stamps[s.Key] ?? null, Now: (s.Why) ? 0 : Math.min(s.Of(p), s.Goal) }))
+    //After: like a secret one until the user has the stamp before it. Locked = that one is hidden too, so its name can't be the hint
+    const Shut = (s) => !!s?.After && !Book.Stamps[s.After], Locked = (s) => Shut(s) && !Book.Stamps[s.Key] && Shut(All.find(x => x.Key === s.After))
+    return All.map(s => ({ ...s, Secret: s.Secret || Shut(s), Hint: (Locked(s) && s.Hint.vi.includes('em mới cho xem')) ? FarHint : s.Hint, At: Book.Stamps[s.Key] ?? null, Now: (s.Why) ? 0 : Math.min(s.Of(p), s.Goal) }))
         .map(s => (s.Limited && !s.At && s.Now < s.Goal) ? { ...s, Why: 'over' } : s)
 }
 
@@ -212,7 +213,8 @@ interaction.Did = what just happened and isn't in the database, set by the comma
 - /omikuji: { Drew: the card }, only when one was really drawn
 - /game-2048: { Game2048: [{ mode, mods, tile, score, points, lost, over, undos, spentAt, defused, feats }] } every game that stopped (over = lost or ended,
   false = only saved), Feats() in Game-2048/2048-Play.js
-- /quick-math (single player): { Math: { Score, Fastest, Left } } (seconds: quickest right answer, least time left at one)
+- /quick-math (single player): { Math: { Score, Quick, Left } } (Quick = most right answers in a row within 2 seconds each, Left = least time left
+  at a right one, in seconds)
 */
 async function AfterCommand(interaction) {
     const { guild, user, commandName } = interaction
