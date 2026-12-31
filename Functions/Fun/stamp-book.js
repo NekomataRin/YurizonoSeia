@@ -39,7 +39,8 @@ const OnlyOn = { omikuji: (GuildID) => GuildID === process.env.GUILD_ID }
 const StampsFor = (GuildID, UserID) => Stamps.filter(s => OnlyOn[s.Group]?.(GuildID) ?? true).map(s => ({ ...s, Why: WhyNot[s.Group]?.(UserID) ?? null }))
 
 // Commands that can bring more than the "used n commands" stamps. The global level grows on other servers too, without a message here, and
-// Iochi Mari can't tell anybody about hers: both are looked at after every command (AfterCommand)
+// Iochi Mari can't tell anybody about hers: both are looked at after every command (AfterCommand), hers also right after one of her own
+// commands (mari-signals.js)
 const OfMari = ['mari', 'guess']
 const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'lore': ['omikuji'], 'quick-math': ['games'], 'game-2048': ['game2048', 'games'] }
 
@@ -231,6 +232,14 @@ async function Tell(interaction, New, late, First = false) {
     if (!told && New.length) await TellLater(guild.id, user.id, New)
 }
 
+// The stamps that wait for them (TellLater), under a button they pressed. -> false when there are none (anymore)
+async function TellWaiting(interaction) {
+    const { Untold } = await ReadBook(interaction.guild.id, interaction.user.id)
+    if (!Untold.length) return false
+    await Tell(interaction, [], Untold)
+    return true
+}
+
 // Something they did with a button after the command itself was done (the welcome slips of /omikuji): doesn't count as a command.
 // interaction = the one of the button, Did = like interaction.Did
 async function AfterMore(interaction, groups, Did) {
@@ -263,4 +272,4 @@ async function AfterCommand(interaction) {
     if (Theirs.New.length) await TellLater(guild.id, target.id, Theirs.New)
 }
 
-module.exports = { AfterCommand, AfterMore, GiveStamps, TellLater, BookOf, VeilBook, OwnersOf, ProgressOf, StampsFor, StampLine }
+module.exports = { OfMari, TellWaiting, AfterCommand, AfterMore, GiveStamps, TellLater, BookOf, VeilBook, OwnersOf, ProgressOf, StampsFor, StampLine }

@@ -6,7 +6,9 @@ const { NotYours, Answered, Put, TooLate, EditMessage } = require('../../Utils/b
 const Clock = require('../../Utils/clock')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
-const { CreateEqt, SetTime, AnswerPoints } = require('./quick-math')
+const { Mods, KeyOf, ModsOf, Points, Names, Times, BlitzShare } = require('../../Assets/QuickMath/mods')
+const { SetTime, AnswerPoints } = require('./quick-math')
+const { NextEqt } = require('./quick-math-mods')
 const { Choices } = require('./quick-math-choices')
 const { GameEmbed, Capital } = require('./quick-math-setup')
 const { NEVER, StartGame, SendLate } = require('./running-games')
@@ -21,6 +23,8 @@ question, harder and harder, until the lives are gone or the player stops. Every
 - a wrong answer or none in time costs a life, a new level (every 20 questions) gives one back
 - the score follows the starting difficulty (AnswerPoints), the best one per server + starting difficulty is saved (/quick-math-top)
 - times = Discord's: from the moment the question was shown to the press, so a slow connection costs nothing
+- mods (v2.8.0, Assets/QuickMath/mods.js): the score is kept without their multiplier, only what is shown is multiplied (Worth). Blitz = one clock,
+  only the time a question is on the screen counts; Hardcore = one life, no level gives one back
 - the result is always shown before the database is touched, and a copy of the game is kept there (running-games.js): when something
   breaks or Seia is closed, the score so far still counts (Interrupted here, SettleSolo after a restart)
 */
@@ -33,9 +37,9 @@ const QUICK_S = 2                               // for the stamp "In a Flash"
 
 // Best score of a user per server + starting difficulty. true = new best one. Safe to run twice with the same score.
 // Mode = its leaderboard (Database/Fun/quickmath.js), null = typed: only a game from before v2.4.0 that is settled late
-async function SaveBestScore({ GuildID, UserID, GameKey, Level, Score, Date, Mode = 'choice' }) {
+async function SaveBestScore({ GuildID, UserID, GameKey, Level, Score, Date, Mode = 'choice', Mods = null }) {
     if (!(Score > 0)) return false
-    const Filter = { GuildID, UserID, GameKey, Mode }
+    const Filter = { GuildID, UserID, GameKey, Mode, Mods }
     const best = await QuickMathDb.findOne(Filter).lean()
     if (best && Score <= Number(best.Score)) return false
     await QuickMathDb.updateOne(Filter, { $set: { Level, Score, Date } }, { upsert: true })
@@ -44,11 +48,11 @@ async function SaveBestScore({ GuildID, UserID, GameKey, Level, Score, Date, Mod
 const BestLine = (vi) => vi ? '\n> <a:LYG_Star:1084085189174632538> **Kỷ lục mới!** Xem bảng xếp hạng bằng `/quick-math-top`' : '\n> <a:LYG_Star:1084085189174632538> **New best score!** See the leaderboard with `/quick-math-top`'
 
 // A game that was cut short: closed = Seia was closed, else something broke
-function InterruptedEmbed(interaction, vi, { Difficulty, Level, Question, Score, closed }, NewBest = false) {
-    const Key = Capital(Difficulty)
+function InterruptedEmbed(interaction, vi, { Difficulty, Level, Question, Score: raw, Mods: set, closed }, NewBest = false) {
+    const Key = Capital(Difficulty), mods = ModsOf(set) ?? [], Score = Points(raw, mods), With = (mods.length) ? `\n**${(mods.length > 1 && !vi) ? 'Mods' : 'Mod'}** ${Names(mods, vi)} \`${Times(mods)}\`` : ''
     return GameEmbed(interaction, Difficulty, vi
-        ? `## Ván Bị Gián Đoạn!\n▸ ${interaction.user}\n**Độ Khó** \`${Key}\` | **Level** \`${Level}\` | **Câu** \`${Question}\` | **Điểm** \`${Score}\`\n> ${(closed) ? 'Em bị tắt giữa ván mất rồi, em xin lỗi Sensei...' : 'Có trục trặc nên em không chơi tiếp được, em xin lỗi Sensei...'}\n> Điểm đến lúc đó vẫn được tính, và Sensei mở ván mới được ngay.${(NewBest) ? BestLine(vi) : ''}`
-        : `## Game Interrupted!\n▸ ${interaction.user}\n**Difficulty** \`${Key}\` | **Level** \`${Level}\` | **Question** \`${Question}\` | **Score** \`${Score}\`\n> ${(closed) ? 'I was closed in the middle of the game, I\'m sorry, Sensei...' : 'Something broke and I couldn\'t go on, I\'m sorry, Sensei...'}\n> Your score so far still counts, and you can start a new game right away.${(NewBest) ? BestLine(vi) : ''}`)
+        ? `## Ván Bị Gián Đoạn!\n▸ ${interaction.user}\n**Độ Khó** \`${Key}\` | **Level** \`${Level}\` | **Câu** \`${Question}\` | **Điểm** \`${Score}\`${With}\n> ${(closed) ? 'Em bị tắt giữa ván mất rồi, em xin lỗi Sensei...' : 'Có trục trặc nên em không chơi tiếp được, em xin lỗi Sensei...'}\n> Điểm đến lúc đó vẫn được tính, và Sensei mở ván mới được ngay.${(NewBest) ? BestLine(vi) : ''}`
+        : `## Game Interrupted!\n▸ ${interaction.user}\n**Difficulty** \`${Key}\` | **Level** \`${Level}\` | **Question** \`${Question}\` | **Score** \`${Score}\`${With}\n> ${(closed) ? 'I was closed in the middle of the game, I\'m sorry, Sensei...' : 'Something broke and I couldn\'t go on, I\'m sorry, Sensei...'}\n> Your score so far still counts, and you can start a new game right away.${(NewBest) ? BestLine(vi) : ''}`)
 }
 
 // The choices in rows of 3 at most (4 long numbers don't fit next to each other on a phone). no = number of the question (a press on an older one doesn't count), shown = the answer is told: the right one is
@@ -66,23 +70,29 @@ function ChoiceRows(vi, no, { list, right }, { shown = false, picked = null, ask
     ]
 }
 
-async function PlaySolo(interaction, LangKey, OriginalDiff) {
+async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     const vi = (LangKey === 'vi'), Line = (v, e) => (vi) ? v : e, { user, channel } = interaction, OfficialKey = Capital(OriginalDiff)
-    let Difficulty = OriginalDiff, level = 0, count = 0, score = 0, correct = 0, asked = 0, lives = QM.Lives, NextUp = 4, quick = 0
+    let Difficulty = OriginalDiff, level = 0, count = 0, score = 0, correct = 0, asked = 0, NextUp = 4, quick = 0
+    const Has = (mod) => mods.includes(mod), MaxLives = (Has('sudden')) ? 1 : QM.Lives, Worth = (points) => Points(points, mods)
+    //clock = ms left (Blitz), ans = the last answer (Linked List)
+    let lives = MaxLives, clock = (Has('blitz')) ? Mods.blitz.Start * SetTime(OriginalDiff, 1) * 1000 : null, ans = null
+    const Seconds = (ms) => (Math.max(ms, 0) / 1000).toFixed(1), WithMods = (mods.length) ? [`**${(mods.length > 1 && !vi) ? 'Mods' : 'Mod'}** ${Names(mods, vi)} \`${Times(mods)}\``] : []
 
-    const Card = (desc, { rows = [], of = Difficulty } = {}) => V2({ embeds: [GameEmbed(interaction, of, desc)], components: rows, allowedMentions: { parse: [] } })
+    const Card = (desc, { rows = [], of = Difficulty } = {}) => V2({ embeds: [GameEmbed(interaction, of, desc)], components: rows, files: [], attachments: [], allowedMentions: { parse: [] } })
     const TimeOf = () => SetTime(Difficulty, level)
-    const Wait = (s) => `\`${s}\` ${Line('giây mỗi câu', 'seconds per question')}`
+    const Wait = (s) => (clock !== null) ? `\`${Seconds(clock)}\` ${Line('giây cho cả ván', 'seconds for the whole game')}` : `\`${s}\` ${Line('giây mỗi câu', 'seconds per question')}`
     const Pickable = (d) => `\`${QM.Choices[Difficulties.indexOf(d)]}\` ${Line('đáp án', 'choices')}`
     const Info = (more = '') => [
         `**${Line('Độ Khó', 'Difficulty')}** \`${Capital(Difficulty)}\` | **Level** \`${level}\` | **${Line('Câu', 'Question')}** \`${count + 1}\``,
-        `**${Line('Điểm', 'Score')}** \`${score}\`${more} | **${Line('Mạng', 'Lives')}** \`${lives}/${QM.Lives}\``
+        `**${Line('Điểm', 'Score')}** \`${Worth(score)}\`${more} | **${Line('Mạng', 'Lives')}** \`${lives}/${MaxLives}\``,
+        ...WithMods
     ].join('\n')
 
     //The setup card (Components V2) becomes the start of the game, and stays its only message
+    const ModLines = mods.map(m => `\n▸ **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`x${Mods[m].Multi}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`).join('')
     const message = await interaction.editReply(Card(Line(
-        `**Độ khó** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(Timer[Difficulties.indexOf(OriginalDiff)])}\nChúc Sensei may mắn nhé!\n> 1. Chỉ có **một đáp án đúng**, Sensei bấm nút để chọn.\n> 2. Chọn sai hoặc hết giờ thì mất 1 mạng, hết \`${QM.Lives}\` mạng là xong ván. Qua mỗi level (\`${LEVEL_UP}\` câu) được hồi 1 mạng.\n> 3. Trả lời càng nhanh càng nhiều điểm. Làm ơn **đừng** dùng máy tính, bot hay A.I nha.`,
-        `**Difficulty** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(Timer[Difficulties.indexOf(OriginalDiff)])}\nGood luck, Sensei!\n> 1. Only **one answer is right**, press its button.\n> 2. A wrong answer or none in time costs a life, the game is over after \`${QM.Lives}\`. Each level (\`${LEVEL_UP}\` questions) gives one back.\n> 3. The faster, the more points. Please **don't** use calculators, bots or A.I.`)))
+        `**Độ khó** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(Timer[Difficulties.indexOf(OriginalDiff)])}\nChúc Sensei may mắn nhé!\n> 1. Chỉ có **một đáp án đúng**, Sensei bấm nút để chọn.\n> 2. Chọn sai hoặc hết giờ thì mất 1 mạng, ${(MaxLives > 1) ? `hết \`${MaxLives}\` mạng là xong ván. Qua mỗi level (\`${LEVEL_UP}\` câu) được hồi 1 mạng.` : 'mà ván này chỉ có đúng 1 mạng thôi.'}\n> 3. Trả lời càng nhanh càng nhiều điểm. Làm ơn **đừng** dùng máy tính, bot hay A.I nha.${ModLines}`,
+        `**Difficulty** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(Timer[Difficulties.indexOf(OriginalDiff)])}\nGood luck, Sensei!\n> 1. Only **one answer is right**, press its button.\n> 2. A wrong answer or none in time costs a life, ${(MaxLives > 1) ? `the game is over after \`${MaxLives}\`. Each level (\`${LEVEL_UP}\` questions) gives one back.` : 'and you only have one in this game.'}\n> 3. The faster, the more points. Please **don't** use calculators, bots or A.I.${ModLines}`)))
     const Edit = EditMessage(interaction, message), started = Clock.Now()
 
     /*
@@ -106,18 +116,22 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
 
     //One edit after the other, refused: once more after 2 seconds, then it throws. -> the message
     let line = Promise.resolve()
-    const Show = (payload) => line = line.catch(() => {}).then(() => Put(press, Edit, payload).catch(async () => {
-        await wait(2000)
-        return Put(press, Edit, payload)
-    }))
+    //A function = made when it's its turn, null = not needed anymore
+    const Show = (what) => line = line.catch(() => {}).then(async () => {
+        const payload = (typeof what === 'function') ? what() : what
+        return payload && Put(press, Edit, payload).catch(async () => {
+            await wait(2000)
+            return Put(press, Edit, payload)
+        })
+    })
 
     let over = false, endedAt = null
     //For the stamps of /stamp-book (Functions/Fun/stamp-book.js AfterCommand)
     const Did = { Score: 0, Quick: 0, Left: Infinity }
     interaction.Did = { Math: Did }
-    const State = () => ({ Difficulty: OriginalDiff, Level: level, Question: count + 1, Score: score })
+    const State = () => ({ Difficulty: OriginalDiff, Level: level, Question: count + 1, Score: score, Mods: KeyOf(mods) })
     const Copy = () => game.Save({ MessageID: message.id, Data: State() })
-    const Best = () => SaveBestScore({ GuildID: interaction.guild.id, UserID: user.id, GameKey: OfficialKey, Level: level, Score: score, Date: endedAt ??= Clock.Now() })
+    const Best = () => SaveBestScore({ GuildID: interaction.guild.id, UserID: user.id, GameKey: OfficialKey, Level: level, Score: score, Mods: KeyOf(mods), Date: endedAt ??= Clock.Now() })
     //The last card: on the message of the game, as a new message when that one is gone. -> how to change it later, null when nothing went through
     const Last = async (payload) => (await Show(payload).then(() => true, () => false)) ? Show
         : channel.send(payload).then(m => (p) => m.edit(p), () => null)
@@ -172,7 +186,8 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
         const Result = (Note = '') => Card([
             `## ${Line('Trò Chơi Kết Thúc!', 'Game Over!')}`,
             `**${Line('Độ Khó', 'Difficulty')}** \`${OfficialKey}\` | **Level** \`${level}\` | **${Line('Câu', 'Question')}** \`${count + 1}\``,
-            `**${Line('Điểm', 'Score')}** \`${score}\` | **${Line('Trả lời đúng', 'Right answers')}** \`${correct}/${asked}\``,
+            `**${Line('Điểm', 'Score')}** \`${Worth(score)}\` | **${Line('Trả lời đúng', 'Right answers')}** \`${correct}/${asked}\``,
+            ...WithMods,
             `> ${why}${more}${Note}`
         ].join('\n'), { of: OriginalDiff })
         //The result first, the database after: the best score (/quick-math-top) and the cooldown
@@ -192,7 +207,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
             if (count % LEVEL_UP === 0) {
                 count = 0
                 level++
-                const back = level > 1 && lives < QM.Lives, before = Difficulty
+                const back = level > 1 && lives < MaxLives, before = Difficulty
                 if (back) lives++
                 if (level === NextUp && Difficulty !== Difficulties.at(-1)) {
                     Difficulty = Difficulties[Difficulties.indexOf(Difficulty) + 1]
@@ -204,7 +219,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
                         `## ${(up) ? Line('Lên Độ Khó!', 'Difficulty Up!') : `Level ${level}!`}`,
                         `**${Line('Độ Khó', 'Difficulty')}** \`${Capital(Difficulty)}\` | ${Pickable(Difficulty)} | ${Wait(TimeOf())}`,
                         ...(longer) ? [`> ${Line('Phép tính dài hơn nên em cho thêm thời gian đó.', 'The equations get longer, so you get more time.')}`] : [],
-                        ...(back) ? [`> ${Line(`Hồi 1 mạng, Sensei còn \`${lives}/${QM.Lives}\` mạng.`, `One life back, you have \`${lives}/${QM.Lives}\`.`)}`] : [],
+                        ...(back) ? [`> ${Line(`Hồi 1 mạng, Sensei còn \`${lives}/${MaxLives}\` mạng.`, `One life back, you have \`${lives}/${MaxLives}\`.`)}`] : [],
                         ...(up) ? [`-# ${Line(`Điểm vẫn tính theo độ khó lúc bắt đầu (${OfficialKey}).`, `The score still follows the starting difficulty (${OfficialKey}).`)}`] : []
                     ].join('\n')))
                     await wait(TEXT_MS)
@@ -212,31 +227,44 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
                 if (over) return
             }
 
-            const Eqt = CreateEqt(level, Difficulty), options = Choices(Eqt, QM.Choices[Difficulties.indexOf(Difficulty)]), no = ++asked, ms = TimeOf() * 1000
-            const Question = (until, more) => Card(`${Info()}\n> **${Line('Hết giờ', 'Time is up')}** <t:${Math.round(until / 1000)}:R>\n\`\`\`js\n${Eqt.Text}\`\`\``, { rows: ChoiceRows(vi, no, options, more) })
+            const Eqt = NextEqt(level, Difficulty, mods, ans), options = Choices(Eqt, QM.Choices[Difficulties.indexOf(Difficulty)]), no = ++asked, full = TimeOf() * 1000, ms = clock ?? full
+            ans = Eqt.Cents
+            //covered = the equation is gone (Hidden), open = still waiting for the answer
+            let covered = false, open = true
+            const Question = (until, more) => Card(`${Info()}\n> **${Line('Hết giờ', 'Time is up')}** <t:${Math.round(until / 1000)}:R>\n\`\`\`js\n${(covered) ? '? ? ?' : Eqt.Text}\`\`\``, { rows: ChoiceRows(vi, no, options, more) })
             Copy()
             early = []
             const sent = await Show(Question(Clock.Now() + 400 + ms)), start = sent?.editedTimestamp ?? Clock.Now()
             if (over) return
-            const end = await Answer(no, start, ms, () => Show(Question(start + ms, { asked: true })))
+            let stopping = false
+            const cover = (Has('hidden')) ? setTimeout(() => {
+                covered = true
+                Show(() => (open && !over) ? Question(start + ms, { asked: stopping }) : null).catch(() => {})
+            }, Math.max(start + Mods.hidden.Seconds * 1000 - Clock.Now(), 0)) : null
+            const end = await Answer(no, start, ms, () => { stopping = true; return Show(Question(start + ms, { asked: true })) })
+            open = false
+            clearTimeout(cover)
             if (over) return
             //The message is gone: nothing can be shown on it anymore
             if (gone) throw new Error('the message of the game is gone')
 
-            const solved = `\`\`\`js\n${Eqt.Text} = ${Eqt.Answer}\`\`\``
+            const solved = `\`\`\`js\n${Eqt.Solved}\`\`\``
+            if (clock !== null && !end?.stop) clock -= (end) ? Math.max(end.at - start, 0) : ms
             if (end?.stop) {
                 asked--
                 return GameOver(Line('Sensei dừng ván ở đây.', 'You stopped the game here.'), `\n${solved}`)
             }
             if (end && end.pick === options.right) {
                 correct++
-                const seconds = Math.max((end.at - start) / 1000, 0), add = Number(AnswerPoints(OriginalDiff, correct, 1 - seconds * 1000 / ms).toFixed(1))
+                const seconds = Math.max((end.at - start) / 1000, 0), add = Number(AnswerPoints(OriginalDiff, correct, 1 - seconds * 1000 / full).toFixed(1))
                 score = Number((score + add).toFixed(1))
                 Did.Score = score
                 quick = (seconds <= QUICK_S) ? quick + 1 : 0
                 Did.Quick = Math.max(Did.Quick, quick)
                 Did.Left = Math.min(Did.Left, ms / 1000 - seconds)
-                await Show(Card(`${Info(` \`(+${add})\``)}\n> **${Line('Chính xác!', 'That\'s right!')}** \`${seconds.toFixed(2)}s\`\n${solved}`, { rows: ChoiceRows(vi, no, options, { shown: true }) }))
+                const more = (clock !== null) ? full * BlitzShare(correct) : 0
+                if (more) clock += more
+                await Show(Card(`${Info(` \`(+${Worth(add)})\``)}\n> **${Line('Chính xác!', 'That\'s right!')}** \`${seconds.toFixed(2)}s\`${(more) ? ` | ${Line('Đồng hồ', 'Clock')} \`${Seconds(clock)}s\` \`(+${Seconds(more)})\`` : ''}\n${solved}`, { rows: ChoiceRows(vi, no, options, { shown: true }) }))
                 count++
                 Copy()
                 await wait(RIGHT_MS)
@@ -247,6 +275,8 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
             const why = (end)
                 ? Line(`Sai mất rồi, Sensei chọn \`${options.list[end.pick]}\`...`, `Not quite, you picked \`${options.list[end.pick]}\`...`)
                 : Line('Hết giờ mất rồi...', 'Time is up...')
+            //The clock of Blitz is at 0: over, whatever lives are left
+            if (clock !== null && clock <= 0) return GameOver(Line('Đồng hồ Blitz về 0 mất rồi...', 'The Blitz clock is at 0...'), `\n${solved}`)
             if (lives <= 0) return GameOver(`${why} ${Line('Hết mạng rồi!', 'No lives left!')}`, `\n${solved}`)
             await Show(Card(`${Info()}\n> **${why}**\n${solved}`, { rows: ChoiceRows(vi, no, options, { shown: true, picked: end?.pick }) }))
             count++
@@ -270,7 +300,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
 // dead), else as a new one. channel = null: too old for a message. No MessageID = a typed game from before v2.4.0
 async function SettleSolo(interaction, doc, channel) {
     const { Difficulty, Level, Score } = doc.Data
-    const NewBest = await SaveBestScore({ GuildID: doc.GuildID, UserID: doc.UserID, GameKey: Capital(Difficulty), Level, Score, Date: doc.SavedAt, Mode: (doc.MessageID) ? 'choice' : null })
+    const NewBest = await SaveBestScore({ GuildID: doc.GuildID, UserID: doc.UserID, GameKey: Capital(Difficulty), Level, Score, Date: doc.SavedAt, Mode: (doc.MessageID) ? 'choice' : null, Mods: doc.Data.Mods ?? null })
     if (!channel) return
     const Result = V2({ embeds: [InterruptedEmbed(interaction, (doc.LangKey === 'vi'), { ...doc.Data, closed: true }, NewBest)], allowedMentions: { parse: [] } })
     if (doc.MessageID) {

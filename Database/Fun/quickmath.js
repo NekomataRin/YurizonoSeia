@@ -8,7 +8,10 @@ const QuickMathDb = new Schema({
     GameKey: String,
     // 'choice' = multiple choice (since v2.4.0), missing = typed (before it)
     Mode: String,
+    // Its mods, 'find+hidden' (KeyOf in Assets/QuickMath/mods.js), missing / null = none. One best score per set of mods (v2.8.0)
+    Mods: String,
     Level: Number,
+    // Without the multiplier of the mods
     Score: Number,
     // When the best score was made (ms)
     Date: Number,

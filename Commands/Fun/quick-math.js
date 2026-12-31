@@ -59,7 +59,7 @@ module.exports = {
         try {
             const setup = await SetupGame(interaction, LangKey, multi)
             if (!setup) return
-            if (!multi) return await PlaySolo(interaction, LangKey, setup.difficulty)
+            if (!multi) return await PlaySolo(interaction, LangKey, setup.difficulty, setup.mods)
 
             //Someone else may have opened one while this host was choosing (the setup card is V2: this edit too)
             if (Rooms.has(channel.id)) return void await interaction.editReply(V2({ embeds: [RoomTaken()] }))

@@ -4,8 +4,8 @@ const P = require('./panels')
 const { Mods, Order, Refuse, Times, MAX, MAX_BLITZ } = require('../Fun/Game-2048/2048-Mods')
 
 /*
-Mods of /game-2048 as pictures (v2.3.0), in the way of osu! (owner's idea): a badge per mod in the colour of its kind, and the mod select of
-the setup: slanted panels in 3 columns, bright = picked, faint = doesn't fit with the picked ones. All of it is our own drawing, nothing of
+Mods of /game-2048 as pictures (v2.3.0; the mod select also for /quick-math, v2.8.0: mods-quick-math.js), in the way of osu! (owner's idea): a badge
+per mod in the colour of its kind, and the mod select of the setup: slanted panels in 3 columns, bright = picked, faint = doesn't fit with the picked ones. All of it is our own drawing, nothing of
 osu! is copied. Owner's wish: sharp (pointed corners, strong flat colours, no gloss, no glow) and minimal glyphs, a few strokes each
 */
 const Kinds = [
@@ -55,7 +55,12 @@ const Glyphs = {
         }
     },
     'bomb-random': Pen => Round(Pen, () => { for (const [x, y] of [[27, 46], [42, 60], [57, 74]]) Pen.Hole(x, y, 7) }),
-    'bomb-true': Pen => Round(Pen, () => Pen.Cut([[42, 37], [42, 61], [60, 70]]))
+    'bomb-true': Pen => Round(Pen, () => Pen.Cut([[42, 37], [42, 61], [60, 70]])),
+    // /quick-math: the x of an equation (curved, a straight one reads as "close"), two linked boxes, a target, a cracked heart
+    find: Pen => { Pen.Bow([[8, 30], [16, 6, 38, 4, 50, 50], [62, 96, 84, 94, 92, 70]]); Pen.Bow([[90, 14], [74, 4, 62, 22, 50, 50], [38, 78, 26, 96, 10, 86]]) },
+    chain: Pen => { Pen.Line([[34, 28], [8, 28], [8, 72], [34, 72], [34, 22]]); Pen.Line([[34, 50], [60, 50]]); Pen.Solid([[54, 32], [76, 50], [54, 68]]); Pen.Solid([[78, 22], [98, 22], [98, 78], [78, 78]]) },
+    close: Pen => { Pen.Ring(50, 50, 38); Pen.Dot(50, 50, 17) },
+    sudden: Pen => { Pen.Solid([[50, 94], [6, 48], [6, 24], [24, 8], [50, 28], [76, 8], [94, 24], [94, 48]]); Pen.Cut([[50, 24], [40, 46], [60, 58], [48, 84]]) }
 }
 function drawGlyph(ctx, mod, x, y, s, ink, ground) {
     const Trace = (points) => { ctx.beginPath(); points.forEach(([px, py], i) => ctx[(i) ? 'lineTo' : 'moveTo'](px, py)) }, Stroke = (color, width) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke() }
@@ -63,6 +68,7 @@ function drawGlyph(ctx, mod, x, y, s, ink, ground) {
         Line: (points) => { Trace(points); Stroke(ink, 12) },
         Cut: (points) => { Trace(points); Stroke(ground, 8) },
         Curve: ([start, ...rest]) => { ctx.beginPath(); ctx.moveTo(...start); rest.forEach(p => ctx.bezierCurveTo(...p)); ctx.closePath(); Stroke(ink, 11) },
+        Bow: ([start, ...rest]) => { ctx.beginPath(); ctx.moveTo(...start); rest.forEach(p => ctx.bezierCurveTo(...p)); Stroke(ink, 13) },
         Ring: (cx, cy, r, from = 0, to = 1) => { ctx.beginPath(); ctx.arc(cx, cy, r, from * Math.PI * 2, to * Math.PI * 2); Stroke(ink, 11) },
         Dot: (cx, cy, r) => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill() },
         Hole: (cx, cy, r) => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = ground; ctx.fill() },
@@ -81,8 +87,8 @@ function drawGlyph(ctx, mod, x, y, s, ink, ground) {
 
 // The badge of a mod: flat (owner: not squarish), w wide and 0.6 w high
 const BADGE = 0.6
-function drawBadge(ctx, mod, x, y, w) {
-    const h = w * BADGE, { Color } = KindOf(mod), s = h * 0.7, ink = Mix(Color, '#07050c', 0.92)
+function drawBadge(ctx, mod, x, y, w, Color = KindOf(mod).Color) {
+    const h = w * BADGE, s = h * 0.7, ink = Mix(Color, '#07050c', 0.92)
     ctx.save()
     ctx.lineJoin = 'miter'
     Hexagon(ctx, x, y, w, h, h * 0.12)
@@ -104,11 +110,13 @@ function drawBadge(ctx, mod, x, y, w) {
 
 /* ---- Mod select ---- */
 
-const W = 1100, H = 700, M = 28, GAP = 18, COL = (W - M * 2 - GAP * 2) / 3, SLANT = 16, ROW = 94, TOP = 176
+// Everything the select has to know about a game. Fits(mods) = can they be played together?
+const Game2048 = { Kinds, Mods, Fits: (mods) => !Refuse(mods), Times, Title: 'Game 2048', Limit: (vi) => (vi) ? `Tối đa ${MAX} mod, có Blitz thì ${MAX_BLITZ}` : `Up to ${MAX} mods, ${MAX_BLITZ} with Blitz` }
+const W = 1100, M = 28, GAP = 18, COL = (W - M * 2 - GAP * 2) / 3, SLANT = 16, ROW = 94, TOP = 176
 const Slanted = (ctx, x, y, w, h) => P.polygon(ctx, [[x + SLANT, y], [x + w, y], [x + w - SLANT, y + h], [x, y + h]])
 
-function drawMod(ctx, mod, x, y, state, vi) {
-    const { Color } = KindOf(mod), h = ROW - 12, on = state === 'on', info = Mods[mod]
+function drawMod(ctx, Game, mod, x, y, state, vi) {
+    const { Color } = Game.Kinds.find(k => k.Mods.includes(mod)), h = ROW - 12, on = state === 'on', info = Game.Mods[mod]
     ctx.save()
     if (state === 'no') ctx.globalAlpha = 0.3
     ctx.lineJoin = 'miter'
@@ -124,7 +132,7 @@ function drawMod(ctx, mod, x, y, state, vi) {
         ctx.fillStyle = Color
         ctx.fill()
     }
-    drawBadge(ctx, mod, x + 24, y + (h - 94 * BADGE) / 2, 94)
+    drawBadge(ctx, mod, x + 24, y + (h - 94 * BADGE) / 2, 94, Color)
     const tx = x + 132, maxW = COL - 132 - SLANT - 12, ink = (on) ? '#0d0a12' : '#ffffff', soft = (on) ? '#0d0a12' : Mix(Color, '#ffffff', 0.45)
     const Write = (value, ty, size, color) => { ctx.textAlign = 'left'; ctx.fillStyle = color; for (let s = size; s >= 14; s--) { ctx.font = `700 ${s}px ${P.FONT}`; if (ctx.measureText(value).width <= maxW) break } ctx.fillText(value, tx, ty) }
     Write((vi) ? info.nameVi : info.name, y + 38, 29, ink)
@@ -132,30 +140,34 @@ function drawMod(ctx, mod, x, y, state, vi) {
     ctx.restore()
 }
 
-// Pure renderer: the mods picked for a new game
-async function RenderModSelect({ mods, best = 0, vi = false }) {
+// 1,234,567 as it is, from 10 million on short: 34.01M, 1.23B (cut, never rounded up to a score nobody has)
+const ShortNum = (n) => (n < 1e7) ? P.Num(n) : (n < 1e9) ? `${(Math.floor(n / 1e4) / 100).toFixed(2)}M` : `${(Math.floor(n / 1e7) / 100).toFixed(2)}B`
+
+// Pure renderer: the mods picked for a new game. As high as its longest column
+async function RenderModSelect({ mods, best = 0, vi = false, Game = Game2048 }) {
+    const H = TOP + Math.max(...Game.Kinds.map(k => k.Mods.length)) * ROW + 54
     const { canvas, ctx } = await P.NewPicture(W, H)
     P.text(ctx, vi ? 'CHỌN MOD' : 'MOD SELECT', M + 4, 76, { size: 58, weight: 'italic 700', line: 7 })
-    P.text(ctx, vi ? `Tối đa ${MAX} mod, có Blitz thì ${MAX_BLITZ}` : `Up to ${MAX} mods, ${MAX_BLITZ} with Blitz`, M + 6, 116, { size: 25, color: P.GREY })
-    //Multiplier + best score of this set
-    const bw = 330, bx = W - M - bw
+    P.text(ctx, Game.Limit(vi), M + 6, 116, { size: 25, color: P.GREY })
+    //Multiplier + best score of this set. Each has its own room: a long multiplier shrinks, it doesn't take the place of the score
+    const bw = 400, room = 150, bx = W - M - bw
     Slanted(ctx, bx, 26, bw, 96)
     ctx.fillStyle = '#1b1d27'
     ctx.fill()
     ctx.lineWidth = 3
     ctx.strokeStyle = (mods.length) ? '#ff9dfb' : '#3d4150'
     ctx.stroke()
-    const tw = P.number(ctx, Times(mods), bx + 34, 96, { size: 62, color: (mods.length) ? '#ff9dfb' : '#ffffff', line: 7 })
+    P.number(ctx, Game.Times(mods), bx + 34, 96, { size: 62, min: 30, maxW: room, color: (mods.length) ? '#ff9dfb' : '#ffffff', line: 7 })
     P.text(ctx, vi ? 'Kỷ lục' : 'Best', bx + bw - 34, 62, { size: 23, color: P.GREY, align: 'right' })
-    P.number(ctx, (best) ? P.Num(best) : '--', bx + bw - 34, 98, { size: 34, min: 18, color: P.GOLD, align: 'right', maxW: bw - tw - 84 })
+    P.number(ctx, (best) ? ShortNum(best) : '--', bx + bw - 34, 98, { size: 34, min: 20, color: P.GOLD, align: 'right', maxW: bw - room - 84 })
 
-    Kinds.forEach((kind, c) => {
+    Game.Kinds.forEach((kind, c) => {
         const x = M + c * (COL + GAP)
         P.text(ctx, ((vi) ? kind.vi : kind.en).toUpperCase(), x + 6, TOP - 14, { size: 27, weight: 'italic 700', color: kind.Color, line: 5 })
-        kind.Mods.forEach((mod, r) => drawMod(ctx, mod, x, TOP + r * ROW, (mods.includes(mod)) ? 'on' : (Refuse([...mods, mod])) ? 'no' : 'free', vi))
+        kind.Mods.forEach((mod, r) => drawMod(ctx, Game, mod, x, TOP + r * ROW, (mods.includes(mod)) ? 'on' : (Game.Fits([...mods, mod])) ? 'free' : 'no', vi))
     })
-    P.text(ctx, 'Game 2048  ·  Yurizono Seia', W - M, 676, { size: 20, color: '#fb8bff', align: 'right' })
-    if (mods.length) P.text(ctx, vi ? 'Mờ = không ghép được với mod đang chọn' : 'Faint = doesn\'t fit with the picked mods', M + 6, 676, { size: 22, color: P.GREY })
+    P.text(ctx, `${Game.Title}  ·  Yurizono Seia`, W - M, H - 24, { size: 20, color: '#fb8bff', align: 'right' })
+    if (Object.keys(Game.Mods).some(mod => !mods.includes(mod) && !Game.Fits([...mods, mod]))) P.text(ctx, vi ? 'Mờ = không ghép được với mod đang chọn' : 'Faint = doesn\'t fit with the picked mods', M + 6, H - 24, { size: 22, color: P.GREY })
     return P.Encode(canvas)
 }
 async function ModSelectImage(state) {

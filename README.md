@@ -3,13 +3,21 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.7.1 (heh.)
+> v2.8.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.8.0
+
+- `/quick-math` single player has mods, 0 - 4 per game, any set fits, multipliers are multiplied: Find X x1.5 (`12 + x = 20`), Linked List x1.5 (goes on from the last answer), Hidden x1.5 (the equation disappears after 3 seconds), Close Call x1.25 (wrong answers right next to the right one), Blitz x1.5 (one clock for the whole game, 3 times the time of a question, right answers add 40% of it, slowly down to 20%), Hardcore x2 (one life). New setup: difficulty + mods, then [Start]
+- One best score per difficulty and set of mods, saved without the multiplier. `/quick-math-top` shows the best game of each player with its multiplier, new option `mod`. Old scores are kept
+- `/minigames`: the number of answers was still the one from before v2.6.0
+- New stamps right after a command of Iochi Mari (from her v2.14.0 on), not only after the next command of Seia. She leaves a line with a button in that channel, the stamps are shown in private when the user presses it. The line goes away after that, or after 3 minutes (then they are told with the next command, like before). Nothing is posted for private answers of Mari
+- `/game-2048`: a long best score was cut off in the mod select when the multiplier was long too
 
 ## Changelog - v2.7.1
 

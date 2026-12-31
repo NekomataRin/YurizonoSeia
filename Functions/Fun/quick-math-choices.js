@@ -37,7 +37,7 @@ function Value(tokens, flat = false) {
 
 // What comes out with one mistake: a + taken for a -, a lost minus, × ÷ done in the wrong order, one factor off by one, the sign turned around
 function Mistakes(Eqt) {
-    const t = Tokens(Eqt.Text), found = [Value(t, true), -Value(t)]
+    const t = Tokens(Eqt.Plain ?? Eqt.Text), found = [Value(t, true), -Value(t)]
     t.forEach((x, i) => {
         const With = (y) => found.push(Value([...t.slice(0, i), y, ...t.slice(i + 1)]))
         if (x === '+') With('-')
@@ -54,15 +54,16 @@ function Mistakes(Eqt) {
 function Choices(Eqt, count = 4) {
     const right = Number(Eqt.Cents), whole = right % 100 === 0, unit = (whole) ? 100 : 1, rows = count / 2
     //Every choice looks like the answer: whole numbers with whole ones, decimals with decimals, nothing below 0 on Easy
-    const Fits = (v) => Math.abs(v) <= LIMIT && (v % 100 === 0) === whole && !(Eqt.Profile.Positive && v < 0)
+    const Fits = (v) => Math.abs(v) <= LIMIT && (v % 100 === 0) === whole && !(Eqt.Profile.Positive && v < 0) && (v === right || !Eqt.Also?.(v))
     const Shuffled = (list) => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v)
 
     //Next to it: a mistake somebody could really make when there is one, else a few units off
-    const slips = Shuffled([1, 2, 3, 4, 6].flatMap(n => [n * unit, -n * unit]))
-    const beside = [...(Math.random() < 0.6) ? Shuffled(Mistakes(Eqt).map(v => v - right)).filter(d => d % (10 * unit)) : [], ...slips]
+    //Close (mod): only a few units off, never a mistake that may be far away
+    const slips = Shuffled(((Eqt.Close) ? [1, 2, 3] : [1, 2, 3, 4, 6]).flatMap(n => [n * unit, -n * unit]))
+    const beside = [...(!Eqt.Close && Math.random() < 0.6) ? Shuffled((Eqt.Slips ?? Mistakes(Eqt)).map(v => v - right)).filter(d => d % (10 * unit)) : [], ...slips]
     //The other rows: tens (tenths with decimals), hundreds only for big numbers, a few units where there's no room for more (Easy).
     //The rows are made first, then the right one takes one of them: in the middle and at the edge as often
-    const size = Math.abs(right) / unit, steps = [...(Eqt.Profile.Positive && size < 25) ? [5, 6, 7, 8] : [], 10, 10, 20, 20, 30, ...(size > 400) ? [100, 100, 200] : [], ...(size > 4000) ? [1000] : []]
+    const size = Math.abs(right) / unit, steps = (Eqt.Close) ? ((size < 40) ? [4, 5] : (size < 100) ? [5, 10] : [10]) : [...(Eqt.Profile.Positive && size < 25) ? [5, 6, 7, 8] : [], 10, 10, 20, 20, 30, ...(size > 400) ? [100, 100, 200] : [], ...(size > 4000) ? [1000] : []]
     const Rows = (below) => {
         const at = [0]
         while (at.length < rows) at.push(at.at(-1) + Pick(steps) * unit)
@@ -86,4 +87,4 @@ function Choices(Eqt, count = 4) {
     }
 }
 
-module.exports = { Choices, Mistakes }
+module.exports = { Choices, Mistakes, Value, Tokens }

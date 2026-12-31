@@ -151,15 +151,25 @@ function NewDivision(P) {
     return InLimit(a) ? { a, b, value: q } : null
 }
 
-// k numbers multiplied / divided together (k = 1: one number that gets added / subtracted)
-function BuildTerm(P, k, Trace) {
+// The last answer in an equation that goes on from it (mod Linked List), like on a calculator
+const ANS = 'Ans'
+
+// k numbers multiplied / divided together (k = 1: one number that gets added / subtracted). start = its first number is the last answer
+function BuildTerm(P, k, Trace, start = null) {
     if (k === 1) {
+        if (start) return { text: ANS, value: start }
         const a = RandomNumber(P, 'add')
         return { text: Format(a), value: a }
     }
 
     let text, value, left = k
-    if (k >= 3 && P.Level >= QM.ParenLevel && Chance(QM.ParenChance)) {
+    if (start) {
+        //× 0 is no question, decimals are only multiplied where the difficulty does that
+        if (start.n === 0n || (start.s > 0 && !P.MulDecimals)) return null
+        value = start
+        text = ANS
+        left -= 1
+    } else if (k >= 3 && P.Level >= QM.ParenLevel && Chance(QM.ParenChance)) {
         // ( a + b ) * ...
         const x = RandomNumber(P, 'add'), y = RandomNumber(P, 'add')
         const op = (P.Positive && IsNegative(Minus(x, y))) ? '+' : Pick(['+', '-'])
@@ -204,7 +214,7 @@ function BuildTerm(P, k, Trace) {
 }
 
 // Numbers are split into terms: each extra number joins the current term (× ÷) or starts a new one (+ -)
-function TryBuild(P, count, Trace) {
+function TryBuild(P, count, Trace, start) {
     const sizes = [1]
     for (let i = 1; i < count; i++) {
         if (Chance(P.MulChance) && sizes[sizes.length - 1] < P.MaxFactors) sizes[sizes.length - 1]++
@@ -213,7 +223,7 @@ function TryBuild(P, count, Trace) {
 
     let text = '', total = null
     for (const k of sizes) {
-        const term = BuildTerm(P, k, Trace)
+        const term = BuildTerm(P, k, Trace, (total === null) ? start : null)
         if (!term || !InLimit(term.value) || (P.Positive && IsNegative(term.value))) return null
         Trace.push({ value: term.value })
 
@@ -233,18 +243,21 @@ function TryBuild(P, count, Trace) {
 }
 
 // A random equation for the current level + difficulty -> { Text, Answer, Cents }
-function CreateEqt(level, Difficulty) {
+// start (optional) = it goes on from this number (shown as "Ans"). Those results stay about as big as in the other equations of the difficulty,
+// else they would only grow from question to question
+function CreateEqt(level, Difficulty, start = null) {
     const P = Profile(Difficulty, level)
-    const count = OperandCount(level)
+    const count = OperandCount(level), top = Math.max(P.Add * 3, P.Mul * P.Quotient), Size = (a) => Math.abs(ToNumber(a))
     for (let attempt = 0; attempt < 300; attempt++) {
         const Trace = []
-        const eq = TryBuild(P, count, Trace)
+        const eq = TryBuild(P, count, Trace, start)
+        if (eq && start && attempt < 200 && (eq.value.n === 0n || (Size(eq.value) > top && Size(eq.value) >= Size(start)))) continue
         if (eq) return { Text: eq.text, Value: eq.value, Cents: ToCents(eq.value), Answer: FormatAnswer(ToCents(eq.value)), Trace, Profile: P }
     }
     //Never really happens: a simple addition
-    const a = Num(RandInt(1, P.Add)), b = Num(RandInt(1, P.Add))
+    const a = start ?? Num(RandInt(1, P.Add)), b = Num(RandInt(1, P.Add))
     const value = Plus(a, b)
-    return { Text: `${Format(a)} + ${Format(b)}`, Value: value, Cents: ToCents(value), Answer: FormatAnswer(ToCents(value)), Trace: [], Profile: P }
+    return { Text: `${(start) ? ANS : Format(a)} + ${Format(b)}`, Value: value, Cents: ToCents(value), Answer: FormatAnswer(ToCents(value)), Trace: [], Profile: P }
 }
 
 // Is the typed answer right? 2 decimals are enough (more are rounded), "3,75" works too
@@ -273,4 +286,7 @@ function AnswerPoints(Difficulty, correct, left) {
     return (correct + 1 + Math.min(Math.max(left, 0), 1)) * MultiOf(Difficulty)
 }
 
-module.exports = { CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, Profile }
+// An answer in cents as a number of an equation: 12 | 12.50 | (-7)
+const FromCents = (cents) => Trim(Num(cents, 2)), FormatCents = (cents) => Format(FromCents(cents))
+
+module.exports = { ANS, FromCents, FormatCents, CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, Profile }
