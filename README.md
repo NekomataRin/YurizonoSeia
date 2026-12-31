@@ -3,13 +3,21 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.4.1 (heh.)
+> v2.5.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.5.0
+
+- Stamp Book: a section for Iochi Mari, the sister bot, with 22 stamps for her `/song-gacha` (draws, first cards, collections, 4 secret ones). Seia only reads what Mari writes in her own database (collection `StampFeeds`), both bots use the same MongoDB on the phone: no setting needed, and without it the section just stays empty
+- Mari's commands count together with Seia's in the "used n commands" stamps, her draws from before that too
+- On a server without Mari the stamps of that section are taped and not counted, stamps earned elsewhere stay
+- `/stamp-book`: the whole book is turned page by page, one picture each. Only the page that is shown gets drawn
+- Database: 10 connections at most instead of 100, unused ones are closed after a minute
 
 ## Changelog - v2.4.1
 

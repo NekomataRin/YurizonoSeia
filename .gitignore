@@ -135,3 +135,6 @@ dist
 
 # CLAUDE.md
 CLAUDE.md
+
+# Settings of Claude Code on this machine
+.claude/

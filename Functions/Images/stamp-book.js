@@ -9,13 +9,13 @@ const { Top3 } = require('../../Assets/RankCards/tiers')
 
 /*
 The pictures of /stamp-book. All of them have the shape of P.SCREEN_W x SCREEN_H, so they can be read on PC and phone without opening them:
-1. the whole book: 3 pictures (Parts), the first with the header + the numbers per star. Only the seals, as big as they
+1. the whole book: 4 pages (Parts) of one picture each (owner, v2.5.0: several under each other were too much to scroll), the first with the header + the numbers per star. Only the seals, as big as they
    fit (their names can't be big enough to read there): in colour = theirs, grey = not yet, "?" = a secret one or a character of
    /omikuji the user hasn't met (`Face`)
 2. the details (menu under them): PER_PAGE stamps of one section on 2 pictures, 2 per row, with the name, how to get it, what Seia says
    about it (notes.js; a secret one that isn't found yet only gives a hint), how far the user is and how many people of the server have it
-- one stamp that can't be earned anymore (`Why` = 'over'): faint, hatched, with a small tape
-- a section the user can't get (`Why` = 'exempt', Functions/Fun/stamp-book.js): its stamps are faint and hatched, behind a tape that says why (owner's
+- one stamp that can't be earned anymore (`Why` = 'over') or not on this server (`Why` = 'away', no Iochi Mari): faint, hatched, with a small tape
+- a section the user can't get (all of it 'exempt' or 'away', Functions/Fun/stamp-book.js): its stamps are faint and hatched, behind a tape that says why (owner's
   idea: red stripes = forbidden), and they aren't counted in the numbers of the header
 Star = the rarity mark of Iochi Mari's /song-gacha (Arknights: Endfield), the same picture file.
 */
@@ -29,6 +29,10 @@ const OFF = '#6b6f83', RED = '#ff3b3f'
 const Shades = (stars) => Top3[6 - stars] ?? [Colors[stars - 1], Colors[stars - 1]]
 // Stamps of a list that count for the user / that they have
 const Counted = (list) => list.filter(s => !s.Why), Owned = (list) => list.filter(s => s.At).length
+// Nothing of a section can be earned (and nothing of it is theirs): why, else null
+const Closed = (list) => ['exempt', 'away'].find(why => list.length && list.every(s => s.Why === why)) ?? null
+// The small tape of one stamp
+const SmallTapes = { over: { vi: 'ĐÃ HẾT HẠN', en: 'EXPIRED' }, away: { vi: 'VẮNG MARI', en: 'NO MARI HERE' } }
 // Where the stamps of a section are earned (`Shared` in stamps.js)
 const ScopeOf = (group, vi) => (group.Shared) ? (vi ? 'Tính chung mọi server' : 'Counted over every server') : (vi ? 'Riêng server này' : 'This server only')
 const TagColor = (group) => (group.Shared) ? '#8fd3ff' : P.GREY
@@ -121,9 +125,9 @@ function drawBand(ctx, x, y, w, h, edge, wide) {
     for (const ey of [y, y + h - edge]) Clipped(ctx, Box(ctx, x, ey, w, edge), () => drawStripes(ctx, x, ey, w, edge, RED, wide, wide * 2))
 }
 
-// Something of a stamp that can't be earned anymore: faint, hatched, under a small band (with the reason when there's room for it)
+// Something of a stamp that can't be earned (SmallTapes): faint, hatched, under a small band (with the reason when there's room for it)
 function Faint(ctx, stamp, [x, y, w, h], Shape, reason, Draw) {
-    if (stamp.Why !== 'over') return Draw()
+    if (!SmallTapes[stamp.Why]) return Draw()
     ctx.save()
     ctx.globalAlpha = 0.35
     Draw()
@@ -134,11 +138,13 @@ function Faint(ctx, stamp, [x, y, w, h], Shape, reason, Draw) {
     if (reason) P.text(ctx, reason, x + w / 2, by + 44, { size: 28, min: 20, color: P.Bright(RED, 0.45), align: 'center', maxW: w - 30 })
 }
 
-// Exempt from a whole section: a tape across its faint stamps, with striped edges and a ban sign
-function drawTape(ctx, y, h, n, vi) {
-    const [title, line] = vi
-        ? ['ĐƯỢC MIỄN', `/how-gay không kiểm tra người này, ${n} ấn ở đây không tính vào tổng`]
-        : ['EXEMPT', `/how-gay doesn't check this person: these ${n} stamps aren't counted`]
+// Nobody gets anything of a whole section (Closed): a tape across its faint stamps, with striped edges and a ban sign
+function drawTape(ctx, y, h, n, vi, why) {
+    const [title, line] = (why === 'away')
+        ? (vi ? ['VẮNG MARI', `Server này không có Iochi Mari, ${n} ấn ở đây không tính vào tổng`]
+            : ['NO MARI HERE', `Iochi Mari isn't on this server: these ${n} stamps aren't counted`])
+        : (vi ? ['ĐƯỢC MIỄN', `/how-gay không kiểm tra người này, ${n} ấn ở đây không tính vào tổng`]
+            : ['EXEMPT', `/how-gay doesn't check this person: these ${n} stamps aren't counted`])
     const sh = Math.max(Math.min(180, h * 0.78), 146), sy = y + (h - sh) / 2, mid = sy + sh / 2
     drawBand(ctx, M, sy, INNER, sh, sh * 0.12, 26)
     //Sign + text, centred together
@@ -160,7 +166,7 @@ function drawTape(ctx, y, h, n, vi) {
 /* ---- The whole book ---- */
 
 // Sections of each picture, about as many seals on every one. A section that isn't here gets a picture at the end
-const Parts = [['level', 'global', 'uses'], ['games', 'howgay', 'omikuji'], ['game2048']]
+const Parts = [['level', 'global', 'uses'], ['games', 'howgay'], ['omikuji', 'mari'], ['game2048']]
 const BAR_Y = P.HEADER_END + 12, RARITY_Y = BAR_Y + 36, RARITY_H = 98, TITLE_H = 54, SECTION_GAP = 12
 
 // The biggest seals with which all sections fit in a height. -> { cols, seal, step (height of a row), left (height nobody uses) }
@@ -182,7 +188,7 @@ function drawSections(ctx, stamps, groups, top, vi) {
     const gap = (INNER - seal) / (Math.min(cols, Math.max(...lists.map(l => l.length))) - 1), extra = Math.min(left / groups.length, 26)
     let y = top
     groups.forEach((group, g) => {
-        const list = lists[g], why = list[0].Why === 'exempt', h = Math.ceil(list.length / cols) * step
+        const list = lists[g], why = Closed(list), h = Math.ceil(list.length / cols) * step
         const tw = P.text(ctx, ScopeOf(group, vi), W - M - 4, y + 36, { size: 28, color: TagColor(group), align: 'right' })
         P.drawSection(ctx, y, `${group[(vi) ? 'vi' : 'en'].toUpperCase()}${(why) ? '' : `   ${Owned(list)} / ${Counted(list).length}`}`, (why) ? P.Bright(RED, 0.45) : P.GOLD, W - M - tw - 22, M, 36)
         y += TITLE_H
@@ -190,14 +196,16 @@ function drawSections(ctx, stamps, groups, top, vi) {
             const x = M + (i % cols) * gap, sy = y + Math.floor(i / cols) * step, Shape = () => SealShape(ctx, x, sy, seal)
             ctx.save()
             if (why) ctx.globalAlpha = 0.3
-            Faint(ctx, stamp, [x, sy, seal, seal], Shape, null, () => {
+            const Draw = () => {
                 drawSeal(ctx, x, sy, seal, stamp, !!stamp.At)
-                if (Numbered.includes(group.Key)) P.number(ctx, Short(stamp.Goal), x + seal - 5, sy + seal - 7, { size: 32, color: (stamp.At) ? '#ffffff' : P.GREY, align: 'right', line: 8 })
-            })
+                if (Numbered.includes(group.Key) || stamp.Number) P.number(ctx, Short(stamp.Goal), x + seal - 5, sy + seal - 7, { size: 32, color: (stamp.At) ? '#ffffff' : P.GREY, align: 'right', line: 8 })
+            }
+            if (why) Draw()
+            else Faint(ctx, stamp, [x, sy, seal, seal], Shape, null, Draw)
             ctx.restore()
             if (why) drawHatch(ctx, x, sy, seal, seal, Shape)
         })
-        if (why) drawTape(ctx, y, h - 12, list.length, vi)
+        if (why) drawTape(ctx, y, h - 12, list.length, vi, why)
         y += h + SECTION_GAP + extra
     })
 }
@@ -229,21 +237,34 @@ function drawBookHeader(ctx, { name, notes, avatar, stamps, vi }) {
 // A secret stamp that isn't found yet stays a "?", so does the face of a character they haven't met
 const WithPictures = (list) => Promise.all(list.map(async s => ({ ...s, Picture: ((s.Secret || s.Face) && !s.At) ? null : await EmoteOf(s) })))
 
-// Pure renderer (no Discord, no database; the emotes come from Discord's CDN): stamps = BookOf(). -> its pictures
-async function RenderStampBook({ stamps: Book, name, notes = [], avatar = null, vi = false }) {
-    const stamps = await WithPictures(Book), star = await P.LoadCached(AssetFile('star.png')), groups = Groups.filter(g => stamps.some(s => s.Group === g.Key))
+// The sections of each page of the whole book, only the ones this book has
+function BookPages(stamps) {
+    const groups = Groups.filter(g => stamps.some(s => s.Group === g.Key)), Rest = groups.filter(g => !Parts.flat().includes(g.Key)).map(g => [g.Key])
+    return [...Parts, ...Rest].map(part => groups.filter(g => part.includes(g.Key))).filter((list, i) => !i || list.length)
+}
+
+// Pure renderer (no Discord, no database; the emotes come from Discord's CDN): stamps = BookOf(), page = one of BookPages (null = all).
+// -> its pictures
+async function RenderStampBook({ stamps: Book, name, notes = [], avatar = null, vi = false, page = null }) {
+    const star = await P.LoadCached(AssetFile('star.png')), pages = BookPages(Book)
     const Draw = async (Content) => {
         const { canvas, ctx } = await P.NewPicture(W, H)
         Content(ctx)
         P.drawFooter(ctx, W, H, vi ? 'Sổ Ấn' : 'Stamp Book', vi, M)
         return P.Encode(canvas)
     }
-    const On = (part) => groups.filter(g => part.includes(g.Key)), Pictures = [await Draw(ctx => {
-        drawBookHeader(ctx, { name: P.PlainName(name), notes, avatar, stamps, vi })
-        drawRarity(ctx, stamps, star)
-        drawSections(ctx, stamps, On(Parts[0]), RARITY_Y + RARITY_H + 14, vi)
-    })]
-    for (const part of [...Parts.slice(1), ...groups.filter(g => !Parts.flat().includes(g.Key)).map(g => [g.Key])]) if (On(part).length) Pictures.push(await Draw(ctx => drawSections(ctx, stamps, On(part), 24, vi)))
+    const Pictures = []
+    for (const [i, groups] of pages.entries()) {
+        if (page !== null && page !== i) continue
+        const shown = await WithPictures(Book.filter(s => groups.some(g => g.Key === s.Group)))
+        Pictures.push(await Draw(ctx => {
+            if (!i) {
+                drawBookHeader(ctx, { name: P.PlainName(name), notes, avatar, stamps: Book, vi })
+                drawRarity(ctx, Book, star)
+            }
+            drawSections(ctx, shown, groups, (i) ? 24 : RARITY_Y + RARITY_H + 14, vi)
+        }))
+    }
     return Pictures
 }
 
@@ -273,8 +294,8 @@ function Wrap(ctx, value, maxW, max) {
 
 // 2 stamps per row: 2 rows under the header of picture 1, 3 rows on picture 2
 const COLS = 2, GAP = 18, TILE_W = (INNER - GAP) / COLS, STEP = 283, TILE_H = STEP - 16, SEAL = 172, ON_FIRST = 4, PER_PAGE = 10
-// Stamps of a section -> its pages. An exempt section only has one picture: nothing to read there
-const StampPages = (list) => (list[0]?.Why === 'exempt') ? [list.slice(0, ON_FIRST)]
+// Stamps of a section -> its pages. A closed section only has one picture: nothing to read there
+const StampPages = (list) => (Closed(list)) ? [list.slice(0, ON_FIRST)]
     : Array.from({ length: Math.ceil(list.length / PER_PAGE) }, (_, i) => list.slice(i * PER_PAGE, (i + 1) * PER_PAGE))
 
 function drawTile(ctx, x, y, stamp, owners, star, vi) {
@@ -303,7 +324,7 @@ function drawTile(ctx, x, y, stamp, owners, star, vi) {
 }
 
 function drawDetailsHeader(ctx, { group, list, pages, page, name, avatar, vi }) {
-    const why = list[0].Why === 'exempt', color = (why) ? P.Bright(RED, 0.45) : P.GOLD, x = M + 214, owned = Owned(list), can = Counted(list).length
+    const why = Closed(list), color = (why) ? P.Bright(RED, 0.45) : P.GOLD, x = M + 214, owned = Owned(list), can = Counted(list).length
     P.drawAvatar(ctx, M, 36, 186, avatar, name, color)
     P.text(ctx, group[(vi) ? 'vi' : 'en'].toUpperCase(), x, 102, { size: 66, weight: 'italic 700', color, line: 7, maxW: 740 })
     P.text(ctx, name, x, 156, { size: 36, maxW: 740 })
@@ -320,7 +341,7 @@ function drawDetailsHeader(ctx, { group, list, pages, page, name, avatar, vi }) 
 // One page of the details of a section. stamps = BookOf(), owners = OwnersOf(). -> its 1 or 2 pictures
 async function RenderStampDetails({ stamps: Book, group: key, page = 0, owners = {}, name, avatar = null, vi = false }) {
     const group = Groups.find(g => g.Key === key), list = Book.filter(s => s.Group === key), pages = StampPages(list)
-    const shown = await WithPictures(pages[page]), star = await P.LoadCached(AssetFile('star.png')), why = list[0].Why === 'exempt', over = vi ? 'ĐÃ HẾT HẠN' : 'EXPIRED'
+    const shown = await WithPictures(pages[page]), star = await P.LoadCached(AssetFile('star.png')), why = Closed(list), lang = (vi) ? 'vi' : 'en'
 
     const Pictures = []
     for (const part of [shown.slice(0, ON_FIRST), shown.slice(ON_FIRST)].filter(p => p.length)) {
@@ -332,11 +353,14 @@ async function RenderStampDetails({ stamps: Book, group: key, page = 0, owners =
             const x = M + (i % COLS) * (TILE_W + GAP), y = top + Math.floor(i / COLS) * STEP, Shape = Box(ctx, x, y, TILE_W, TILE_H, 20)
             ctx.save()
             if (why) ctx.globalAlpha = 0.3
-            Faint(ctx, stamp, [x, y, TILE_W, TILE_H], Shape, `${over}  ·  ${stamp[(vi) ? 'vi' : 'en'][1]}`, () => drawTile(ctx, x, y, stamp, owners, star, vi))
+            const Draw = () => drawTile(ctx, x, y, stamp, owners, star, vi)
+            //A secret one stays a secret under its tape
+            if (why) Draw()
+            else Faint(ctx, stamp, [x, y, TILE_W, TILE_H], Shape, [SmallTapes[stamp.Why]?.[lang], ...(stamp.Secret && !stamp.At) ? [] : [stamp[lang][1]]].join('  ·  '), Draw)
             ctx.restore()
             if (why) drawHatch(ctx, x, y, TILE_W, TILE_H, Shape)
         })
-        if (why) drawTape(ctx, top, rows * STEP - 16, list.length, vi)
+        if (why) drawTape(ctx, top, rows * STEP - 16, list.length, vi, why)
         P.drawFooter(ctx, W, H, vi ? 'Sổ Ấn - Chi Tiết' : 'Stamp Book - Details', vi, M)
         Pictures.push(await P.Encode(canvas))
     }
@@ -355,7 +379,7 @@ const Attach = (Pictures, name) => Pictures.map((buffer, i) => {
     const file = `${name}-${i + 1}.jpg`
     return [new AttachmentBuilder(buffer, { name: file }), `attachment://${file}`]
 })
-const StampBookImages = async ({ avatarUrl, ...book }) => Attach(await RenderStampBook({ ...book, avatar: await P.LoadImage(avatarUrl) }), 'stamp-book')
+const StampBookImages = async ({ avatarUrl, ...book }) => Attach(await RenderStampBook({ ...book, avatar: (book.page) ? null : await P.LoadImage(avatarUrl) }), `stamp-book-page-${(book.page ?? 0) + 1}`)
 const StampDetailsImages = async ({ avatarUrl, ...book }) => Attach(await RenderStampDetails({ ...book, avatar: await P.LoadImage(avatarUrl) }), `stamp-book-${book.group}`)
 
-module.exports = { StampBookImages, StampDetailsImages, RenderStampBook, RenderStampDetails, StampPages, StampImage }
+module.exports = { StampBookImages, StampDetailsImages, RenderStampBook, RenderStampDetails, BookPages, StampPages, StampImage, Closed }

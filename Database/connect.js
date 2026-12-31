@@ -28,6 +28,9 @@ async function Choose() {
     }
 }
 
+// The MongoDB on the phone serves both bots: 100 connections (the driver's default) would only take its memory. Unused ones are closed
+const POOL = { maxPoolSize: 10, maxIdleTimeMS: 60000 }
+
 // Connects to MongoDB, retrying every 10s (phone network can drop at boot).
 // Returns false when there's no database in .env (after the move, MONGO_LOCAL alone is enough).
 async function ConnectDatabase() {
@@ -43,7 +46,7 @@ async function ConnectDatabase() {
     const { url, where } = await Choose()
     for (let attempt = 1; ; attempt++) {
         try {
-            await mongoose.connect(url, { serverSelectionTimeoutMS: 15000 })
+            await mongoose.connect(url, { serverSelectionTimeoutMS: 15000, ...POOL })
             Log.Info(`Database, Check! (${(where === 'local') ? 'on this machine' : 'cloud'})`)
             return true
         } catch (err) {

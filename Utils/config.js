@@ -2,6 +2,8 @@
 // The main server (Lazy Gang) is GUILD_ID in .env
 const Config = {
     BotID: '1244213929438089286',
+    // Iochi Mari (Idol), the sister bot. Database = hers, on the same MongoDB (Functions/Fun/mari.js only reads it)
+    Mari: { ID: '993473678987767969', Database: 'iochi-mari' },
 
     Channels: {
         // Log channel by guild ID (deleted / edited messages + /ban, /kick, /timeout, /warn...), no entry = no log. A channel ID, or { Name, Category, Topic, ForwardNote }:

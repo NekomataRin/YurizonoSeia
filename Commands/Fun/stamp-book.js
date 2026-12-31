@@ -8,7 +8,7 @@ const { SendRenderedPages } = require('../../Utils/pages')
 const Log = require('../../Utils/logger')
 const { Groups } = require('../../Assets/Achievements/stamps')
 const { GiveStamps, TellLater, BookOf, OwnersOf, StampLine } = require('../../Functions/Fun/stamp-book')
-const { StampBookImages, StampDetailsImages, StampPages } = require('../../Functions/Images/stamp-book')
+const { StampBookImages, StampDetailsImages, BookPages, StampPages, Closed } = require('../../Functions/Images/stamp-book')
 const { NameOf } = require('../../Functions/Images/panels')
 
 const AvatarSize = { extension: 'png', forceStatic: true, size: 256 }
@@ -47,27 +47,28 @@ module.exports = {
 
         const Title = `<a:LYG_Star:1084085189174632538> ${vi ? 'Sổ Ấn' : 'Stamp Book'}`
         const Head = `### ${vi ? 'Người Dùng' : 'User'}: ${user}`
-        const Free = stamps.filter(s => s.Why === 'exempt').length, Count = (list) => `${list.filter(s => s.At).length} / ${list.filter(s => !s.Why).length}`
+        const Free = stamps.filter(s => ['exempt', 'away'].includes(s.Why)).length, Count = (list) => `${list.filter(s => s.At).length} / ${list.filter(s => !s.Why).length}`
         const Who = { stamps, vi, name: NameOf(member, user, user.id), avatarUrl: (member ?? user).displayAvatarURL(AvatarSize) }
         const Sections = Groups.filter(g => stamps.some(s => s.Group === g.Key)), Lang = (vi) ? 'vi' : 'en'
         const Embed = (desc) => SeiaEmbed(interaction).setTitle(Title).setDescription(desc)
         const Text = (desc) => ({ embeds: [Embed(desc).setThumbnail(AvatarOf(member ?? user))], files: [] })
 
-        // Page 0 = the whole book, then the details: 1 - 3 pages per section (10 stamps on 2 pictures each). Can't be drawn = as text
-        const Pages = Sections.flatMap(g => {
+        // First the whole book: one picture per page (owner's wish, v2.5.0). Then the details of each section, 10 stamps on 2 pictures per page.
+        // Can't be drawn = as text
+        const Books = BookPages(stamps).length, Pages = Sections.flatMap(g => {
             return StampPages(stamps.filter(s => s.Group === g.Key)).map((list, page) => ({ g, list, page }))
         })
-        const Overview = async () => {
+        const Overview = async (page) => {
             try {
                 const Pictures = await StampBookImages({
-                    ...Who, notes: [`Server: ${interaction.guild.name}`, ...(Free) ? [vi ? `Không tính ${Free} ấn` : `${Free} stamps not counted`] : []]
+                    ...Who, page, notes: [`Server: ${interaction.guild.name}`, ...(Free) ? [vi ? `Không tính ${Free} ấn` : `${Free} stamps not counted`] : []]
                 })
                 return { embeds: [Embed(Head)], stacked: Pictures.map(([, Ref]) => Ref), files: Pictures.map(([File]) => File) }
             } catch (err) {
                 Log.Error('/stamp-book: pictures failed, text instead:', err)
                 const Lines = Sections.map(g => {
                     const list = stamps.filter(s => s.Group === g.Key), have = list.filter(s => s.At)
-                    return `▸ **${g[Lang]}** ${(list[0].Why) ? (vi ? '(không tính)' : '(not counted)') : `\`${Count(list)}\`${(have.length) ? `: ${have.map(s => s[Lang][0]).join(', ')}` : ''}`}`
+                    return `▸ **${g[Lang]}** ${(Closed(list)) ? (vi ? '(không tính)' : '(not counted)') : `\`${Count(list)}\`${(have.length) ? `: ${have.map(s => s[Lang][0]).join(', ')}` : ''}`}`
                 })
                 return Text(`${Head}\n**${owned.length} / ${can.length}**\n${Lines.join('\n')}`)
             }
@@ -85,18 +86,18 @@ module.exports = {
 
         // The menu picks the whole book or a section, the arrows turn the pages of that section
         const Menu = [
-            { first: 0, count: 1, option: { label: vi ? '| Cả cuốn sổ' : '| The whole book', description: vi ? `${owned.length} / ${can.length} ấn` : `${owned.length} / ${can.length} stamps`, emoji: '<a:LYG_Star:1084085189174632538>' } },
+            { first: 0, count: Books, option: { label: vi ? '| Cả cuốn sổ' : '| The whole book', description: vi ? `${owned.length} / ${can.length} ấn` : `${owned.length} / ${can.length} stamps`, emoji: '<a:LYG_Star:1084085189174632538>' } },
             ...Sections.map(g => {
                 const mine = Pages.filter(p => p.g === g), list = stamps.filter(s => s.Group === g.Key)
                 return {
-                    first: Pages.indexOf(mine[0]) + 1, count: mine.length,
+                    first: Books + Pages.indexOf(mine[0]), count: mine.length,
                     option: {
                         label: `| ${g[Lang]}`, emoji: g.Emote,
-                        description: (list[0].Why === 'exempt') ? (vi ? 'Được miễn' : 'Exempt') : `${Count(list)} ${vi ? 'ấn' : 'stamps'} · ${(g.Shared) ? (vi ? 'tính chung mọi server' : 'counted over every server') : (vi ? 'riêng server này' : 'this server only')}`
+                        description: (Closed(list) === 'exempt') ? (vi ? 'Được miễn' : 'Exempt') : (Closed(list) === 'away') ? (vi ? 'Server này không có Iochi Mari' : 'Iochi Mari isn\'t on this server') : `${Count(list)} ${vi ? 'ấn' : 'stamps'} · ${(g.Shared) ? (vi ? 'tính chung mọi server' : 'counted over every server') : (vi ? 'riêng server này' : 'this server only')}`
                     }
                 }
             })
         ]
-        await SendRenderedPages(interaction, Pages.length + 1, (i) => (i) ? Details(Pages[i - 1]) : Overview(), vi ? (i, n) => `| Trang ${i + 1}/${n} |` : undefined, 5 * 60 * 1000, undefined, Menu)
+        await SendRenderedPages(interaction, Books + Pages.length, (i) => (i < Books) ? Overview(i) : Details(Pages[i - Books]), vi ? (i, n) => `| Trang ${i + 1}/${n} |` : undefined, 5 * 60 * 1000, undefined, Menu)
     }
 }

@@ -18,8 +18,9 @@ The stamps of /stamp-book (achievements, v2.0.0). One entry = one stamp, nothing
   rare), English = its meaning. Levels = the realms of cultivation novels (owner's idea), global levels = the ranks of immortals that come after them.   except the memes, which keep their own name (WYSI, Khi Sensei Thấy Nó, Why Are U Gay, Can You Feel My Heart, Gaydar Uy Tín)
 - Of(p) = how far the user is, Goal = when the stamp is theirs. p = ProgressOf in Functions/Fun/stamp-book.js:
   { owned (Key of a stamp -> when it was given), level, global (level), uses, cards (Key -> times drawn), lastSeason (draws before v2.0.0), math (difficulty -> best score), mathLevel (difficulty -> level of the best game), games2048 (every set of mods they played: { mode, mods, tile: the
-    biggest tile of the best game }), day ('01-31', UTC+7), did (what just happened, see AfterCommand: only there right after it), howgay: { Min, Max, Total, Averages (average checks), Ranges (normal
+    biggest tile of the best game }), mari (Iochi Mari's /song-gacha, MariFeed in Functions/Fun/mari.js), day ('01-31', UTC+7), did (what just happened, see AfterCommand: only there right after it), howgay: { Min, Max, Total, Averages (average checks), Ranges (normal
     ranges met), Middle (an average result of 50.0000 - 50.9999%), Special (key -> times) } }
+- GoalOf(p) (optional) = a goal that changes, Goal is only used while it isn't known. Number: true = the goal is drawn on the seal
 - Secret: name and how stay hidden ("???") until the user has it
 - After: the Key of another stamp; hidden like a secret one until the user has that one. Steps(...) sets it for a row of stamps (owner: only
   the lowest stamp of a 2048 mod is shown, and each one only opens the next, one step at a time)
@@ -37,10 +38,17 @@ const Colors = ['#a3a6bd', '#2fbf8f', '#4a9df2', '#b76bff', '#ffc83d', '#ff5a4d'
 const Groups = [
     { Key: 'level', vi: 'Level server', en: 'Server level', Emote: '<:arona:1245354648651563101>' },
     { Key: 'global', Shared: true, vi: 'Level toàn cầu', en: 'Global level', Emote: '<a:LYG_Planet:1084085941821513789>' },
-    { Key: 'uses', Shared: true, vi: 'Dùng lệnh', en: 'Commands', Emote: '<:SeiaPeek:1244890461592621147>' },
+    {
+        Key: 'uses', Shared: true, vi: 'Dùng lệnh', en: 'Commands', Emote: '<:SeiaPeek:1244890461592621147>',
+        Note: { vi: 'Lệnh của Iochi Mari cũng được tính vào đây.', en: 'Commands of Iochi Mari count here too.' }
+    },
     { Key: 'games', Shared: true, vi: 'Minigame', en: 'Minigames', Emote: Emotes['math-asian'] },
     { Key: 'howgay', Shared: true, vi: '/how-gay', en: '/how-gay', Emote: Emotes['howgay-max'] },
     { Key: 'omikuji', vi: '/omikuji', en: '/omikuji', Emote: '<:LYG_Omikuji:1084322622491344937>' },
+    {
+        Key: 'mari', Shared: true, vi: 'Iochi Mari', en: 'Iochi Mari', Emote: '<:Mari_Pray:1269896593554018314>',
+        Note: { vi: 'Ấn của `/song-gacha` bên Iochi Mari. Có ấn mới thì em báo ở lệnh kế tiếp của em.', en: 'Stamps for Iochi Mari\'s `/song-gacha`. I tell you about new ones after your next command with me.' }
+    },
     {
         Key: 'game2048', Shared: true, vi: 'Game 2048', en: 'Game 2048', Emote: '<:title_2048:1086287514790268939>',
         Note: { vi: 'Ghép mod kiểu nào cũng được: một ván tính cho ấn của từng mod có trong ván đó.', en: 'Any set of mods works: a game counts for the stamps of each mod in it.' }
@@ -224,6 +232,43 @@ const Stamps2048 = [
 ]
 
 /*
+Iochi Mari's /song-gacha (v2.5.0, owner's idea): 10 cards per draw, every chart of Arcaea is a card of 1 - 6 stars. Her numbers: p.mari.
+Medians of simulated players (draws): first 5-star 8, first 6-star 86, 100 cards 11, 400 cards 58, the sets of 1 - 6 stars 317 / 411 / 431 / 737 / 510 / 1059,
+all of it 1059; two 5-star cards in a draw 1 in 230, two 6-star 1 in 35,000, the 6-star pity 1 in 500, only 1 + 2 stars 1 in 1,070. New songs make the
+sets bigger (GoalOf), a stamp that was given stays. The sets are named after gems in the colour of their stars
+*/
+const Gacha = (id, Icon, Stars, vi, en, how, Of, Goal, more = {}) => ({ Key: `gacha-${id}`, Group: 'mari', Icon, Stars, vi: [vi, how[0]], en: [en, how[1]], Of, Goal, ...more })
+const Rolls = (n, Icon, Stars, vi, en) => Gacha(n, Icon, Stars, vi, en, (n === 1) ? ['Quay /song-gacha lần đầu', 'Your first /song-gacha'] : [`Quay /song-gacha ${n} lượt`, `${n} draws of /song-gacha`], p => p.mari.rolls, n, { Number: true })
+const Lucky = (id, Feat, Icon, Stars, vi, en, how) => Gacha(id, Icon, Stars, vi, en, how, p => (p.mari.feats[Feat]) ? 1 : 0, 1, { Secret: true })
+const FirstCard = (star, Icon, Stars, vi, en) => Gacha(`first-${star}`, Icon, Stars, vi, en, [`Thẻ ${star} sao đầu tiên`, `Your first ${star}-star card`], p => Math.min(p.mari.have[star] ?? 0, 1), 1)
+const Different = (n, Icon, Stars, vi, en) => Gacha(`cards-${n}`, Icon, Stars, vi, en, [`${n} thẻ khác nhau`, `${n} different cards`], p => p.mari.unique, n)
+const Tier = (star, cards, Icon, Stars, vi, en) => Gacha(`set-${star}`, Icon, Stars, vi, en, [`Đủ mọi thẻ ${star} sao`, `Every ${star}-star card`], p => p.mari.have[star] ?? 0, cards, { GoalOf: p => p.mari.of[star] })
+const StampsMari = [
+    Rolls(1, 'card-draw', 1, 'Khai Vận', 'Opening Luck'),
+    Rolls(25, 'ticket', 1, 'Thử Vận', 'Trying Your Luck'),
+    Rolls(50, 'party-popper', 2, 'Ham Vui', 'Just for Fun'),
+    Rolls(100, 'heart-inside', 2, 'Say Mê', 'Smitten'),
+    Rolls(250, 'wallet', 3, 'Cháy Túi', 'Flat Broke'),
+    Rolls(500, 'credits-currency', 3, 'Nợ Ngập Đầu', 'Up to the Neck in Debt'),
+    Rolls(1000, 'broken-wall', 4, 'Khuynh Gia Bại Sản', 'House and Home Gone'),
+    FirstCard(5, 'falling-star', 1, 'Đổi Vận', 'Turn of Luck'),
+    FirstCard(6, 'sunbeams', 2, 'Thiên Mệnh', 'Heaven\'s Choice'),
+    Different(100, 'card-exchange', 1, 'Sưu Tầm', 'Collector'),
+    Different(400, 'bookshelf', 2, 'Tàng Kinh Các', 'Grand Library'),
+    Tier(1, 95, 'stone-pile', 3, 'Đá Cuội', 'Pebble'),
+    Tier(2, 245, 'emerald', 3, 'Lục Bảo', 'Emerald'),
+    Tier(3, 284, 'cut-diamond', 3, 'Lam Ngọc', 'Sapphire'),
+    Tier(4, 126, 'crystal-growth', 4, 'Thạch Anh Tím', 'Amethyst'),
+    Tier(5, 15, 'gold-stack', 3, 'Hoàng Kim', 'Solid Gold'),
+    Tier(6, 5, 'rupee', 4, 'Hồng Ngọc', 'Ruby'),
+    Gacha('all', 'tied-scroll', 5, 'Toàn Thư', 'Complete Works', ['Đủ mọi thẻ của /song-gacha', 'Every card of /song-gacha'], p => p.mari.unique, 770, { GoalOf: p => p.mari.total }),
+    Lucky('double-5', 'Double5', 'two-feathers', 3, 'Cặp Đôi Hoàn Hảo', 'Perfect Couple', ['Hai thẻ 5 sao trong một lượt', 'Two 5-star cards in one draw']),
+    Lucky('double-6', 'Double6', 'arrow-cluster', 6, 'Nhất Tiễn Song Điêu', 'Two Eagles, One Arrow', ['Hai thẻ 6 sao trong một lượt', 'Two 6-star cards in one draw']),
+    Lucky('pity', 'Pity6', 'dice-twenty-faces-one', 3, 'Âm Nhân Phẩm', 'Karma Below Zero', ['Chạm bảo hiểm 6 sao', 'Reach the 6-star pity']),
+    Lucky('unlucky', 'Unlucky', 'ink-swirl', 4, 'Đen Như Mực', 'Black as Ink', ['Một lượt toàn thẻ 1 và 2 sao', 'Only 1 and 2-star cards in a draw'])
+]
+
+/*
 /quick-math: one stamp per difficulty, so everybody sees they're there (owner's idea): the points of about 10 right answers.
 Then 1000 points on each of them: the harder it is the fewer answers that takes (Easy 62, Asian 13), then the top one: owner's limits are 3000
 on Asian and 5000 anywhere, the others are set so that a harder one needs fewer right answers (88, 76, 62, 52, 43, 31, 23). "Climb" = the
@@ -302,6 +347,7 @@ const Stamps = [
     { Key: 'game-727', Group: 'games', Icon: 'seven-pointed-star', Stars: 3, Secret: true, vi: ['Khi Sensei Thấy Nó', 'Hết ván, điểm có số 727'], en: ['When You See It', 'End a game with 727 in it'], Of: p => (Done2048(p, g => g.over && (Has727(g.score) || Has727(g.points))) || Has727(OfMath(p).Score)) ? 1 : 0, Goal: 1 },
 
     ...Stamps2048,
+    ...StampsMari,
 
     Checks(10, 'spyglass', 1, 'Hiếu Kỳ', 'Curious'),
     Checks(100, 'mountain-climbing', 2, 'Kiên Trì', 'Persistent'),

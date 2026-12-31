@@ -18,6 +18,7 @@ const { IsVi } = require('../../Utils/language')
 const Clock = require('../../Utils/clock')
 const Log = require('../../Utils/logger')
 const { StampImage } = require('../Images/stamp-book')
+const { MariFeed, HasMari } = require('./mari')
 
 /*
 Stamp book (/stamp-book): who gets which stamp of Assets/Achievements/stamps.js, and when.
@@ -26,6 +27,8 @@ Stamp book (/stamp-book): who gets which stamp of Assets/Achievements/stamps.js,
 - Given once and kept: a reset of the leaderboard or the stats never takes a stamp back
 - Stamps a user can't get aren't counted in their total: `Why` = 'exempt' when /how-gay refuses to check them (Assets/Howgay/rejected.js),
   'over' when it can't be earned anymore (`Limited`) and they don't have it (only known by BookOf: the first look can still give it)
+- Iochi Mari's stamps (group 'mari', v2.5.0) are Shared, her commands count for the "used n commands" ones. On a server without her the ones the
+  user doesn't have are 'away' (only known by BookOf), what they got elsewhere stays
 - A group that doesn't exist on a server isn't in its books at all: /omikuji only belongs to the main server (owner's choice)
 - `Shared` groups (stamps.js, v2.1.0) count over every server. Still one document per server + user: a stamp / a used command is
   written on the server where it happened, ReadBook puts them together
@@ -35,8 +38,8 @@ const WhyNot = { howgay: (UserID) => (Rejected[UserID]) ? 'exempt' : null }
 const OnlyOn = { omikuji: (GuildID) => GuildID === process.env.GUILD_ID }
 const StampsFor = (GuildID, UserID) => Stamps.filter(s => OnlyOn[s.Group]?.(GuildID) ?? true).map(s => ({ ...s, Why: WhyNot[s.Group]?.(UserID) ?? null }))
 
-// Commands that can bring more than the "used n commands" stamps. The global level grows on other servers too, without a message here:
-// looked at after every command (AfterCommand)
+// Commands that can bring more than the "used n commands" stamps. The global level grows on other servers too, without a message here, and
+// Iochi Mari can't tell anybody about hers: both are looked at after every command (AfterCommand)
 const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'quick-math': ['games'], 'game-2048': ['game2048', 'games'] }
 
 const LastSeasonOf = (doc) => OmikujiConfig.Key.reduce((n, tier) => n + (doc?.Counts?.[tier] || 0), 0)
@@ -61,21 +64,23 @@ const Best = (list) => list.reduce((all, [key, n]) => ({ ...all, [key]: Math.max
 // Shared groups. Only reads what `groups` need
 async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
     const Need = (group, Read) => (groups.includes(group)) ? Read() : null, Me = { GuildID, UserID }
-    const [Rank, World, Checks, Draws, Scores, Games] = await Promise.all([
+    const [Rank, World, Checks, Draws, Scores, Games, Mari] = await Promise.all([
         Need('level', () => Level.findOne(Me).select('-_id total').lean()),
         Need('global', () => GlobalExp.findOne({ UserID }).select('-_id total').lean()),
         Need('howgay', () => HowgayUser.find({ UserID }).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
         Need('omikuji', () => OmikujiUser.findOne(Me).select('-_id Cards Counts').lean()),
         //Both leaderboards: what somebody reached with typed answers still counts
         Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Score Level').lean()),
-        Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean())
+        Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean()),
+        (groups.includes('uses') || groups.includes('mari')) ? MariFeed(UserID) : null
     ])
     const Gay = Checks ?? [], Averages = Sum(Gay.map(d => d.AverageCounts))
     return {
         owned: Book?.Stamps ?? {},
         level: FromTotal(Rank?.total).level,
         global: GlobalFromTotal(World?.total).level,
-        uses: Book?.Uses || 0,
+        uses: (Book?.Uses || 0) + (Mari?.uses ?? 0),
+        mari: Mari,
         did: Did,
         day: new Date(Clock.Now() + 7 * 60 * 60 * 1000).toISOString().slice(5, 10),      // UTC+7, like every date typed by the owner
         cards: Draws?.Cards ?? {},
@@ -95,6 +100,9 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         games2048: [...(Games ?? []).map(d => ({ mode: d.mode, mods: ModsOf(d.mode), tile: d.tile || 0 })).filter(g => g.mods), ...(Did.Game2048 ?? [])]
     }
 }
+
+// What a stamp takes right now (stamps.js GoalOf)
+const GoalFor = (s, p) => s.GoalOf?.(p) || s.Goal
 
 // Changes the document of that server (made when there is none). -> the document before it
 async function Write(GuildID, UserID, update) {
@@ -124,7 +132,7 @@ async function GiveStamps(GuildID, UserID, groups, { own = true, Book, Did } = {
     const Open = StampsFor(GuildID, UserID).filter(s => !s.Why && (First || groups.includes(s.Group)) && !Book.Stamps[s.Key])
     if (!Open.length) return { New: [], First }
     const p = await ProgressOf(GuildID, UserID, [...new Set(Open.map(s => s.Group))], Book, Did)
-    const Reached = Open.filter(s => s.Of(p) >= s.Goal)
+    const Reached = Open.filter(s => s.Of(p) >= GoalFor(s, p))
     if (!Reached.length) return { New: [], First }
 
     //Two looks at the same moment: only the one that wrote a stamp first tells the user about it
@@ -138,8 +146,8 @@ async function BookOf(GuildID, UserID) {
     const p = await ProgressOf(GuildID, UserID, [...new Set(All.filter(s => !s.Why).map(s => s.Group))], Book)
     //After: like a secret one until the user has the stamp before it. Locked = that one is hidden too, so its name can't be the hint
     const Shut = (s) => !!s?.After && !Book.Stamps[s.After], Locked = (s) => Shut(s) && !Book.Stamps[s.Key] && Shut(All.find(x => x.Key === s.After))
-    return All.map(s => ({ ...s, Secret: s.Secret || Shut(s), Hint: (Locked(s) && s.Hint.vi.includes('em mới cho xem')) ? FarHint : s.Hint, At: Book.Stamps[s.Key] ?? null, Now: (s.Why) ? 0 : Math.min(s.Of(p), s.Goal) }))
-        .map(s => (s.Limited && !s.At && s.Now < s.Goal) ? { ...s, Why: 'over' } : s)
+    return All.map(s => ({ ...s, Secret: s.Secret || Shut(s), Hint: (Locked(s) && s.Hint.vi.includes('em mới cho xem')) ? FarHint : s.Hint, At: Book.Stamps[s.Key] ?? null, ...(s.Why) ? { Now: 0 } : { Goal: GoalFor(s, p), Now: Math.min(s.Of(p), GoalFor(s, p)) } }))
+        .map(s => (s.At || s.Now >= s.Goal) ? s : (s.Limited) ? { ...s, Why: 'over' } : (s.Group === 'mari' && !HasMari(GuildID)) ? { ...s, Why: 'away' } : s)
 }
 
 // How many people of the server have each stamp: Key -> number. People of the server = who has a book there + UserID (the one
@@ -222,7 +230,7 @@ async function AfterCommand(interaction) {
     if (!DbReady()) return
     await Write(guild.id, user.id, { $inc: { Uses: 1 } })
     const Book = await ReadBook(guild.id, user.id), late = Book.Untold
-    const { New, First } = await GiveStamps(guild.id, user.id, ['uses', 'global', ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did })
+    const { New, First } = await GiveStamps(guild.id, user.id, ['uses', 'global', 'mari', ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did })
     await Tell(interaction, New, late, First)
 
     //The result of /how-gay belongs to the person who was checked: told after a command of their own
