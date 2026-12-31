@@ -4,7 +4,7 @@ const { SeiaEmbed } = require('../../Utils/embed')
 const { NotYours, Answered, Put } = require('../../Utils/buttons')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
-const { Mods, Order, MAX, Sort, KeyOf, Points, Names, Times } = require('../../Assets/QuickMath/mods')
+const { Mods, Order, MAX, PickMods, KeyOf, Points, Names, Times } = require('../../Assets/QuickMath/mods')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 const Log = require('../../Utils/logger')
 const { QuickMathSelectImage } = require('../Images/mods-quick-math')
@@ -25,7 +25,8 @@ function GameEmbed(interaction, Difficulty, desc, Color) {
         .setDescription(desc)
 }
 
-// pick = { difficulty, mods, time, questions }: null = nothing picked (time: the Timer of the difficulty)
+// pick = { difficulty, mods, time, questions }: null = nothing picked (time: the Timer of the difficulty). cards = part of the mod menu's ID: with the
+// same ID Discord keeps showing a mod that had to go
 function SetupRows(vi, multi, pick) {
     const Menu = (id, placeholder, options, min = 1, max = 1) => new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(id).setPlaceholder(placeholder).setMinValues(min).setMaxValues(max).addOptions(options))
     const rows = [Menu('qm:diff', vi ? 'Độ khó' : 'Difficulty', QM.Difficulties.map((d, i) => ({
@@ -46,7 +47,7 @@ function SetupRows(vi, multi, pick) {
                 QM.Questions.map(n => ({ label: vi ? `${n} câu` : `${n} questions`, value: String(n), default: n === pick.questions })))
         )
     }
-    if (!multi) rows.push(Menu('qm:mods', vi ? 'Không mod - bấm để chọn mod' : 'No mod - pick some here', Order.map(m => ({
+    if (!multi) rows.push(Menu(`qm:mods:${pick.cards}`, vi ? 'Không mod - bấm để chọn mod' : 'No mod - pick some here', Order.map(m => ({
         label: `| ${(vi) ? Mods[m].nameVi : Mods[m].name} (x${Mods[m].Multi})`, value: m, default: pick.mods.includes(m), description: ((vi) ? Mods[m].descVi : Mods[m].desc).slice(0, 100)
     })), 0, MAX))
     const buttons = new ActionRowBuilder()
@@ -77,6 +78,7 @@ function SetupCard(interaction, vi, multi, pick, { Best = {}, Picture = null } =
         const best = (pick.difficulty) ? Best[BestKey(Capital(pick.difficulty), KeyOf(pick.mods))] : null
         text.push(
             `▸ **${(pick.mods.length > 1 && !vi) ? 'Mods' : 'Mod'}:** ${Names(pick.mods, vi)}${(pick.mods.length) ? ` • ${vi ? 'hệ số điểm' : 'score'} **${Times(pick.mods)}**` : ''}${(pick.difficulty) ? ` • ${vi ? 'kỷ lục' : 'best'} \`${(best) ? Points(best, pick.mods) : '--'}\`` : ''}`,
+            ...(pick.out) ? [`<:SeiaMuted:1244890584276008970> ${vi ? `**${Mods[pick.out].nameVi}** không ghép được với mod vừa chọn nên em bỏ ra rồi nhé.` : `**${Mods[pick.out].name}** doesn't fit with the mod you just picked, so I took it out.`}`] : [],
             ...pick.mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`x${Mods[m].Multi}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`)
         )
     }
@@ -91,9 +93,10 @@ const BestOf = (GuildID, UserID) => QuickMathDb.find({ GuildID, UserID, Mode: 'c
 // -> { difficulty ('easy'...), mods, time (s), questions }, or null when cancelled / timed out (the card already says so)
 async function SetupGame(interaction, LangKey, multi) {
     const vi = (LangKey === 'vi')
-    const pick = { difficulty: null, mods: [], time: null, questions: null }, Best = (multi) ? {} : await BestOf(interaction.guild.id, interaction.user.id)
+    const pick = { difficulty: null, mods: [], out: null, cards: 0, time: null, questions: null }, Best = (multi) ? {} : await BestOf(interaction.guild.id, interaction.user.id)
     //The mod select is drawn for what is picked when it's the card's turn. No picture = the menu alone works too
     const Card = async () => {
+        pick.cards++
         const best = (pick.difficulty) ? Points(Best[BestKey(Capital(pick.difficulty), KeyOf(pick.mods))], pick.mods) : 0
         const Picture = (multi) ? null : await QuickMathSelectImage({ mods: pick.mods, best, vi }).catch(err => void Log.Error('/quick-math: mod select failed:', err))
         return SetupCard(interaction, vi, multi, pick, { Best, Picture })
@@ -122,7 +125,8 @@ async function SetupGame(interaction, LangKey, multi) {
             if (done) return void Answered(i)
             const value = i.values?.[0]
             if (i.customId === 'qm:diff' && QM.Difficulties.includes(value)) pick.difficulty = value
-            if (i.customId === 'qm:mods') pick.mods = Sort(i.values ?? []).slice(0, MAX)
+            if (i.customId.startsWith('qm:mods')) Object.assign(pick, PickMods(pick.mods, i.values ?? []))
+            else pick.out = null
             if (i.customId === 'qm:time') pick.time = QM.Times.find(t => String(t) === value) ?? null
             if (i.customId === 'qm:count') pick.questions = QM.Questions.find(n => String(n) === value) ?? null
 

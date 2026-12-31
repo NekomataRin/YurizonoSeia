@@ -1,7 +1,8 @@
 /*
-Mods of /quick-math, single player (v2.8.0, owner's idea, like /game-2048 and Iochi Mari's /song-guess): a game is played with 0 - MAX of them, any
-set fits. Their multipliers are multiplied. The key is saved in the database: never rename one. Scores are saved WITHOUT the multiplier, so it can
-be changed any time. What they do: Functions/Fun/quick-math-mods.js (the equations), quick-math-choices.js (close), quick-math-solo.js (the others).
+Mods of /quick-math, single player (v2.8.0, owner's idea, like /game-2048 and Iochi Mari's /song-guess): a game is played with 0 - MAX of them
+(Blocked = the ones that don't fit together). Their multipliers are multiplied. The key is saved in the database: never rename one. Scores are saved WITHOUT the multiplier, so it can
+be changed any time. What they do: Functions/Fun/quick-math-mods.js (the equations), quick-math-choices.js (close), quick-math-solo.js (the others). A new one may go anywhere in the list, but the
+ones that are there keep their order: the keys in the database follow it.
 More choices alone didn't make anything harder (owner): what makes multiple choice easy is estimating, so there is `close`
 */
 const Mods = {
@@ -21,6 +22,16 @@ const Mods = {
         name: 'Close Call', nameVi: 'Sát Nút', Multi: 1.25,
         desc: 'The wrong answers are right next to the right one, estimating won\'t do.', descVi: 'Đáp án sai nằm sát đáp án đúng, nhẩm áng chừng là hỏng.'
     },
+    down: {
+        //Seconds = to pick one once they are turned over
+        name: 'Face Down', nameVi: 'Úp Bài', Multi: 1.25, Seconds: 3,
+        desc: 'The answers are face down. Work it out, turn them over, then you have 3 seconds.', descVi: 'Đáp án bị úp hết. Tính xong mới lật, lật rồi có 3 giây để chọn.'
+    },
+    fade: {
+        //Share = part of a question's time the answers can be seen (owner's number)
+        name: 'Memory', nameVi: 'Nhớ Chỗ', Multi: 1.5, Share: 0.4,
+        desc: 'The answers are hidden after 40% of the time. Press the right place from memory.', descVi: 'Đáp án bị giấu sau 40% thời gian câu hỏi. Nhớ chỗ mà bấm.'
+    },
     blitz: {
         //One clock for the whole game. Start = so many times the time of a question, a right answer adds First % of that time, Step less after
         //every `Every` right ones, never under Last. Simulated, 90% right: who needs a third of the time gets as far as without it, half of the
@@ -34,6 +45,14 @@ const Mods = {
     }
 }
 const Order = Object.keys(Mods), MAX = 4
+// Both decide when the answers can be seen: together one of them would only be a free multiplier
+const Blocked = [['down', 'fade']]
+const Fits = (mods) => mods.length <= MAX && !Blocked.some(pair => pair.every(m => mods.includes(m)))
+// What is picked now, before = the ones from before: a new one takes the place of the one it doesn't fit with. -> { mods, out (the one that had to go) }
+function PickMods(before, values) {
+    const pair = Blocked.find(p => p.every(m => values.includes(m))), out = pair && (pair.find(m => before.includes(m)) ?? pair[1])
+    return { mods: Sort(values.filter(m => m !== out)).slice(0, MAX), out: out ?? null }
+}
 
 // Mods <-> what the database keeps: 'find+hidden' (in the order of the list), null = none (like every score from before the mods)
 const Sort = (mods) => Order.filter(m => mods.includes(m))
@@ -54,4 +73,4 @@ const Times = (mods) => `x${Multi(mods)}`
 // Blitz: part of a question's time the `correct`-th right answer adds
 const BlitzShare = (correct) => Math.max(Mods.blitz.First - Math.floor((correct - 1) / Mods.blitz.Every) * Mods.blitz.Step, Mods.blitz.Last) / 100
 
-module.exports = { Mods, Order, MAX, Sort, KeyOf, ModsOf, Multi, Points, Names, Times, BlitzShare }
+module.exports = { Mods, Order, MAX, Fits, PickMods, Sort, KeyOf, ModsOf, Multi, Points, Names, Times, BlitzShare }

@@ -3,13 +3,22 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.9.0 (heh.)
+> v2.10.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.10.0
+
+- `/quick-math`: 2 new mods for the answers, they don't fit together. Memory x1.5: hidden after 40% of a question's time, the buttons still work, press the right place from memory. Face Down x1.25: hidden until [Turn over] is pressed, then there are 3 seconds to pick one
+- `/game-2048`: new mod Crossed Wires x2.5, against playing by muscle memory. Every 10 moves the 4 arrow buttons are secretly mixed up, the game says where the last press went, a bad try can be undone. Not with Twins, Swap, Stone or the bombs
+- Stamp Book: "Muscle Memory" and "Dead Certain" for the 2 mods of `/quick-math` (20 questions from Hard up), 3 for Crossed Wires (tiles 256 / 512 / 1024). 237 stamps in all, 211 on All Factor
+- Stamp Book, 2048: the top tiles were far too high for the hard mods. Now 512 for the 3 bombs and Hidden + Swap, 1024 for Swap, Crossed Wires, Blitz, Gravity and Stone, the sets with Blitz 512. Nobody loses a stamp
+- Fixed: names in boxes with buttons or menus (Components V2) pinged the people for real, for example everybody on a leaderboard page. Nobody is pinged there anymore unless a message asks for it
+- `/help`, Changelog: every section with its first lines and one line for each of the last versions, instead of only the headings
 
 ## Changelog - v2.9.0
 

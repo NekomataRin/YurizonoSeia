@@ -44,6 +44,7 @@ function StatusLines(view, vi) {
     else if (view.bombIn) lines.push([Line('Bom kế tiếp sau', 'Next bomb in'), InMoves(view.bombIn), Soon(view.bombIn, 2)])
     if (turnsIn) lines.push((visible) ? [Line('Bàn cờ ẩn sau', 'Board hides in'), InMoves(turnsIn), P.GREY] : [Line('Hiện lại sau', 'Board is back in'), InMoves(turnsIn), P.GOLD])
     if (view.swapIn) lines.push([Line('Đổi chỗ sau', 'Tiles swap in'), InMoves(view.swapIn), Soon(view.swapIn)])
+    if (view.keysIn) lines.push([Line('Tráo phím sau', 'Buttons mix in'), InMoves(view.keysIn), Soon(view.keysIn)])
     if (view.rotateIn) lines.push([Line('Xoay bàn sau', 'Board turns in'), InMoves(view.rotateIn), Soon(view.rotateIn)])
     if (view.stoneIn) lines.push([Line('Đá lăn sau', 'Rock rolls in'), InMoves(view.stoneIn), Soon(view.stoneIn)])
     if (ice) lines.push([(ice.shown) ? Line('Tan băng sau', 'Ice melts in') : Line(`Ô ${ice.at} tan băng sau`, `Cell ${ice.at} melts in`), InMoves(ice.left), ICE])

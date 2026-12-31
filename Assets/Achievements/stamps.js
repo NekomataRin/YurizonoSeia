@@ -110,7 +110,9 @@ const Has727 = (score) => String(score ?? '').replace(/\D/g, '').includes('727')
 
 /*
 /game-2048, its own section (v2.3.0, owner's idea). A game with several mods counts for the stamps of each of them, no stamp wants an exact
-set of mods (only "no mod" ones want none); the stamps of Anomaly want Hidden + Swap, whatever else is on. Highest tiles = owner's: no mod 8192, Hidden + Rotate + Double Trouble 4096, the others 2048.
+set of mods (only "no mod" ones want none); the stamps of Anomaly want Hidden + Swap, whatever else is on. The highest tile of a mod (owner, v2.10.0: 2048 was
+far too much for the hard ones): what a careful simulated player still reaches: 1024 in under 8% of the games = 512 (Hidden + Swap, the 3 bombs), 2048 hardly
+ever = 1024 (Swap, Crossed Wires, Blitz, Gravity, Stone), else 2048 / 4096, no mod 8192. The number in a Key is the tile it had before: a Key never changes.
 "Few moves" = moves made until that tile was there, an undone one counts too (an undo gives another new tile), only without mods
 */
 const Tile = (p, Test) => Math.max(0, ...p.games2048.filter(Test).map(g => g.tile)), With = (...mods) => g => mods.every(m => g.mods.includes(m)), Plain = g => g.mode === 'default'
@@ -121,7 +123,7 @@ const Both2048 = (tile, Icon, Stars, vi, en, Key = `2048-anomaly-${tile}`) => Ti
 const Few2048 = (Key, tile, max, Icon, Stars, vi, en) => ({ Key, Group: 'game2048', Icon, Stars, vi: [vi, `Không mod: ô ${tile} trong ${max} nước`], en: [en, `No mod: tile ${tile} within ${max} moves`], Of: p => Done2048(p, g => Plain(g) && g.spentAt?.[tile] <= max), Goal: 1 })
 //That tile with n different mods, together or one after the other
 const Many2048 = (Key, tile, n, Icon, Stars, vi, en) => ({ Key, Group: 'game2048', Icon, Stars, vi: [vi, `Ô ${tile} với ${n} mod khác nhau`], en: [en, `Tile ${tile} with ${n} different mods`], Of: p => Object.keys(Mods2048).filter(m => Tile(p, With(m)) >= tile).length, Goal: n })
-const Combo2048 = (Key, Icon, Stars, vi, en, Test, how) => Tile2048(Key, 1024, Icon, Stars, vi, en, Test, how)
+const Combo2048 = (Key, tile, Icon, Stars, vi, en, Test, how) => Tile2048(Key, tile, Icon, Stars, vi, en, Test, how)
 //Each one opens the next
 const Steps = (...list) => list.map((s, i) => (i) ? { ...s, After: list[i - 1].Key } : s)
 // Hidden ones with a condition: Test = a game of Did.Game2048 (feats = Feat() of Game-2048.js)
@@ -143,7 +145,7 @@ const Stamps2048 = [
     { Key: '2048-noundo', Group: 'game2048', Icon: 'return-arrow', Stars: 3, vi: ['Bất Hối', 'Ô 1024 không dùng Undo'], en: ['No Regrets', 'Tile 1024 without Undo'], Of: p => Done2048(p, g => g.tile >= 1024 && g.undos === 0), Goal: 1 },
     ...Steps(
         Many2048('2048-modes', 256, 4, 'divided-square', 3, 'Tứ Tượng', 'Four Symbols'),
-        Many2048('2048-modes-1024', 1024, 8, 'octogonal-eye', 4, 'Bát Quái', 'Eight Trigrams')
+        Many2048('2048-modes-1024', 1024, 8, 'octogonal-eye', 5, 'Bát Quái', 'Eight Trigrams')
     ),
 
     ...Steps(
@@ -154,15 +156,15 @@ const Stamps2048 = [
         Mod2048('hidden', 4096, 'all-seeing-eye', 5, 'Thần Nhãn', 'Divine Eye')
     ),
     ...Steps(
-        Mod2048('swap', 256, 'card-pick', 2, 'Tráo Bài', 'Card Trick'),
-        Mod2048('swap', 512, 'clockwise-rotation', 2, 'Biến Hóa', 'Shifting Ground', '2048-swap'),
-        Mod2048('swap', 1024, 'juggler', 3, 'Ứng Biến', 'Quick to Adapt'),
-        Mod2048('swap', 2048, 'card-random', 5, 'Thiên Biến Vạn Hóa', 'Ever-Changing')
+        Mod2048('swap', 128, 'card-pick', 2, 'Tráo Bài', 'Card Trick', '2048-swap-256'),
+        Mod2048('swap', 256, 'clockwise-rotation', 2, 'Biến Hóa', 'Shifting Ground', '2048-swap'),
+        Mod2048('swap', 512, 'juggler', 3, 'Ứng Biến', 'Quick to Adapt', '2048-swap-1024'),
+        Mod2048('swap', 1024, 'card-random', 5, 'Thiên Biến Vạn Hóa', 'Ever-Changing', '2048-swap-2048')
     ),
     ...Steps(
-        Both2048(512, 'lightning-storm', 3, 'Nghịch Thiên', 'Against Heaven', '2048-anomaly'),
-        Both2048(1024, 'sparkles', 4, 'Kỳ Tích', 'Miracle'),
-        Both2048(2048, 'dragon-head', 6, 'Siêu Phàm', 'Superhuman')
+        Both2048(128, 'lightning-storm', 3, 'Nghịch Thiên', 'Against Heaven', '2048-anomaly'),
+        Both2048(256, 'sparkles', 4, 'Kỳ Tích', 'Miracle', '2048-anomaly-1024'),
+        Both2048(512, 'dragon-head', 5, 'Siêu Phàm', 'Superhuman', '2048-anomaly-2048')
     ),
     ...Steps(
         Mod2048('rotate', 256, 'spinning-top', 2, 'Chóng Mặt', 'Dizzy'),
@@ -171,19 +173,24 @@ const Stamps2048 = [
         Mod2048('rotate', 4096, 'star-cycle', 5, 'Luân Hồi', 'Reincarnation')
     ),
     ...Steps(
+        Mod2048('controls', 256, 'gamepad', 2, 'Bấm Nhầm', 'Wrong Button'),
+        Mod2048('controls', 512, 'joystick', 3, 'Dò Đường', 'Feeling the Way'),
+        Mod2048('controls', 1024, 'keyboard', 4, 'Vô Chiêu Thắng Hữu Chiêu', 'The Technique of No Technique')
+    ),
+    ...Steps(
         Mod2048('frozen', 256, 'snowman', 2, 'Rét Run', 'Shivering'),
         Mod2048('frozen', 1024, 'snowflake-2', 3, 'Phá Băng', 'Icebreaker'),
         Mod2048('frozen', 2048, 'snowflake-1', 3, 'Băng Tâm', 'Heart of Ice')
     ),
     ...Steps(
         Mod2048('blitz', 256, 'running-ninja', 2, 'Khởi Động', 'Warm-Up'),
-        Mod2048('blitz', 1024, 'stopwatch', 3, 'Tốc Chiến', 'Swift Battle'),
-        Mod2048('blitz', 2048, 'running-shoe', 5, 'Tốc Thắng', 'Swift Victory')
+        Mod2048('blitz', 512, 'stopwatch', 3, 'Tốc Chiến', 'Swift Battle', '2048-blitz-1024'),
+        Mod2048('blitz', 1024, 'running-shoe', 4, 'Tốc Thắng', 'Swift Victory', '2048-blitz-2048')
     ),
     ...Steps(
         Mod2048('gravity', 256, 'falling-leaf', 2, 'Rơi Tự Do', 'Free Fall'),
-        Mod2048('gravity', 1024, 'falling', 3, 'Khinh Công', 'Light Steps'),
-        Mod2048('gravity', 2048, 'fluffy-wing', 4, 'Phi Thiên', 'Flying to Heaven')
+        Mod2048('gravity', 512, 'falling', 3, 'Khinh Công', 'Light Steps', '2048-gravity-1024'),
+        Mod2048('gravity', 1024, 'fluffy-wing', 4, 'Phi Thiên', 'Flying to Heaven', '2048-gravity-2048')
     ),
     ...Steps(
         Mod2048('twins', 256, 'two-coins', 2, 'Có Đôi Có Cặp', 'Two by Two'),
@@ -192,30 +199,30 @@ const Stamps2048 = [
     ),
     ...Steps(
         Mod2048('stone', 256, 'falling-boulder', 2, 'Vấp Đá', 'Stumbling Block'),
-        Mod2048('stone', 1024, 'rock', 3, 'Bàn Thạch', 'Solid as Rock'),
-        Mod2048('stone', 2048, 'stone-stack', 5, 'Ngu Công', 'Moving Mountains')
+        Mod2048('stone', 512, 'rock', 3, 'Bàn Thạch', 'Solid as Rock', '2048-stone-1024'),
+        Mod2048('stone', 1024, 'stone-stack', 4, 'Ngu Công', 'Moving Mountains', '2048-stone-2048')
     ),
     ...Steps(
-        Mod2048('bomb', 256, 'fire-bomb', 2, 'Châm Ngòi', 'Lighting the Fuse'),
-        Mod2048('bomb', 1024, 'time-bomb', 3, 'Gỡ Bom', 'Bomb Disposal'),
-        Mod2048('bomb', 2048, 'detonator', 5, 'Thập Tử Nhất Sinh', 'Narrow Escape'),
-        Mod2048('bomb', 4096, 'burning-skull', 6, 'Bất Tử', 'Immortal')
+        Mod2048('bomb', 128, 'fire-bomb', 2, 'Châm Ngòi', 'Lighting the Fuse', '2048-bomb-256'),
+        Mod2048('bomb', 256, 'time-bomb', 3, 'Gỡ Bom', 'Bomb Disposal', '2048-bomb-1024'),
+        Mod2048('bomb', 512, 'detonator', 5, 'Thập Tử Nhất Sinh', 'Narrow Escape', '2048-bomb-2048'),
+        { Key: '2048-bomb-4096', Group: 'game2048', Icon: 'burning-skull', Stars: 6, vi: ['Bất Tử', 'Bom đôi: ô 512 không dùng Undo'], en: ['Immortal', 'Double Trouble: tile 512, no Undo'], Of: p => Done2048(p, g => g.mods.includes('bomb') && g.tile >= 512 && g.undos === 0), Goal: 1 }
     ),
     ...Steps(
-        Mod2048('bomb-random', 256, 'land-mine', 2, 'Bãi Mìn', 'Minefield'),
-        Mod2048('bomb-random', 1024, 'minefield', 3, 'Dò Mìn', 'Minesweeper'),
-        Mod2048('bomb-random', 2048, 'clover', 5, 'Phúc Lớn Mạng Lớn', 'Blessed Life')
+        Mod2048('bomb-random', 128, 'land-mine', 2, 'Bãi Mìn', 'Minefield', '2048-bomb-random-256'),
+        Mod2048('bomb-random', 256, 'minefield', 3, 'Dò Mìn', 'Minesweeper', '2048-bomb-random-1024'),
+        Mod2048('bomb-random', 512, 'clover', 4, 'Phúc Lớn Mạng Lớn', 'Blessed Life', '2048-bomb-random-2048')
     ),
     ...Steps(
-        Mod2048('bomb-true', 256, 'cuckoo-clock', 2, 'Tích Tắc', 'Tick Tock'),
-        Mod2048('bomb-true', 1024, 'sands-of-time', 3, 'Đếm Ngược', 'Countdown'),
-        Mod2048('bomb-true', 2048, 'time-dynamite', 5, 'Chạy Đua Tử Thần', 'Racing Death')
+        Mod2048('bomb-true', 128, 'cuckoo-clock', 2, 'Tích Tắc', 'Tick Tock', '2048-bomb-true-256'),
+        Mod2048('bomb-true', 256, 'sands-of-time', 3, 'Đếm Ngược', 'Countdown', '2048-bomb-true-1024'),
+        Mod2048('bomb-true', 512, 'time-dynamite', 4, 'Chạy Đua Tử Thần', 'Racing Death', '2048-bomb-true-2048')
     ),
     //Sets of mods (owner's idea), Blitz counts as one of them
-    Combo2048('2048-combo-3', 'triple-claws', 3, 'Ba Đầu Sáu Tay', 'Three Heads, Six Arms', g => g.mods.length === 3 && !g.mods.includes('blitz'), ['3 mod, không Blitz: ', '3 mods, no Blitz: ']),
+    Combo2048('2048-combo-3', 1024, 'triple-claws', 3, 'Ba Đầu Sáu Tay', 'Three Heads, Six Arms', g => g.mods.length === 3 && !g.mods.includes('blitz'), ['3 mod, không Blitz: ', '3 mods, no Blitz: ']),
     ...Steps(
-        Combo2048('2048-combo-blitz-3', 'three-burning-balls', 3, 'Hỏa Tốc', 'Express', g => g.mods.length >= 3 && g.mods.includes('blitz'), ['Blitz + 2 mod: ', 'Blitz + 2 mods: ']),
-        Combo2048('2048-combo-blitz-4', 'surrounded-shield', 4, 'Tứ Bề Thọ Địch', 'Surrounded', g => g.mods.length === 4 && g.mods.includes('blitz'), ['Blitz + 3 mod: ', 'Blitz + 3 mods: '])
+        Combo2048('2048-combo-blitz-3', 512, 'three-burning-balls', 3, 'Hỏa Tốc', 'Express', g => g.mods.length >= 3 && g.mods.includes('blitz'), ['Blitz + 2 mod: ', 'Blitz + 2 mods: ']),
+        Combo2048('2048-combo-blitz-4', 512, 'surrounded-shield', 4, 'Tứ Bề Thọ Địch', 'Surrounded', g => g.mods.length === 4 && g.mods.includes('blitz'), ['Blitz + 3 mod: ', 'Blitz + 3 mods: '])
     ),
     //One per mod, then the ones for every game
     Feat2048('rotate', 'pendulum-swing', 3, 'Xoay Đúng Lúc', 'Right on the Turn', 'Lên ô 256+ đúng nước bàn cờ xoay', 'New tile 256+ as the board turns', g => g.feats?.turnUp),
@@ -406,6 +413,8 @@ const Stamps = [
     MathMod('find', 'cracked-glass', 3, 'Đại Số', 'Algebra'),
     MathMod('chain', 'fire-ring', 3, 'Móc Xích', 'Chained Up'),
     MathMod('close', 'empty-chessboard', 3, 'Chuẩn Từng Li', 'To the Inch'),
+    MathMod('down', 'wing-cloak', 3, 'Chắc Như Đinh', 'Dead Certain'),
+    MathMod('fade', 'elephant-head', 4, 'Quen Tay', 'Muscle Memory'),
     MathMod('hidden', 'invisible', 4, 'Thoáng Qua', 'Just a Glimpse'),
     MathMod('blitz', 'sprint', 4, 'Chạy Nước Rút', 'Final Sprint'),
     MathMod('sudden', 'coins', 4, 'Được Ăn Cả', 'All or Nothing'),

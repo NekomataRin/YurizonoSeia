@@ -33,6 +33,7 @@ const RIGHT_MS = 1000, WRONG_MS = 2500          // how long the answer of a ques
 const TEXT_MS = 3000                            // "difficulty up"
 const LATE_MS = 1500                            // a press made in time can arrive a bit later
 const READ_MS = 250                             // faster than this after a question came up: a double click on the one before
+const FLIP_LAG_MS = 5000                        // Face Down: a slow edit is made up for, up to this
 const QUICK_S = 2                               // for the stamp "In a Flash"
 
 // Best score of a user per server + starting difficulty. true = new best one. Safe to run twice with the same score.
@@ -56,17 +57,19 @@ function InterruptedEmbed(interaction, vi, { Difficulty, Level, Question, Score:
 }
 
 // The choices in rows of 3 at most (4 long numbers don't fit next to each other on a phone). no = number of the question (a press on an older one doesn't count), shown = the answer is told: the right one is
-// green, the one that was picked by mistake red. Then [Stop], asked = pressed once
-function ChoiceRows(vi, no, { list, right }, { shown = false, picked = null, asked = false } = {}) {
-    const Choice = (text, i) => new ButtonBuilder().setCustomId(`qm:${no}:${i}`).setLabel(text).setDisabled(shown)
-        .setStyle((!shown) ? ButtonStyle.Primary : (i === right) ? ButtonStyle.Success : (i === picked) ? ButtonStyle.Danger : ButtonStyle.Secondary)
+// green, the one that was picked by mistake red. Then [Stop], asked = pressed once. down = face down (mod), with a button that turns them over; faded = hidden, but
+// they still work (mod Memory)
+function ChoiceRows(vi, no, { list, right }, { shown = false, picked = null, asked = false, down = false, faded = false } = {}) {
+    const Choice = (text, i) => new ButtonBuilder().setCustomId(`qm:${no}:${i}`).setLabel((down || (faded && !shown)) ? '?' : text).setDisabled(shown || down)
+        .setStyle((down) ? ButtonStyle.Secondary : (!shown) ? ButtonStyle.Primary : (i === right) ? ButtonStyle.Success : (i === picked) ? ButtonStyle.Danger : ButtonStyle.Secondary)
     const all = list.map(Choice), rows = []
     for (let left = Math.ceil(all.length / 3); left > 0; left--) rows.push(new ActionRowBuilder().addComponents(all.splice(0, Math.ceil(all.length / left))))
     return [
         ...rows,
         new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`qm:${no}:stop`).setEmoji('911168125289005166').setDisabled(shown)
             .setStyle((asked) ? ButtonStyle.Danger : ButtonStyle.Secondary)
-            .setLabel((asked) ? (vi ? '| Bấm lần nữa để dừng' : '| Press again to stop') : (vi ? '| Dừng ván' : '| Stop the game')))
+            .setLabel((asked) ? (vi ? '| Bấm lần nữa để dừng' : '| Press again to stop') : (vi ? '| Dừng ván' : '| Stop the game')),
+            ...(down) ? [new ButtonBuilder().setCustomId(`qm:${no}:flip`).setEmoji('1244890461592621147').setLabel(vi ? '| Lật đáp án' : '| Turn over').setStyle(ButtonStyle.Success)] : [])
     ]
 }
 
@@ -159,20 +162,48 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     }
     const game = StartGame(interaction.id, { Kind: 'solo', GuildID: interaction.guild.id, ChannelID: channel.id, UserID: user.id, LangKey }, () => Interrupted(true))
 
-    //Waits for the answer of question `no`, shown at `start`. -> { pick, at } | { stop } | null (time is up, or the game can't go on)
-    const Answer = (no, start, ms, AskStop) => new Promise(resolve => {
-        let sure = false
+    //Waits for the answer of question `no`, shown at `start`. -> { pick, at } | { stop } | null (time is up, or the game can't go on).
+    //Flip (Face Down) = turns the answers over -> when they were shown, then there are a few seconds left: pick = null when they pass.
+    //lag = how long Discord took to show them: not their fault, the question ends that much later and it isn't thinking time (FLIP_LAG_MS at most)
+    const Answer = (no, start, ms, AskStop, Flip) => new Promise(resolve => {
+        //closed = still face down: nothing can be picked
+        let sure = false, flipped = false, closed = !!Flip, end = start + ms, last = end, lag = 0, timer = null, hurry = null, done = false
         const Done = (value) => {
+            done = true
             clearTimeout(timer)
+            clearTimeout(hurry)
             waiting = null
-            resolve(value)
+            resolve(value && { ...value, lag })
         }
-        const timer = setTimeout(Done, Math.max(start + ms - Clock.Now(), 0) + LATE_MS, null)
+        const Arm = () => { timer = setTimeout(Done, Math.max(end - Clock.Now(), 0) + LATE_MS, null) }
+        Arm()
         waiting = (i) => {
             if (!i || over || gone) return Done(null)
             const [, of, id] = i.customId.split(':'), at = i.createdTimestamp
             if (Number(of) !== no || at < start + READ_MS) return
-            if (at > start + ms) return Done(null)
+            if (at > end) return Done(null)
+            if (id === 'flip') {
+                if (flipped || !Flip) return
+                flipped = true
+                clearTimeout(timer)
+                return void Flip().then((shown) => {
+                    if (done) return
+                    lag = Math.min(Math.max(shown - at, 0), FLIP_LAG_MS)
+                    end = start + ms + lag
+                    //The new buttons don't ask about [Stop] anymore: the next press on it is a first one again
+                    closed = sure = false
+                    last = Math.min(end, shown + Mods.down.Seconds * 1000)
+                    if (last < end) hurry = setTimeout(Done, Math.max(last - Clock.Now(), 0) + LATE_MS, { pick: null, at: last })
+                    Arm()
+                }, () => {
+                    //Discord didn't take it: they can press it again
+                    if (done) return
+                    flipped = false
+                    Arm()
+                })
+            }
+            if (id !== 'stop' && closed) return
+            if (id !== 'stop' && at > last) return Done({ pick: null, at: last })
             if (id !== 'stop') return Done({ pick: Number(id), at })
             //Only once its question is on the screen
             if (sure) return Done({ stop: true })
@@ -230,34 +261,43 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
 
             const Eqt = NextEqt(level, Difficulty, mods, ans), options = Choices(Eqt, QM.Choices[Difficulties.indexOf(Difficulty)]), no = ++asked, full = TimeOf() * 1000, ms = clock ?? full
             ans = Eqt.Cents
-            //covered = the equation is gone (Hidden), open = still waiting for the answer
-            let covered = false, open = true
-            const Question = (until, more) => Card(`${Info()}\n> **${Line('Hết giờ', 'Time is up')}** <t:${Math.round(until / 1000)}:R>\n\`\`\`js\n${(covered) ? '? ? ?' : Eqt.Text}\`\`\``, { rows: ChoiceRows(vi, no, options, more) })
+            //covered = the equation is gone (Hidden), down = the answers are face down, faded = hidden (Memory), open = still waiting for the answer
+            let covered = false, down = Has('down'), faded = false, open = true, stopping = false
+            const Question = (until, more) => Card(`${Info()}\n> **${Line('Hết giờ', 'Time is up')}** <t:${Math.round(until / 1000)}:R>\n\`\`\`js\n${(covered) ? '? ? ?' : Eqt.Text}\`\`\``, { rows: ChoiceRows(vi, no, options, { ...more, down, faded }) })
             Copy()
             early = []
             const sent = await Show(Question(Clock.Now() + 400 + ms)), start = sent?.editedTimestamp ?? Clock.Now()
             if (over) return
-            let stopping = false
-            const cover = (Has('hidden')) ? setTimeout(() => {
-                covered = true
+            //Something of the question goes away while they think
+            const After = (time, Hide) => setTimeout(() => {
+                Hide()
                 Show(() => (open && !over) ? Question(start + ms, { asked: stopping }) : null).catch(() => {})
-            }, Math.max(start + Mods.hidden.Seconds * 1000 - Clock.Now(), 0)) : null
-            const end = await Answer(no, start, ms, () => { stopping = true; return Show(Question(start + ms, { asked: true })) })
+            }, Math.max(start + time - Clock.Now(), 0))
+            const timers = [
+                ...(Has('hidden')) ? [After(Mods.hidden.Seconds * 1000, () => { covered = true })] : [],
+                ...(Has('fade')) ? [After(full * Mods.fade.Share, () => { faded = true })] : []
+            ]
+            const end = await Answer(no, start, ms, () => { stopping = true; return Show(Question(start + ms, { asked: true })) }, (down) ? async () => {
+                down = false
+                stopping = false
+                const turned = await Show(() => (open && !over) ? Question(start + ms) : null).catch(err => { down = true; throw err })
+                return turned?.editedTimestamp ?? Clock.Now()
+            } : null)
             open = false
-            clearTimeout(cover)
+            timers.forEach(clearTimeout)
             if (over) return
             //The message is gone: nothing can be shown on it anymore
             if (gone) throw new Error('the message of the game is gone')
 
             const solved = `\`\`\`js\n${Eqt.Solved}\`\`\``
-            if (clock !== null && !end?.stop) clock -= (end) ? Math.max(end.at - start, 0) : ms
+            if (clock !== null && !end?.stop) clock -= (end) ? Math.max(end.at - start - end.lag, 0) : ms
             if (end?.stop) {
                 asked--
                 return GameOver(Line('Sensei dừng ván ở đây.', 'You stopped the game here.'), `\n${solved}`)
             }
             if (end && end.pick === options.right) {
                 correct++
-                const seconds = Math.max((end.at - start) / 1000, 0), add = Number(AnswerPoints(OriginalDiff, correct, 1 - seconds * 1000 / full).toFixed(1))
+                const seconds = Math.max((end.at - start - end.lag) / 1000, 0), add = Number(AnswerPoints(OriginalDiff, correct, 1 - seconds * 1000 / full).toFixed(1))
                 score = Number((score + add).toFixed(1))
                 Did.Score = score
                 quick = (seconds <= QUICK_S) ? quick + 1 : 0
@@ -273,7 +313,9 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
             }
             lives--
             quick = 0
-            const why = (end)
+            const why = (end?.pick === null)
+                ? Line(`Lật ra rồi mà quá ${Mods.down.Seconds} giây không chọn...`, `You turned them over, but didn't pick one within ${Mods.down.Seconds} seconds...`)
+                : (end)
                 ? Line(`Sai mất rồi, Sensei chọn \`${options.list[end.pick]}\`...`, `Not quite, you picked \`${options.list[end.pick]}\`...`)
                 : Line('Hết giờ mất rồi...', 'Time is up...')
             //The clock of Blitz is at 0: over, whatever lives are left

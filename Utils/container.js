@@ -22,6 +22,8 @@ and draws each embed the same way Discord draws a classic one, inside a containe
 - gallery / stacked (URLs or attachment://name) and attached (names of `files`) go in the last box. In a gallery Discord cuts
   2 pictures or more into squares next to each other: pictures with text go in `stacked`. Discord doesn't show
   a file at all when no component names it
+- Text in V2 pings for real (<@id> in a classic embed never did), so nobody is pinged unless the payload has its own allowedMentions: names are
+  shown on leaderboards, result cards, /help...
 - V2 can't draw small inline pictures: the author icon is left out, a small Seia emoji stands for the footer icon
 */
 const MaxText = 4000
@@ -87,7 +89,7 @@ function V2(payload = {}) {
     if (content) out.push(Text(content))
     parts.forEach((p, i) => out.push((i === parts.length - 1) ? Box(p, components, { Gallery: gallery, Stacked: stacked, Attached: attached }) : Box(p, [])))
     if (!parts.length) out.push(...components)
-    return { ...rest, components: out, flags: (Number(flags) || 0) | MessageFlags.IsComponentsV2 }
+    return { allowedMentions: { parse: [] }, ...rest, components: out, flags: (Number(flags) || 0) | MessageFlags.IsComponentsV2 }
 }
 
 module.exports = { V2 }

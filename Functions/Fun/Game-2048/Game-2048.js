@@ -7,7 +7,8 @@ const Clock = require('../../../Utils/clock')
 A cell = null (empty) or an object that carries everything about its tile, so nothing gets lost when it slides, falls, turns or swaps:
 { v: value, added / merged / swapped: what the last move did to it, frozen: moves it stays frozen, bomb: moves left, of: moves it had (both 0
 with a real time bomb, the clock counts then) } or { stone: true }.
-A state = { cells, score, moves, gained, out: bombs defused so far } = everything one undo brings back. The clocks aren't in it: an undo gives no time back
+A state = { cells, score, moves, gained, out: bombs defused so far, keys: what the buttons do + pressed: { button, way } of
+this move (Crossed Wires) } = everything one undo brings back. The clocks aren't in it: an undo gives no time back
 */
 const N = 4, EVERY_CELL = Array.from({ length: N * N }, (_, i) => [Math.floor(i / N), i % N])
 const Empty = () => Array.from({ length: N }, () => Array(N).fill(null))
@@ -53,6 +54,14 @@ function Slide(cells, direction, merge = true) {
 
 // Hidden: shown for the first 5 moves, then 2 moves out of every 7
 const Shown = (moves) => moves <= 5 || [4, 5].includes(moves % 7)
+// The 4 buttons with other directions than before (keys = button -> direction, null = as their arrows say)
+const Buttons = Object.keys(Lines)
+function MixUp(keys) {
+    for (;;) {
+        const ways = Buttons.map(way => [Math.random(), way]).sort((a, b) => a[0] - b[0]).map(([, way]) => way)
+        if (ways.some((way, i) => way !== (keys?.[Buttons[i]] ?? Buttons[i]))) return Object.fromEntries(Buttons.map((button, i) => [button, ways[i]]))
+    }
+}
 const Layout = (cells) => cells.flat().map(cell => (cell) ? (cell.stone ? 'x' : cell.v) : 0).join()
 
 class Game2048 {
@@ -68,6 +77,7 @@ class Game2048 {
         this.locked = false      // the last move can't be undone (it brought a bomb: no second try for a better place)
         this.lost = null         // 'full' = no move left, 'bomb', 'time'
         this.ended = false       // ended by the player: it can't be loaded again either
+        this.tried = null        // Crossed Wires: { button, way } of a press that couldn't move anything
         this.showOnce = false    // hidden: shown until the next move (a loaded game, the last board)
         this.clock = (this.On('blitz')) ? Mods.blitz.Start * 1000 : 0                       // Blitz: ms left
         this.fuse = (this.On('bomb-true')) ? Mods['bomb-true'].Seconds * 1000 : 0           // Time Bomb: ms until this bomb blows / the next one lands
@@ -144,9 +154,18 @@ class Game2048 {
         return (Layout(next.cells) === Layout(cells)) ? null : next
     }
 
+    // A button of the player: goes where its arrow points, with Crossed Wires maybe somewhere else. Returns false when nothing moved
+    Press(button) {
+        const { keys } = this.now, way = keys?.[button] ?? button, moved = this.Move(way)
+        if (keys && moved) this.now.pressed = { button, way }
+        if (keys && !moved && !this.over) this.tried = { button, way }
+        return moved
+    }
+
     // direction: 'up' | 'down' | 'left' | 'right'. Returns false when nothing moved
     Move(direction) {
         const next = (this.over || !Lines[direction]) ? null : this.Try(direction)
+        this.tried = null
         if (!next) return false
 
         const blind = this.On('hidden') && !this.showOnce && !Shown(this.now.moves), merges = next.cells.flat().filter(cell => cell?.merged && !this.now.cells.some(line => line.includes(cell))).length
@@ -159,7 +178,7 @@ class Game2048 {
             const { v, merged, frozen, bomb, of } = cell, old = this.last.cells.some(line => line.includes(cell))
             return { v, ...(merged && !old) ? { merged } : {}, ...(frozen) ? { frozen } : {}, ...(bomb !== undefined) ? { bomb, of } : {} }
         }))
-        this.now = { cells, score: this.last.score + next.gained, moves: this.last.moves + 1, gained: next.gained, out: (this.last.out ?? 0) + gone.length }
+        this.now = { cells, score: this.last.score + next.gained, moves: this.last.moves + 1, gained: next.gained, out: (this.last.out ?? 0) + gone.length, ...(this.last.keys) ? { keys: this.last.keys } : {} }
         this.locked = false
         this.showOnce = false
 
@@ -186,6 +205,7 @@ class Game2048 {
     // What the mods do after a move, always in this order
     AfterMove() {
         const { cells, moves } = this.now, Turn = (mod) => this.On(mod) && NextTurn(Mods[mod], moves - 1) === moves
+        if (Turn('controls')) this.now.keys = MixUp(this.now.keys)
         if (Turn('swap')) {
             const [a, b] = this.TwoTiles()
             if (b) {
@@ -317,6 +337,7 @@ class Game2048 {
         this.last = null
         this.fuse += this.early
         this.early = 0
+        this.tried = null
         this.bonus = 0
         if (this.undos !== null) this.undos++
         this.showOnce = false
@@ -341,6 +362,7 @@ class Game2048 {
     - hidden: visible, turnsIn = moves until that changes. Only a new tile is always shown. Of the others only the place is told, never the
       value (owner's rule): 2 swapped tiles = value null + swapped (v2.4.0, their numbers were shown before: whoever remembers the board
       knows them anyway), a bomb / ice = `at`, the number of its cell (1 - 16). swaps = the cells of swapped tiles that aren't shown
+    - pressed / tried = { button, way } of the last press that moved / didn't move anything (Crossed Wires), mixed = the buttons were just mixed up
     - ...In = moves until it happens, ice and each of bombs (the next one to blow first) = { at, left, shown }, clock / fuse = ms
     */
     View() {
@@ -358,7 +380,7 @@ class Game2048 {
                 return (Seen(cell)) ? { value: cell.v, added: !!cell.added, merged: !!cell.merged && visible, swapped: !!cell.swapped, frozen: cell.frozen ?? 0, bomb: cell.bomb, of: cell.of } : { value: null, swapped: !!cell.swapped }
             })),
             mods: this.mods, mode: this.mode, visible, turnsIn: (this.On('hidden')) ? turnsIn : null,
-            swapIn: In('swap'), stoneIn: In('stone'), rotateIn: In('rotate'), freezeIn: (ice) ? null : In('frozen'),
+            swapIn: In('swap'), stoneIn: In('stone'), rotateIn: In('rotate'), keysIn: In('controls'), mixed: this.On('controls') && moves > 0 && NextTurn(Mods.controls, moves - 1) === moves, pressed: this.now.pressed ?? null, tried: this.tried, freezeIn: (ice) ? null : In('frozen'),
             swaps: EVERY_CELL.flatMap(([r, c], i) => (cells[r][c]?.swapped && !Seen(cells[r][c])) ? [i + 1] : []),
             ice: Told(ice, ice?.frozen), bombs, bombIn: (bombs.length) ? null : In('bomb') ?? In('bomb-random'),
             clock: (this.On('blitz')) ? Math.max(this.clock, 0) : null, fuse: (this.On('bomb-true')) ? Math.max(this.fuse, 0) : null, bonus: this.bonus,

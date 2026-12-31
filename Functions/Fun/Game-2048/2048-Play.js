@@ -51,8 +51,12 @@ only the number of the cell (1 - 16, from the top left), never its value (owner'
 function LiveLines(view, vi, from) {
     const Line = (v, e) => (vi) ? v : e, At = (ms) => `<t:${Math.round((from + ms) / 1000)}:R>`
     const Cell = (at) => Line(`**ô ${at}** (hàng ${Math.ceil(at / 4)}, cột ${(at - 1) % 4 + 1})`, `**cell ${at}** (row ${Math.ceil(at / 4)}, column ${(at - 1) % 4 + 1})`)
-    const { clock, fuse, bombs, ice, bonus, defused } = view, lines = [], unseen = bombs.filter(b => !b.shown)
+    const { clock, fuse, bombs, ice, bonus, defused, pressed, tried, mixed } = view, lines = [], unseen = bombs.filter(b => !b.shown)
     if (clock !== null) lines.push(`<a:LYG_Clock:1084322030331105370> **${Line('Hết giờ', 'Time is up')}** ${At(clock)}${(bonus) ? ` • **+${bonus}s**` : ''}`)
+    const Way = (way) => `**${Line(...{ up: ['Lên', 'Up'], down: ['Xuống', 'Down'], left: ['Trái', 'Left'], right: ['Phải', 'Right'] }[way])}**`
+    if (tried) lines.push(`<:seiaehem:1244128370669650060> ${Line(`Nút ${Way(tried.button)} đang là ${Way(tried.way)}, mà hướng đó không đi được`, `The ${Way(tried.button)} button means ${Way(tried.way)} now, and nothing can move there`)}`)
+    else if (pressed) lines.push(`<:SeiaPeek:1244890461592621147> ${Line(`Nút ${Way(pressed.button)} vừa đi ${Way(pressed.way)}`, `The ${Way(pressed.button)} button went ${Way(pressed.way)}`)}`)
+    if (mixed) lines.push(`<:momoishock:1230898036205682778> **${Line('Phím vừa bị tráo!', 'The buttons were mixed up!')}** ${Line('Mũi tên nào cũng có thể nói dối đó.', 'Any arrow may be lying now.')}`)
     if (unseen.length) lines.push(`<:momoishock:1230898036205682778> ${unseen.map(b => `${Line('Bom ở', 'Bomb in')} ${Cell(b.at)}${(fuse === null) ? Line(`, còn **${b.left} nước**`, `, **${b.left}** move${(b.left === 1) ? '' : 's'} left`) : ''}`).join(' | ')}`)
     //A bomb is gone with its tile: without this line it seemed to vanish by itself (bug report, v2.6.0)
     if (defused) lines.push(`<:MomoiNi:1260866228671479849> ${Line(`Đã gỡ **${defused}** quả bom`, `**${defused}** bomb${(defused === 1) ? '' : 's'} defused`)}`)
@@ -186,10 +190,10 @@ async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0,
             return collector.stop('ended')
         }
 
-        const moved = (i.customId === 'end') ? false : (i.customId === 'undo') ? Game.Undo() : Game.Move(i.customId), before = sure
+        const moved = (i.customId === 'end') ? false : (i.customId === 'undo') ? Game.Undo() : Game.Press(i.customId), before = sure
         sure = (i.customId === 'end')
-        //Nothing moved and no question to show or take back
-        if (!moved && sure === before && !landed) return
+        //Nothing moved and no question to show or take back. Crossed Wires: they have to know what that button does now
+        if (!moved && sure === before && !landed && !Game.tried) return
         collector.resetTimer()
         presses++
         asked = false

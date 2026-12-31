@@ -31,6 +31,11 @@ const Mods = {
         name: 'Hidden', nameVi: 'Bàn cờ ẩn', Multi: 2,
         desc: 'After 5 moves the board is hidden: 5 moves hidden, 2 moves shown. New tiles are always shown.', descVi: 'Sau 5 nước thì bàn cờ bị ẩn: ẩn 5 nước, hiện 2 nước. Ô mới sinh thì luôn thấy.'
     },
+    controls: {
+        //Against playing by muscle memory (owner's idea). Simulated: tile 1024 in 24% of the games (69% without), 6% with every 5 moves, 0% without Undo
+        name: 'Crossed Wires', nameVi: 'Loạn phím', Multi: 2.5, Every: 10,
+        desc: 'Every 10 moves the 4 arrow buttons are secretly mixed up. Find out which one does what.', descVi: 'Cứ 10 nước thì 4 nút mũi tên bị tráo ngầm. Phải tự dò xem nút nào đi hướng nào.'
+    },
     gravity: {
         name: 'Gravity', nameVi: 'Trọng lực', Multi: 2.25, Board: true,
         desc: 'After every move all tiles fall down.', descVi: 'Sau mỗi nước, mọi ô đều rơi xuống đáy.'
@@ -71,7 +76,9 @@ const BOMB_MAX = 64
 // or a best score with a pair that was blocked later goes on as before (Stone + Double Trouble, v2.4.0)
 const Blocked = [
     ['swap', 'stone'], ['swap', 'gravity'], ['swap', 'twins'], ['swap', 'bomb'], ['swap', 'bomb-random'],
-    ['stone', 'gravity'], ['stone', 'twins'], ['stone', 'bomb'], ['stone', 'bomb-random'], ['gravity', 'bomb-random'], ['rotate', 'gravity']
+    ['stone', 'gravity'], ['stone', 'twins'], ['stone', 'bomb'], ['stone', 'bomb-random'], ['gravity', 'bomb-random'], ['rotate', 'gravity'],
+    //0 - 5%. Blitz (0%) stays: with its clock nobody gets there often anyway, how far one comes is what counts
+    ['controls', 'twins'], ['controls', 'swap'], ['controls', 'stone'], ['controls', 'bomb'], ['controls', 'bomb-random'], ['controls', 'bomb-true']
 ]
 // The only 3 board mods that fit together (every pair of them does)
 const Trio = ['frozen', 'gravity', 'twins']

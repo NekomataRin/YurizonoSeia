@@ -2,7 +2,7 @@ const { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder } = requi
 
 const { SeiaEmbed, Cut } = require('../../Utils/embed')
 const { GetLanguage } = require('../../Utils/language')
-const { Changelogs } = require('../../Assets/Changelog')
+const { Changelogs, Versions } = require('../../Assets/Changelog')
 const { version: Version } = require('../../package.json')
 const { V2 } = require('../../Utils/container')
 const { PageButtons, PageAfter } = require('../../Utils/pages')
@@ -113,12 +113,17 @@ module.exports = {
                 `<a:LYG_Arrow:1093051541667196949> [[Support Server - Lazy Gang]](${Invite})`
             ].join('\n'))
 
-        const Data = Changelogs[Version]
-        const Log = (Data) ? ((!vi && Data.En) ? { ...Data, ...Data.En } : Data) : null
+        //The newest version in short: every section with its first lines, then one line for each of the last few versions
+        const LogOf = (v) => (Changelogs[v]) ? ((!vi && Changelogs[v].En) ? { ...Changelogs[v], ...Changelogs[v].En } : Changelogs[v]) : null
+        const Log = LogOf(Version), Before = Versions.slice(Versions.indexOf(Version) + 1).slice(0, 4)
+        const Lines = (value, n = 2) => value.split('\n').filter(line => line.trim()).slice(0, n).join('\n')
+        //Without its emoji, hello and version (the line starts with that)
+        const OneLine = (text) => text.replace(/^<a?:\w+:\d+>\s*/, '').replace(/^(Chào các Sensei!|Hello,? Sensei!)\s*/, '')
+            .replace(/^(Bản( vá nhỏ)?|A small fix,)?\s*\*\*`[\d.]+`\*\*:?\s*/, '').split('\n')[0]
         const Changelog = SeiaEmbed(interaction, '#00FFFF')
-            .setTitle(`${Sparkle} **Yurizono Seia: Changelog** ${Sparkle}`)
+            .setTitle(`${Sparkle} **Yurizono Seia: Changelog${(Log) ? ` v${Version}` : ''}** ${Sparkle}`)
             .setDescription((Log)
-                ? `${Log.Title}\n\n${Cut(Log.Description, 2000)}\n\n${Log.Sections.map(s => `> ${s.Name}`).join('\n')}\n\n-# ${vi ? 'Xem đầy đủ bằng' : 'See all of it with'} ${Mention(commands.get('changelog'))}`
+                ? `${Cut([`${Log.Description}`, ...Log.Sections.map(s => `**${s.Name}**\n${Lines(s.Value)}`), ...(Before.length) ? [`**${vi ? 'Mấy bản trước' : 'Earlier versions'}**\n${Before.map(v => `> \`v${v}\` ${OneLine(LogOf(v).Description)}`).join('\n')}`] : []].join('\n\n'), 3300)}\n\n-# ${vi ? 'Xem đầy đủ bằng' : 'See all of it with'} ${Mention(commands.get('changelog'))}`
                 : `<:seiaconcerned:1244128341540208793> ${vi ? `Chưa có changelog cho v${Version}...` : `No changelog for v${Version} yet...`}`)
 
         const Credits = SeiaEmbed(interaction, '#00FFFF')

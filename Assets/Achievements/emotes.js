@@ -92,6 +92,9 @@ module.exports = {
     '2048-combo-blitz-4': '<:HikariShock:1309817736322355202>',
 
     // tile 256 of each mod + the hidden ones with a condition
+    '2048-controls-256': '<:LYG_CirnoBaka:1183281225620783154>',
+    '2048-controls-512': '<a:LYG_OkayuPeek:970314505433268266>',
+    '2048-controls-1024': '<:TenshiSmug:1205836795527569469>',
     '2048-rotate-256': '<a:LYG_Loading:900784653701627925>',
     '2048-frozen-256': '<:MikaSob:1416618293116010547>',
     '2048-blitz-256': '<:LYG_VentiYay:1084085455160619031>',
@@ -133,6 +136,8 @@ module.exports = {
     'math-mod-find': '<:lagrange_think:1365984635531690044>',
     'math-mod-chain': '<:harmony:1145099130608287836>',
     'math-mod-close': '<:SakuyaGlare:1152869857109495879>',
+    'math-mod-down': '<:LaplusStare:1020273063981482004>',
+    'math-mod-fade': '<:LYG_NahidaThink:1084085439826251788>',
     'math-mod-hidden': '<:KoishiHappy:1167053592818094142>',
     'math-mod-blitz': '<:AyaSmug:1188143101223636992>',
     'math-mod-sudden': '<:Reimu_Money:1110239685017612318>',

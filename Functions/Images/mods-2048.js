@@ -9,7 +9,7 @@ per mod in the colour of its kind, and the mod select of the setup: slanted pane
 osu! is copied. Owner's wish: sharp (pointed corners, strong flat colours, no gloss, no glow) and minimal glyphs, a few strokes each
 */
 const Kinds = [
-    { vi: 'Thử thách', en: 'Challenge', Color: '#ff4f8b', Mods: ['rotate', 'hidden', 'blitz'] },
+    { vi: 'Thử thách', en: 'Challenge', Color: '#ff4f8b', Mods: ['rotate', 'hidden', 'blitz', 'controls'] },
     { vi: 'Bàn cờ', en: 'Board', Color: '#8b63ff', Mods: ['frozen', 'gravity', 'twins', 'swap', 'stone'] },
     { vi: 'Bom', en: 'Bombs', Color: '#ff8a1f', Mods: ['bomb', 'bomb-random', 'bomb-true'] }
 ]
@@ -41,6 +41,8 @@ const Glyphs = {
     hidden: Pen => { Pen.Curve([[6, 50], [28, 20, 72, 20, 94, 50], [72, 80, 28, 80, 6, 50]]); Pen.Line([[20, 88], [80, 12]]) },
     blitz: Pen => Pen.Solid([[60, 2], [16, 56], [45, 56], [38, 98], [84, 42], [54, 42]]),
     frozen: Pen => { for (let i = 0; i < 3; i++) Pen.Turn(i / 6, () => { Pen.Line([[50, 4], [50, 96]]); Pen.Line([[36, 12], [50, 27], [64, 12]]); Pen.Line([[36, 88], [50, 73], [64, 88]]) }) },
+    //A gamepad's cross, struck through
+    controls: Pen => { Pen.Solid([[35, 4], [65, 4], [65, 35], [96, 35], [96, 65], [65, 65], [65, 96], [35, 96], [35, 65], [4, 65], [4, 35], [35, 35]]); Pen.Cut([[14, 86], [86, 14]]) },
     gravity: Pen => { Pen.Line([[50, 4], [50, 60]]); Pen.Solid([[20, 44], [80, 44], [50, 78]]); Pen.Line([[14, 93], [86, 93]]) },
     twins: Pen => { Pen.Line([[68, 24], [68, 8], [8, 8], [8, 68], [24, 68]]); Pen.Solid([[34, 34], [94, 34], [94, 94], [34, 94]]) },
     swap: Pen => { Pen.Line([[6, 31], [70, 31]]); Pen.Solid([[62, 10], [96, 31], [62, 52]]); Pen.Line([[94, 71], [30, 71]]); Pen.Solid([[38, 50], [4, 71], [38, 92]]) },
@@ -56,10 +58,14 @@ const Glyphs = {
     },
     'bomb-random': Pen => Round(Pen, () => { for (const [x, y] of [[27, 46], [42, 60], [57, 74]]) Pen.Hole(x, y, 7) }),
     'bomb-true': Pen => Round(Pen, () => Pen.Cut([[42, 37], [42, 61], [60, 70]])),
-    // /quick-math: the x of an equation (curved, a straight one reads as "close"), two linked boxes, a target, a cracked heart
+    // /quick-math: the x of an equation (curved, a straight one reads as "close"), two linked boxes, a target, a card, four answers, a cracked heart
     find: Pen => { Pen.Bow([[8, 30], [16, 6, 38, 4, 50, 50], [62, 96, 84, 94, 92, 70]]); Pen.Bow([[90, 14], [74, 4, 62, 22, 50, 50], [38, 78, 26, 96, 10, 86]]) },
     chain: Pen => { Pen.Line([[34, 28], [8, 28], [8, 72], [34, 72], [34, 22]]); Pen.Line([[34, 50], [60, 50]]); Pen.Solid([[54, 32], [76, 50], [54, 68]]); Pen.Solid([[78, 22], [98, 22], [98, 78], [78, 78]]) },
     close: Pen => { Pen.Ring(50, 50, 38); Pen.Dot(50, 50, 17) },
+    //A card with its back up
+    down: Pen => { Pen.Line([[22, 6], [78, 6], [78, 94], [22, 94], [22, 0]]); Pen.Bow([[37, 40], [38, 20, 66, 20, 63, 40], [61, 52, 50, 48, 50, 62]]); Pen.Dot(50, 76, 7) },
+    //Four answers, only one still to be seen
+    fade: Pen => { Pen.Solid([[8, 8], [46, 8], [46, 46], [8, 46]]); for (const [x, y] of [[54, 8], [8, 54], [54, 54]]) Pen.Line([[x + 5, y + 5], [x + 33, y + 5], [x + 33, y + 33], [x + 5, y + 33], [x + 5, y]]) },
     sudden: Pen => { Pen.Solid([[50, 94], [6, 48], [6, 24], [24, 8], [50, 28], [76, 8], [94, 24], [94, 48]]); Pen.Cut([[50, 24], [40, 46], [60, 58], [48, 84]]) }
 }
 function drawGlyph(ctx, mod, x, y, s, ink, ground) {
