@@ -2,6 +2,7 @@ const { Cards } = require('../Omikuji/cards')
 const SpecialCases = require('../Howgay/special-cases')
 const { NormalCases, ChadMax, GayMin } = require('../Howgay/config')
 const { Difficulties, MultiList } = require('../QuickMath/config')
+const { Mods: MathMods } = require('../QuickMath/mods')
 const { Mods: Mods2048, Multi } = require('../../Functions/Fun/Game-2048/2048-Mods')
 const Emotes = require('./emotes')
 const Notes = require('./notes')
@@ -19,7 +20,7 @@ The stamps of /stamp-book (achievements, v2.0.0). One entry = one stamp, nothing
   (one realm per person, they take it along everywhere), server levels = their position in the sect (every server is one; owner, v2.6.0).
   Except the memes, which keep their own name (WYSI, Khi Sensei Thấy Nó, Why Are U Gay, Can You Feel My Heart, Gaydar Uy Tín)
 - Of(p) = how far the user is, Goal = when the stamp is theirs. p = ProgressOf in Functions/Fun/stamp-book.js:
-  { owned (Key of a stamp -> when it was given), level, global (level), uses, cards (Key -> times drawn), lastSeason (draws before v2.0.0), math (difficulty -> best score), mathLevel (difficulty -> level of the best game), games2048 (every set of mods they played: { mode, mods, tile: the
+  { owned (Key of a stamp -> when it was given), level, global (level), uses, cards (Key -> times drawn), lastSeason (draws before v2.0.0), math (difficulty -> best score), mathLevel (difficulty -> level of the best game), mathGames (every best game of a difficulty + set of mods, and the one that just ended: { from, mods, level }), games2048 (every set of mods they played: { mode, mods, tile: the
     biggest tile of the best game }), mari (Iochi Mari's /song-gacha and /song-guess, MariFeed in Functions/Fun/mari.js), day ('01-31', UTC+7), did (what just happened, see AfterCommand: only there right after it), howgay: { Min, Max, Total, Averages (average checks), Ranges (normal
     ranges met), Middle (an average result of 50.0000 - 50.9999%), Special (key -> times) } }
 - GoalOf(p) (optional) = a goal that changes, Goal is only used while it isn't known. Number: true = the goal is drawn on the seal
@@ -337,6 +338,13 @@ const ClimbFrom = (d, Icon, Stars, vi, en) => {
     const key = d[0].toUpperCase() + d.slice(1), Goal = 2 * (Difficulties.length - Difficulties.indexOf(d))
     return { Key: `math-climb-${d}`, Group: 'games', Icon, Stars, vi: [vi, `Từ ${key} tới Asian (level ${Goal})`], en: [en, `From ${key} to Asian (level ${Goal})`], Of: p => p.mathLevel[key] ?? 0, Goal }
 }
+// Mods (v2.9.0): 20 questions survived = level 2, only games that started on Hard or harder (owner: nothing that can be farmed on Easy). A set counts
+// for each of its mods
+const MathSet = (id, Icon, Stars, vi, en, [whatVi, whatEn], Test) => ({
+    Key: `math-mod-${id}`, Group: 'games', Icon, Stars, vi: [vi, `${whatVi}, từ Hard: qua 20 câu`], en: [en, `${whatEn}, from Hard: 20 done`],
+    Of: p => Math.max(0, ...p.mathGames.filter(g => Difficulties.indexOf(g.from) >= Difficulties.indexOf('hard') && Test(g)).map(g => g.level)) >= 2 ? 1 : 0, Goal: 1
+})
+const MathMod = (mod, Icon, Stars, vi, en) => MathSet(mod, Icon, Stars, vi, en, [`Mod ${MathMods[mod].nameVi}`, MathMods[mod].name], g => g.mods.includes(mod))
 
 const Stamps = [
     Level(1, 'person', 1, 'Tạp Dịch', 'Errand Runner'),
@@ -395,6 +403,14 @@ const Stamps = [
     { Key: 'math-all', Group: 'games', Icon: 'graduate-cap', Stars: 2, vi: ['Toàn Tài', `Có điểm ở cả ${Difficulties.length} độ khó`], en: ['All-Rounder', `Score on all ${Difficulties.length} difficulties`], Of: p => Object.values(p.math).filter(n => n > 0).length, Goal: Difficulties.length },
     ClimbFrom('lunatic', 'ladder', 5, 'Vượt Cấp', 'Skipping Grades'),
     ClimbFrom('hard', 'salmon', 5, 'Vượt Vũ Môn', 'Leaping the Dragon Gate'),
+    MathMod('find', 'cracked-glass', 3, 'Đại Số', 'Algebra'),
+    MathMod('chain', 'fire-ring', 3, 'Móc Xích', 'Chained Up'),
+    MathMod('close', 'empty-chessboard', 3, 'Chuẩn Từng Li', 'To the Inch'),
+    MathMod('hidden', 'invisible', 4, 'Thoáng Qua', 'Just a Glimpse'),
+    MathMod('blitz', 'sprint', 4, 'Chạy Nước Rút', 'Final Sprint'),
+    MathMod('sudden', 'coins', 4, 'Được Ăn Cả', 'All or Nothing'),
+    MathSet('memory', 'elephant', 5, 'Trí Nhớ Siêu Phàm', 'Superhuman Memory', ['Ẩn + Nối Tiếp', 'Hidden + Linked'], g => ['hidden', 'chain'].every(m => g.mods.includes(m))),
+    MathSet('mods-4', 'uncertainty', 5, 'Ẩn Số', 'The Unknown', ['4 mod', '4 mods'], g => g.mods.length >= 4),
     { Key: 'math-fast', Group: 'games', Icon: 'supersonic-arrow', Stars: 2, Secret: true, vi: ['Chớp Nhoáng', 'Đúng 3 câu liền, mỗi câu dưới 2s'], en: ['In a Flash', '3 right in a row, under 2s each'], Of: p => (OfMath(p).Quick >= 3) ? 1 : 0, Goal: 1 },
     { Key: 'math-close', Group: 'games', Icon: 'alarm-clock', Stars: 3, Secret: true, vi: ['Ngàn Cân Treo Sợi Tóc', 'Trả lời khi còn dưới 0.5s'], en: ['By a Hair', 'Right with under 0.5s left'], Of: p => (OfMath(p).Left < 0.5) ? 1 : 0, Goal: 1 },
     { Key: 'game-727', Group: 'games', Icon: 'seven-pointed-star', Stars: 4, Secret: true, vi: ['Khi Sensei Thấy Nó', 'Hết ván, điểm có số 727'], en: ['When You See It', 'End a game with 727 in it'], Of: p => (Done2048(p, g => g.over && (Has727(g.score) || Has727(g.points))) || Has727(OfMath(p).Score)) ? 1 : 0, Goal: 1 },

@@ -127,7 +127,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
 
     let over = false, endedAt = null
     //For the stamps of /stamp-book (Functions/Fun/stamp-book.js AfterCommand)
-    const Did = { Score: 0, Quick: 0, Left: Infinity }
+    const Did = { From: OriginalDiff, Mods: mods, Level: 0, Score: 0, Quick: 0, Left: Infinity }
     interaction.Did = { Math: Did }
     const State = () => ({ Difficulty: OriginalDiff, Level: level, Question: count + 1, Score: score, Mods: KeyOf(mods) })
     const Copy = () => game.Save({ MessageID: message.id, Data: State() })
@@ -207,6 +207,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
             if (count % LEVEL_UP === 0) {
                 count = 0
                 level++
+                Did.Level = level
                 const back = level > 1 && lives < MaxLives, before = Difficulty
                 if (back) lives++
                 if (level === NextUp && Difficulty !== Difficulties.at(-1)) {

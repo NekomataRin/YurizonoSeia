@@ -11,6 +11,7 @@ const { OmikujiUser } = require('../../Database/Fun/omikuji')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 const Game2048Best = require('../../Database/Fun/game-2048-best')
 const { ModsOf } = require('./Game-2048/2048-Mods')
+const { ModsOf: MathModsOf } = require('../../Assets/QuickMath/mods')
 const { DbReady } = require('../../Database/connect')
 const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 const { SeiaEmbed } = require('../../Utils/embed')
@@ -72,7 +73,7 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         Need('howgay', () => HowgayUser.find({ UserID }).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
         Need('omikuji', () => OmikujiUser.findOne(Me).select('-_id Cards Counts').lean()),
         //Both leaderboards: what somebody reached with typed answers still counts
-        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Score Level').lean()),
+        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Mods Score Level').lean()),
         Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean()),
         (['uses', ...OfMari].some(g => groups.includes(g))) ? MariFeed(UserID) : null
     ])
@@ -98,6 +99,8 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         },
         math: Best((Scores ?? []).map(d => [d.GameKey, d.Score])),
         mathLevel: Best((Scores ?? []).map(d => [d.GameKey, d.Level])),
+        //The best game of every difficulty + set of mods, and the one that just ended (a higher level with fewer points is possible)
+        mathGames: [...(Scores ?? []).map(d => ({ from: String(d.GameKey).toLowerCase(), mods: MathModsOf(d.Mods) ?? [], level: d.Level || 0 })), ...(Did.Math?.From) ? [{ from: Did.Math.From, mods: Did.Math.Mods, level: Did.Math.Level }] : []],
         //The best game of every set of mods + the ones that just stopped (a bigger tile with fewer points is possible)
         games2048: [...(Games ?? []).map(d => ({ mode: d.mode, mods: ModsOf(d.mode), tile: d.tile || 0 })).filter(g => g.mods), ...(Did.Game2048 ?? [])]
     }
@@ -254,7 +257,7 @@ interaction.Did = what just happened and isn't in the database, set by the comma
 - /lore: { Lore: true }
 - /game-2048: { Game2048: [{ mode, mods, tile, score, points, lost, over, undos, spentAt, defused, feats }] } every game that stopped (over = lost or ended,
   false = only saved), Feats() in Game-2048/2048-Play.js
-- /quick-math (single player): { Math: { Score, Quick, Left } } (Quick = most right answers in a row within 2 seconds each, Left = least time left
+- /quick-math (single player): { Math: { From (starting difficulty), Mods, Level, Score, Quick, Left } } (Quick = most right answers in a row within 2 seconds each, Left = least time left
   at a right one, in seconds)
 */
 async function AfterCommand(interaction) {
