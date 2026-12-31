@@ -271,14 +271,21 @@ const StampsGuess = [
         Guess('game-40', 'laurel-crown', 4, 'Cao Thủ', 'Master Hand', ['Đúng 40 câu một ván', '40 right in a game'], p => Solved(p), 40)
     ),
     Guess('all', 'palette', 4, 'Muôn Màu', 'Every Colour', ['Đúng một câu ở cả 10 độ khó', 'One right on all 10 difficulties'], p => Difficulty.filter(name => Solved(p, g => g.difficulty === name) > 0).length, Difficulty.length),
+    //These 3 alone count on every difficulty, for beginners, all the other mods only from Master up (owner, v2.11.0)
     Guess('grayscale', 'film-projector', 3, 'Hoài Cổ', 'Old Movie', ['Mod Grayscale: 10 câu một ván', 'Grayscale: 10 right in a game'], p => Solved(p, WithMods('grayscale')), 10),
     Guess('rotate', 'film-spool', 3, 'Nghiêng Ngả', 'Tilted', ['Mod Xoay: 10 câu một ván', 'Rotate: 10 right in a game'], p => Solved(p, WithMods('rotate')), 10),
     Guess('mosaic', 'shattered-glass', 3, 'Vỡ Vụn', 'In Pieces', ['Mod Mosaic: 10 câu một ván', 'Mosaic: 10 right in a game'], p => Solved(p, WithMods('mosaic')), 10),
     Then('guess-mosaic', Guess('picture', 'tornado', 4, 'Hỗn Loạn', 'Chaos', ['Grayscale + Xoay + Mosaic, từ Master: 5 câu', 'Grayscale + Rotate + Mosaic, from Master: 5'], p => Solved(p, WithMods('grayscale', 'rotate', 'mosaic'), From('Master')), 5)),
-    Guess('hidden', 'photo-camera', 4, 'Khắc Cốt Ghi Tâm', 'Etched in Memory', ['Mod Ẩn: 10 câu một ván', 'Hidden: 10 right in a game'], p => Solved(p, WithMods('hidden')), 10),
+    Guess('hidden', 'photo-camera', 4, 'Khắc Cốt Ghi Tâm', 'Etched in Memory', ['Mod Ẩn, từ Master: 10 câu', 'Hidden, from Master: 10 right'], p => Solved(p, WithMods('hidden'), From('Master')), 10),
     Then('guess-hidden', Guess('memory', 'brass-eye', 4, 'Đã Thấy Là Nhớ', 'Seen Once, Never Forgotten', ['Ẩn + Blitz, từ Master: 15 câu', 'Hidden + Blitz, from Master: 15 right'], p => Solved(p, WithMods('hidden', 'blitz'), From('Master')), 15)),
-    Guess('blitz', 'speedometer', 4, 'Thần Tốc', 'Godspeed', ['Mod Blitz: 10 câu một ván', 'Blitz: 10 right in a game'], p => Solved(p, WithMods('blitz')), 10),
-    Guess('sudden', 'skull-crossed-bones', 4, 'Sinh Tử', 'Life or Death', ['Mod Hardcore: 7 câu một ván', 'Hardcore: 7 right in a game'], p => Solved(p, WithMods('sudden')), 7),
+    Guess('blitz', 'speedometer', 4, 'Thần Tốc', 'Godspeed', ['Mod Blitz, từ Master: 10 câu', 'Blitz, from Master: 10 right'], p => Solved(p, WithMods('blitz'), From('Master')), 10),
+    //The answers are hidden (her v2.15.0)
+    Guess('down', 'wooden-clogs', 3, 'Đi Guốc Trong Bụng', 'Read Like a Book', ['Mod Úp Bài, từ Master: 10 câu', 'Face Down, from Master: 10 right'], p => Solved(p, WithMods('down'), From('Master')), 10),
+    ...Steps(
+        Guess('fade', 'pin', 4, 'Nhớ Như In', 'Clear as Day', ['Mod Nhớ Chỗ, từ Master: 10 câu', 'Memory, from Master: 10 right'], p => Solved(p, WithMods('fade'), From('Master')), 10),
+        Guess('fade-hidden', 'well', 5, 'Bộ Nhớ Không Đáy', 'Bottomless Memory', ['Ẩn + Nhớ Chỗ, từ Master: 10 câu', 'Hidden + Memory, from Master: 10'], p => Solved(p, WithMods('hidden', 'fade'), From('Master')), 10)
+    ),
+    Guess('sudden', 'skull-crossed-bones', 4, 'Sinh Tử', 'Life or Death', ['Mod Hardcore, từ Master: 7 câu', 'Hardcore, from Master: 7 right'], p => Solved(p, WithMods('sudden'), From('Master')), 7),
     Guess('mods-4', 'full-pizza', 5, 'Full Topping', 'All the Toppings', ['4 mod, từ World\'s End: 5 câu một ván', '4 mods, from World\'s End: 5 right'], p => Solved(p, g => g.mods.length >= 4, From('World\'s End')), 5),
     ...Steps(
         Guess('climb', 'stairs', 4, 'Lên Đời', 'Moving Up', ['Từ Master trở lên: tới level 4', 'From Master or harder: level 4'], p => Reached(p, From('Master')), 4),
