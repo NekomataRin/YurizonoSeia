@@ -7,6 +7,7 @@ const path = require('node:path')
 const wait = require('node:timers/promises').setTimeout
 require('dotenv').config({ path: path.join(__dirname, '.env') })
 
+require('./Utils/payload')
 const { Client, GatewayIntentBits, Partials } = require('discord.js')
 const Log = require('./Utils/logger')
 const { ConnectDatabase, CloseDatabase } = require('./Database/connect')

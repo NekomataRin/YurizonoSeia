@@ -3,13 +3,20 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.6.1 (heh.)
+> v2.7.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.7.0
+
+- Stamp Book: a section for Iochi Mari's `/song-guess` (single player), 25 stamps: right answers, rows, best games, one per mod, sets of mods, hard difficulties, 2 secret ones. What could be farmed on Easy only counts from Master up. Counted by Mari since her v2.13.0, Seia only reads her numbers (`StampFeeds` and `GuessScores`)
+- Stamp Book: "Story Time" (open `/lore`, Lazy Gang), "Ruby" (every 6-star card) has 6 stars now, "Karma Below Zero" (the 6-star pity) is gone. 224 stamps in all, 198 on All Factor, the whole book has 5 pages. Its emotes stay in memory, so turning pages doesn't download them again
+- Fixed: a message with a picture that had to be sent a second time (lost connection) was always refused by Discord
+- Fixed: `/quick-math` multiplayer: picking something and pressing [Start] right after could leave the setup card on top of the game
 
 ## Changelog - v2.6.1
 

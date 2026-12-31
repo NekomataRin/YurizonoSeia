@@ -20,7 +20,7 @@ The stamps of /stamp-book (achievements, v2.0.0). One entry = one stamp, nothing
   Except the memes, which keep their own name (WYSI, Khi Sensei Thấy Nó, Why Are U Gay, Can You Feel My Heart, Gaydar Uy Tín)
 - Of(p) = how far the user is, Goal = when the stamp is theirs. p = ProgressOf in Functions/Fun/stamp-book.js:
   { owned (Key of a stamp -> when it was given), level, global (level), uses, cards (Key -> times drawn), lastSeason (draws before v2.0.0), math (difficulty -> best score), mathLevel (difficulty -> level of the best game), games2048 (every set of mods they played: { mode, mods, tile: the
-    biggest tile of the best game }), mari (Iochi Mari's /song-gacha, MariFeed in Functions/Fun/mari.js), day ('01-31', UTC+7), did (what just happened, see AfterCommand: only there right after it), howgay: { Min, Max, Total, Averages (average checks), Ranges (normal
+    biggest tile of the best game }), mari (Iochi Mari's /song-gacha and /song-guess, MariFeed in Functions/Fun/mari.js), day ('01-31', UTC+7), did (what just happened, see AfterCommand: only there right after it), howgay: { Min, Max, Total, Averages (average checks), Ranges (normal
     ranges met), Middle (an average result of 50.0000 - 50.9999%), Special (key -> times) } }
 - GoalOf(p) (optional) = a goal that changes, Goal is only used while it isn't known. Number: true = the goal is drawn on the seal
 - Secret: name and how stay hidden ("???") until the user has it
@@ -48,8 +48,12 @@ const Groups = [
     { Key: 'howgay', Shared: true, vi: '/how-gay', en: '/how-gay', Emote: Emotes['howgay-max'] },
     { Key: 'omikuji', vi: '/omikuji', en: '/omikuji', Emote: '<:LYG_Omikuji:1084322622491344937>' },
     {
-        Key: 'mari', Shared: true, vi: 'Iochi Mari', en: 'Iochi Mari', Emote: '<:Mari_Pray:1269896593554018314>',
+        Key: 'mari', Shared: true, vi: 'Iochi Mari · Gacha', en: 'Iochi Mari · Gacha', Emote: '<:Mari_Pray:1269896593554018314>',
         Note: { vi: 'Ấn của `/song-gacha` bên Iochi Mari. Có ấn mới thì em báo ở lệnh kế tiếp của em.', en: 'Stamps for Iochi Mari\'s `/song-gacha`. I tell you about new ones after your next command with me.' }
+    },
+    {
+        Key: 'guess', Shared: true, vi: 'Iochi Mari · Đoán bài', en: 'Iochi Mari · Song guess', Emote: Emotes['guess-right-100'],
+        Note: { vi: 'Ấn của `/song-guess` chơi đơn bên Iochi Mari. Có ấn mới thì em báo ở lệnh kế tiếp của em.', en: 'Stamps for Iochi Mari\'s `/song-guess` (single player). I tell you about new ones after your next command with me.' }
     },
     {
         Key: 'game2048', Shared: true, vi: 'Game 2048', en: 'Game 2048', Emote: '<:title_2048:1086287514790268939>',
@@ -234,9 +238,57 @@ const Stamps2048 = [
 ]
 
 /*
+Iochi Mari's /song-guess, single player (v2.7.0, owner's idea): name the song by a piece of its cover. Her numbers: p.mari.guess (all games together)
+and p.mari.games = the best game per server, STARTING difficulty and set of mods. A set counts for each of its mods. Never use her points: the
+multipliers of the mods can change. 'sudden' is called Hardcore. Simulated right answers per game (median / best 1%): 70% accuracy 6 / 25, 80%
+11 / 47, 90% 30 / 147; Hardcore 1 / 12, 3 / 20, 6 / 44. From Master = what could be farmed on Easy (owner); 4 mods from World's End
+*/
+const Difficulty = ['Easy', 'Basic', 'Advanced', 'Expert', 'Master', 'Re:Master', 'Ultima', 'World\'s End', 'Asian', 'Re:Asian']
+const From = (name) => (g) => Difficulty.indexOf(g.difficulty) >= Difficulty.indexOf(name), WithMods = (...mods) => (g) => mods.every(m => g.mods.includes(m))
+const MostOf = (what) => (p, ...Tests) => Math.max(0, ...p.mari.games.filter(g => Tests.every(Test => Test(g))).map(g => g[what])), Solved = MostOf('solved'), Reached = MostOf('level')
+const Guess = (id, Icon, Stars, vi, en, how, Of, Goal, more = {}) => ({ Key: `guess-${id}`, Group: 'guess', Icon, Stars, vi: [vi, how[0]], en: [en, how[1]], Of, Goal, ...more })
+const Then = (key, stamp) => ({ ...stamp, After: key })
+const StampsGuess = [
+    ...Steps(
+        Guess('first', 'awareness', 1, 'Khai Nhãn', 'Eyes Open', ['Đoán đúng câu đầu tiên', 'Your first right guess'], p => p.mari.guess.right, 1),
+        Guess('right-100', 'headphones', 3, 'Mọt Nhạc', 'Music Buff', ['Đoán đúng 100 câu', '100 right guesses'], p => p.mari.guess.right, 100),
+        Guess('right-500', 'musical-notes', 4, 'Thuộc Lòng', 'By Heart', ['Đoán đúng 500 câu', '500 right guesses'], p => p.mari.guess.right, 500),
+        Guess('right-2000', 'compact-disc', 5, 'Thư Viện Sống', 'Living Library', ['Đoán đúng 2000 câu', '2000 right guesses'], p => p.mari.guess.right, 2000)
+    ),
+    Guess('row-5', 'semi-closed-eye', 2, 'Tinh Mắt', 'Sharp Eyes', ['Đúng 5 câu liên tiếp', '5 right in a row'], p => p.mari.guess.row, 5),
+    Guess('quick', 'finish-line', 3, 'Liếc Mắt', 'At a Glance', ['5 câu liền, mỗi câu dưới 3 giây', '5 in a row, 3 seconds each'], p => p.mari.guess.quick, 5),
+    ...Steps(
+        Guess('game-10', 'face-to-face', 2, 'Quen Mặt', 'Familiar Faces', ['Đúng 10 câu một ván', '10 right in a game'], p => Solved(p), 10),
+        Guess('game-20', 'strong-man', 3, 'Vững Vàng', 'Steady', ['Đúng 20 câu một ván', '20 right in a game'], p => Solved(p), 20),
+        Guess('game-40', 'laurel-crown', 4, 'Cao Thủ', 'Master Hand', ['Đúng 40 câu một ván', '40 right in a game'], p => Solved(p), 40)
+    ),
+    Guess('all', 'palette', 4, 'Muôn Màu', 'Every Colour', ['Đúng một câu ở cả 10 độ khó', 'One right on all 10 difficulties'], p => Difficulty.filter(name => Solved(p, g => g.difficulty === name) > 0).length, Difficulty.length),
+    Guess('grayscale', 'film-projector', 3, 'Hoài Cổ', 'Old Movie', ['Mod Grayscale: 10 câu một ván', 'Grayscale: 10 right in a game'], p => Solved(p, WithMods('grayscale')), 10),
+    Guess('rotate', 'film-spool', 3, 'Nghiêng Ngả', 'Tilted', ['Mod Xoay: 10 câu một ván', 'Rotate: 10 right in a game'], p => Solved(p, WithMods('rotate')), 10),
+    Guess('mosaic', 'shattered-glass', 3, 'Vỡ Vụn', 'In Pieces', ['Mod Mosaic: 10 câu một ván', 'Mosaic: 10 right in a game'], p => Solved(p, WithMods('mosaic')), 10),
+    Then('guess-mosaic', Guess('picture', 'tornado', 4, 'Hỗn Loạn', 'Chaos', ['Grayscale + Xoay + Mosaic, từ Master: 5 câu', 'Grayscale + Rotate + Mosaic, from Master: 5'], p => Solved(p, WithMods('grayscale', 'rotate', 'mosaic'), From('Master')), 5)),
+    Guess('hidden', 'photo-camera', 4, 'Khắc Cốt Ghi Tâm', 'Etched in Memory', ['Mod Ẩn: 10 câu một ván', 'Hidden: 10 right in a game'], p => Solved(p, WithMods('hidden')), 10),
+    Then('guess-hidden', Guess('memory', 'brass-eye', 4, 'Đã Thấy Là Nhớ', 'Seen Once, Never Forgotten', ['Ẩn + Blitz, từ Master: 15 câu', 'Hidden + Blitz, from Master: 15 right'], p => Solved(p, WithMods('hidden', 'blitz'), From('Master')), 15)),
+    Guess('blitz', 'speedometer', 4, 'Thần Tốc', 'Godspeed', ['Mod Blitz: 10 câu một ván', 'Blitz: 10 right in a game'], p => Solved(p, WithMods('blitz')), 10),
+    Guess('sudden', 'skull-crossed-bones', 4, 'Sinh Tử', 'Life or Death', ['Mod Hardcore: 7 câu một ván', 'Hardcore: 7 right in a game'], p => Solved(p, WithMods('sudden')), 7),
+    Guess('mods-4', 'full-pizza', 5, 'Full Topping', 'All the Toppings', ['4 mod, từ World\'s End: 5 câu một ván', '4 mods, from World\'s End: 5 right'], p => Solved(p, g => g.mods.length >= 4, From('World\'s End')), 5),
+    ...Steps(
+        Guess('climb', 'stairs', 4, 'Lên Đời', 'Moving Up', ['Từ Master trở lên: tới level 4', 'From Master or harder: level 4'], p => Reached(p, From('Master')), 4),
+        Guess('climb-asian', 'eagle-head', 5, 'Một Bước Lên Mây', 'One Step to the Clouds', ['Từ World\'s End: tới level 4', 'From World\'s End: level 4'], p => Reached(p, g => g.difficulty === 'World\'s End'), 4)
+    ),
+    ...Steps(
+        Guess('asian', 'cyber-eye', 5, 'Hỏa Nhãn Kim Tinh', 'Fiery Golden Eyes', ['Từ Asian: 10 câu một ván', 'From Asian: 10 right in a game'], p => Solved(p, From('Asian')), 10),
+        Guess('top', 'eagle-emblem', 6, 'Nhìn Một Biết Mười', 'See One, Know Ten', ['Re:Asian + Hardcore: 5 câu một ván', 'Re:Asian + Hardcore: 5 right'], p => Solved(p, From('Re:Asian'), WithMods('sudden')), 5)
+    ),
+    Guess('zero', 'shrug', 1, 'Trắng Tay', 'Empty-Handed', ['Hết mạng mà chưa đúng câu nào', 'Out of lives, nothing right'], p => p.mari.guess.zero, 1, { Secret: true }),
+    Guess('last', 'empty-hourglass', 3, 'Phút Chót', 'At the Last Second', ['Đúng trong giây cuối cùng', 'Right in the last second'], p => p.mari.guess.last, 1, { Secret: true })
+]
+
+/*
 Iochi Mari's /song-gacha (v2.5.0, owner's idea): 10 cards per draw, every chart of Arcaea is a card of 1 - 6 stars. Her numbers: p.mari.
 Medians of simulated players (draws): first 5-star 8, first 6-star 86, 100 cards 11, 400 cards 58, the sets of 1 - 6 stars 317 / 411 / 431 / 737 / 510 / 1059,
-all of it 1059; two 5-star cards in a draw 1 in 230, two 6-star 1 in 35,000, the 6-star pity 1 in 500, only 1 + 2 stars 1 in 1,070. New songs make the
+all of it 1059; two 5-star cards in a draw 1 in 230, two 6-star 1 in 35,000, only 1 + 2 stars 1 in 1,070 (no stamps for the pity: owner, v2.7.0, nobody wants to
+get there; the 5-star one would be 1 in 107,000). New songs make the
 sets bigger (GoalOf), a stamp that was given stays. The sets are named after gems in the colour of their stars
 */
 const Gacha = (id, Icon, Stars, vi, en, how, Of, Goal, more = {}) => ({ Key: `gacha-${id}`, Group: 'mari', Icon, Stars, vi: [vi, how[0]], en: [en, how[1]], Of, Goal, ...more })
@@ -262,11 +314,10 @@ const StampsMari = [
     Tier(3, 284, 'cut-diamond', 4, 'Lam Ngọc', 'Sapphire'),
     Tier(4, 126, 'crystal-growth', 4, 'Thạch Anh Tím', 'Amethyst'),
     Tier(5, 15, 'gold-stack', 5, 'Hoàng Kim', 'Solid Gold'),
-    Tier(6, 5, 'rupee', 5, 'Hồng Ngọc', 'Ruby'),
+    Tier(6, 5, 'rupee', 6, 'Hồng Ngọc', 'Ruby'),
     Gacha('all', 'tied-scroll', 6, 'Toàn Thư', 'Complete Works', ['Đủ mọi thẻ của /song-gacha', 'Every card of /song-gacha'], p => p.mari.unique, 770, { GoalOf: p => p.mari.total }),
     Lucky('double-5', 'Double5', 'two-feathers', 4, 'Cặp Đôi Hoàn Hảo', 'Perfect Couple', ['Hai thẻ 5 sao trong một lượt', 'Two 5-star cards in one draw']),
     Lucky('double-6', 'Double6', 'arrow-cluster', 6, 'Nhất Tiễn Song Điêu', 'Two Eagles, One Arrow', ['Hai thẻ 6 sao trong một lượt', 'Two 6-star cards in one draw']),
-    Lucky('pity', 'Pity6', 'dice-twenty-faces-one', 4, 'Âm Nhân Phẩm', 'Karma Below Zero', ['Chạm bảo hiểm 6 sao', 'Reach the 6-star pity']),
     Lucky('unlucky', 'Unlucky', 'ink-swirl', 5, 'Đen Như Mực', 'Black as Ink', ['Một lượt toàn thẻ 1 và 2 sao', 'Only 1 and 2-star cards in a draw'])
 ]
 
@@ -350,6 +401,7 @@ const Stamps = [
 
     ...Stamps2048,
     ...StampsMari,
+    ...StampsGuess,
 
     Checks(10, 'spyglass', 1, 'Hiếu Kỳ', 'Curious'),
     Checks(100, 'mountain-climbing', 3, 'Kiên Trì', 'Persistent'),
@@ -367,6 +419,8 @@ const Stamps = [
     { Key: 'howgay-hidden-all', Group: 'howgay', Icon: 'enlightenment', Stars: 6, vi: ['Toàn Tri', `Gặp đủ ${Hidden.length} kết quả ẩn`], en: ['All-Knowing', `Get all ${Hidden.length} hidden results`], Of: HiddenMet, Goal: Hidden.length },
     ...Hidden,
 
+    //Read /lore: only there where /omikuji is
+    { Key: 'lore', Group: 'omikuji', Icon: 'scroll-unfurled', Stars: 1, vi: ['Nghe Kể Chuyện', 'Mở /lore lần đầu'], en: ['Story Time', 'Open /lore for the first time'], Of: p => p.did.Lore ? 1 : 0, Goal: 1 },
     Drawn(1, 'prayer', 1, 'Ước Nguyện', 'A Wish'),
     Drawn(30, 'candle-light', 3, 'Thành Tâm', 'Sincere'),
     Drawn(100, 'calendar', 4, 'Chuyên Cần', 'Dedicated'),

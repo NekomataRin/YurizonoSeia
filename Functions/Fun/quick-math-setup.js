@@ -1,7 +1,7 @@
 const { ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js')
 
 const { SeiaEmbed } = require('../../Utils/embed')
-const { NotYours } = require('../../Utils/buttons')
+const { NotYours, Answered, Put } = require('../../Utils/buttons')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
 
@@ -79,10 +79,19 @@ async function SetupGame(interaction, LangKey, multi) {
         questions: pick.questions ?? QM.DefaultQuestions
     })
 
+    //One card after the other, always the newest choice. A game only starts once the last one is there: else that card could reach Discord
+    //later than the game and lie on top of it, with dead buttons
+    let showing = Promise.resolve(), done = false
+    const Show = (i, Card) => {
+        const answered = Answered(i)
+        return showing = showing.then(() => (Card) ? Put(answered, (p) => interaction.editReply(p), Card()) : answered).catch(() => {})
+    }
+
     return new Promise(resolve => {
         const collector = message.createMessageComponentCollector({ idle: IDLE_MS })
         collector.on('collect', async (i) => {
             if (i.user.id !== interaction.user.id) return void NotYours(i)
+            if (done) return void Answered(i)
             const value = i.values?.[0]
             if (i.customId === 'qm:diff' && QM.Difficulties.includes(value)) pick.difficulty = value
             if (i.customId === 'qm:time') pick.time = QM.Times.find(t => String(t) === value) ?? null
@@ -90,16 +99,18 @@ async function SetupGame(interaction, LangKey, multi) {
 
             //resolve before stop(): stop() fires 'end' right away
             if (i.customId === 'qm:cancel') {
-                await i.update(V2({ embeds: [GameEmbed(interaction, null, vi ? 'Vâng, để lần sau nhé Sensei!' : 'Okay, Sensei. Maybe next time!', 'Grey')] })).catch(() => {})
+                done = true
+                await Show(i, () => V2({ embeds: [GameEmbed(interaction, null, vi ? 'Vâng, để lần sau nhé Sensei!' : 'Okay, Sensei. Maybe next time!', 'Grey')] }))
                 resolve(null)
                 return collector.stop('cancelled')
             }
             if (pick.difficulty && (i.customId === 'qm:start' || !multi)) {
-                await i.deferUpdate().catch(() => {})
+                done = true
+                await Show(i)
                 resolve(result())
                 return collector.stop('started')
             }
-            await i.update(SetupCard(interaction, vi, multi, pick)).catch(() => {})
+            Show(i, () => SetupCard(interaction, vi, multi, pick))
         })
         collector.on('end', async (_, reason) => {
             if (reason === 'idle') {

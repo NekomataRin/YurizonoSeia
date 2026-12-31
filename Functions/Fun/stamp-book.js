@@ -27,7 +27,7 @@ Stamp book (/stamp-book): who gets which stamp of Assets/Achievements/stamps.js,
 - Given once and kept: a reset of the leaderboard or the stats never takes a stamp back
 - Stamps a user can't get aren't counted in their total: `Why` = 'exempt' when /how-gay refuses to check them (Assets/Howgay/rejected.js),
   'over' when it can't be earned anymore (`Limited`) and they don't have it (only known by BookOf: the first look can still give it)
-- Iochi Mari's stamps (group 'mari', v2.5.0) are Shared, her commands count for the "used n commands" ones. On a server without her the ones the
+- Iochi Mari's stamps (groups 'mari' = gacha, v2.5.0, and 'guess', v2.7.0) are Shared, her commands count for the "used n commands" ones. On a server without her the ones the
   user doesn't have are 'away' (only known by BookOf), what they got elsewhere stays
 - A group that doesn't exist on a server isn't in its books at all: /omikuji only belongs to the main server (owner's choice)
 - `Shared` groups (stamps.js, v2.1.0) count over every server. Still one document per server + user: a stamp / a used command is
@@ -40,7 +40,8 @@ const StampsFor = (GuildID, UserID) => Stamps.filter(s => OnlyOn[s.Group]?.(Guil
 
 // Commands that can bring more than the "used n commands" stamps. The global level grows on other servers too, without a message here, and
 // Iochi Mari can't tell anybody about hers: both are looked at after every command (AfterCommand)
-const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'quick-math': ['games'], 'game-2048': ['game2048', 'games'] }
+const OfMari = ['mari', 'guess']
+const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'lore': ['omikuji'], 'quick-math': ['games'], 'game-2048': ['game2048', 'games'] }
 
 const LastSeasonOf = (doc) => OmikujiConfig.Key.reduce((n, tier) => n + (doc?.Counts?.[tier] || 0), 0)
 
@@ -72,7 +73,7 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         //Both leaderboards: what somebody reached with typed answers still counts
         Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Score Level').lean()),
         Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean()),
-        (groups.includes('uses') || groups.includes('mari')) ? MariFeed(UserID) : null
+        (['uses', ...OfMari].some(g => groups.includes(g))) ? MariFeed(UserID) : null
     ])
     const Gay = Checks ?? [], Averages = Sum(Gay.map(d => d.AverageCounts))
     return {
@@ -147,7 +148,7 @@ async function BookOf(GuildID, UserID) {
     //After: like a secret one until the user has the stamp before it. Locked = that one is hidden too, so its name can't be the hint
     const Shut = (s) => !!s?.After && !Book.Stamps[s.After], Locked = (s) => Shut(s) && !Book.Stamps[s.Key] && Shut(All.find(x => x.Key === s.After))
     return All.map(s => ({ ...s, Secret: s.Secret || Shut(s), Hint: (Locked(s) && s.Hint.vi.includes('em mới cho xem')) ? FarHint : s.Hint, At: Book.Stamps[s.Key] ?? null, ...(s.Why) ? { Now: 0 } : { Goal: GoalFor(s, p), Now: Math.min(s.Of(p), GoalFor(s, p)) } }))
-        .map(s => (s.At || s.Now >= s.Goal) ? s : (s.Limited) ? { ...s, Why: 'over' } : (s.Group === 'mari' && !HasMari(GuildID)) ? { ...s, Why: 'away' } : s)
+        .map(s => (s.At || s.Now >= s.Goal) ? s : (s.Limited) ? { ...s, Why: 'over' } : (OfMari.includes(s.Group) && !HasMari(GuildID)) ? { ...s, Why: 'away' } : s)
 }
 
 /*
@@ -241,6 +242,7 @@ async function AfterMore(interaction, groups, Did) {
 After every command that worked: counts it, then looks at the stamps it can have brought.
 interaction.Did = what just happened and isn't in the database, set by the command itself (for stamps like "tile 512 within 270 moves"):
 - /omikuji: { Drew: the card }, only when one was really drawn
+- /lore: { Lore: true }
 - /game-2048: { Game2048: [{ mode, mods, tile, score, points, lost, over, undos, spentAt, defused, feats }] } every game that stopped (over = lost or ended,
   false = only saved), Feats() in Game-2048/2048-Play.js
 - /quick-math (single player): { Math: { Score, Quick, Left } } (Quick = most right answers in a row within 2 seconds each, Left = least time left
@@ -251,7 +253,7 @@ async function AfterCommand(interaction) {
     if (!DbReady()) return
     await Write(guild.id, user.id, { $inc: { Uses: 1 } })
     const Book = await ReadBook(guild.id, user.id), late = Book.Untold
-    const { New, First } = await GiveStamps(guild.id, user.id, ['uses', 'global', 'mari', ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did })
+    const { New, First } = await GiveStamps(guild.id, user.id, ['uses', 'global', ...OfMari, ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did })
     await Tell(interaction, New, late, First)
 
     //The result of /how-gay belongs to the person who was checked: told after a command of their own

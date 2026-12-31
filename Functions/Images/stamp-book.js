@@ -21,8 +21,9 @@ Star = the rarity mark of Iochi Mari's /song-gacha (Arknights: Endfield), the sa
 */
 const W = P.SCREEN_W, H = P.SCREEN_H, M = 44, INNER = W - M * 2, BOTTOM = H - P.FOOTER_H
 const AssetFile = (name) => path.join(__dirname, '..', '..', 'Assets', 'Achievements', name)
-// Picture of a stamp's emote, null = it has none, or it can't be loaded right now (the icon is drawn then)
-const EmoteOf = ({ Emote }) => (Emote) ? P.LoadCached(P.EmojiURL(Emote, 128) ?? AssetFile(Emote), 96) : null
+// Picture of a stamp's emote, null = it has none, or it can't be loaded right now (the icon is drawn then). 240 = every stamp stays in memory
+// (about 15 MB): with fewer, each turned page downloads its emotes again
+const EmoteOf = ({ Emote }) => (Emote) ? P.LoadCached(P.EmojiURL(Emote, 128) ?? AssetFile(Emote), 240) : null
 const OFF = '#6b6f83', RED = '#ff3b3f'
 
 // Colours of a stamp, top to bottom: 4 - 6 stars have Endfield's own 3 (like the top 3 of a ranking), the others one
@@ -166,7 +167,7 @@ function drawTape(ctx, y, h, n, vi, why) {
 /* ---- The whole book ---- */
 
 // Sections of each picture, about as many seals on every one. A section that isn't here gets a picture at the end
-const Parts = [['level', 'global', 'uses'], ['games', 'howgay'], ['omikuji', 'mari'], ['game2048']]
+const Parts = [['level', 'global', 'uses'], ['games', 'howgay'], ['omikuji'], ['mari', 'guess'], ['game2048']]
 const BAR_Y = P.HEADER_END + 12, RARITY_Y = BAR_Y + 36, RARITY_H = 98, TITLE_H = 54, SECTION_GAP = 12
 
 // The biggest seals with which all sections fit in a height. -> { cols, seal, step (height of a row), left (height nobody uses) }

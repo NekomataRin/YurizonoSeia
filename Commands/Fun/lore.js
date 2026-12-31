@@ -26,6 +26,7 @@ module.exports = {
             embeds: [SeiaEmbed(interaction, pages[i].color).setTitle(pages[i].title).setDescription(pages[i].text).setImage('attachment://lore.jpg')],
             files: [PageFile(pages[i])], allowedMentions: { parse: [] }
         })
+        interaction.Did = { Lore: true }      // for its stamp (Functions/Fun/stamp-book.js AfterCommand)
         await SendRenderedPages(interaction, pages.length, Page, (i, n) => vi ? `| Trang ${i + 1}/${n} |` : `| Page ${i + 1}/${n} |`, TIME, undefined, sections)
     }
 }
