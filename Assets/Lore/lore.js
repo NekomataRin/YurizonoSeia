@@ -8,7 +8,7 @@ A section = { Key, Emoji, vi / en: [name, line in the menu], Pages }, a page = {
     Kanji?, vi / en: { Title?, Sub?, Text }     Place / Card = takes its title from that place / character card of /omikuji
     Scene: a picture of Assets/Omikuji/Scenes without a character, or 'map'
     Card: the character's own picture is only shown to those who met them in /omikuji (owner's rule, like /omikuji-stats), the Scene until then
-    By: who wrote it (user ID), Color
+    By: who wrote it (user ID): with a Card it's their character, they always see its picture and get its stamp. Color
 }
 At most ~1400 characters a page: it's a summary. No birthday, height or allergies of Rin here: they are the owner's real ones.
 */

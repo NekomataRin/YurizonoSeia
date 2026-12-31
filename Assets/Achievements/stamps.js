@@ -20,7 +20,7 @@ The stamps of /stamp-book (achievements, v2.0.0). One entry = one stamp, nothing
   (one realm per person, they take it along everywhere), server levels = their position in the sect (every server is one; owner, v2.6.0).
   Except the memes, which keep their own name (WYSI, Khi Sensei Thấy Nó, Why Are U Gay, Can You Feel My Heart, Gaydar Uy Tín)
 - Of(p) = how far the user is, Goal = when the stamp is theirs. p = ProgressOf in Functions/Fun/stamp-book.js:
-  { owned (Key of a stamp -> when it was given), level, global (level), uses, cards (Key -> times drawn), lastSeason (draws before v2.0.0), math (difficulty -> best score), mathLevel (difficulty -> level of the best game), mathGames (every best game of a difficulty + set of mods, and the one that just ended: { from, mods, level }), games2048 (every set of mods they played: { mode, mods, tile: the
+  { owned (Key of a stamp -> when it was given), level, global (level), uses, cards (Key -> times drawn), mine (Keys of the characters they wrote), lastSeason (draws before v2.0.0), math (difficulty -> best score), mathLevel (difficulty -> level of the best game), mathGames (every best game of a difficulty + set of mods, and the one that just ended: { from, mods, level }), games2048 (every set of mods they played: { mode, mods, tile: the
     biggest tile of the best game }), mari (Iochi Mari's /song-gacha and /song-guess, MariFeed in Functions/Fun/mari.js), day ('01-31', UTC+7), did (what just happened, see AfterCommand: only there right after it), howgay: { Min, Max, Total, Averages (average checks), Ranges (normal
     ranges met), Middle (an average result of 50.0000 - 50.9999%), Special (key -> times) } }
 - GoalOf(p) (optional) = a goal that changes, Goal is only used while it isn't known. Number: true = the goal is drawn on the seal
@@ -98,10 +98,10 @@ const Drawn = (n, Icon, Stars, vi, en) => ({ Key: `omikuji-${n}`, Group: 'omikuj
 const Checks = (n, Icon, Stars, vi, en) => ({ Key: `howgay-${n}`, Group: 'howgay', Icon, Stars, vi: [vi, `Được kiểm tra ${n} lần`], en: [en, `Checked ${n} times`], Of: p => p.howgay.Total, Goal: n })
 const Averages = (n, Icon, Stars, vi, en) => ({ Key: `howgay-average-${n}`, Group: 'howgay', Icon, Stars, vi: [vi, `${n} lần kiểu trung bình`], en: [en, `${n} average checks`], Of: p => p.howgay.Averages, Goal: n })
 
-// Meeting one character of /omikuji
+// Meeting one character of /omikuji. Who wrote it has met it (owner, v2.12.1); every other stamp wants real draws
 const Meet = (key, Key, Icon, Stars, vi, en) => {
     const card = Characters.find(c => c.Key === key)
-    return { Key, Group: 'omikuji', Icon, Stars, Face: true, vi: [vi, `Gặp ${card.Name}`], en: [en, `Draw ${card.Name}`], Of: p => Met(p, [card]), Goal: 1 }
+    return { Key, Group: 'omikuji', Icon, Stars, Face: true, vi: [vi, `Gặp ${card.Name}`], en: [en, `Draw ${card.Name}`], Of: p => (p.mine?.includes(key)) ? 1 : Met(p, [card]), Goal: 1 }
 }
 
 // Numbers of a game that just ended (interaction.Did), {} when none did

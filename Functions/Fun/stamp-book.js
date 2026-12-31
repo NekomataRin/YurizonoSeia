@@ -20,6 +20,7 @@ const Clock = require('../../Utils/clock')
 const Log = require('../../Utils/logger')
 const { StampImage } = require('../Images/stamp-book')
 const { MariFeed, HasMari } = require('./mari')
+const { OwnCharacters } = require('./lore')
 
 /*
 Stamp book (/stamp-book): who gets which stamp of Assets/Achievements/stamps.js, and when.
@@ -87,6 +88,7 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         did: Did,
         day: new Date(Clock.Now() + 7 * 60 * 60 * 1000).toISOString().slice(5, 10),      // UTC+7, like every date typed by the owner
         cards: Draws?.Cards ?? {},
+        mine: OwnCharacters(UserID),
         lastSeason: LastSeasonOf(Draws),
         howgay: {
             Min: Math.min(...Gay.flatMap(d => [d.SingleMin ?? Infinity, d.AverageMin ?? Infinity])),
