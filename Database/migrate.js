@@ -39,7 +39,10 @@ const Steps = [
     // A server's level + exp aren't saved anymore, only the total EXP they come from (v2.0.0, easier level curve)
     { Key: 'v9-2026-12-level-from-total', Run: MigrateV9 },
     // The gift of v2.0.0: the same EXP for everybody in the database
-    { Key: 'v10-2026-12-exp-gift', Run: MigrateV10 }
+    { Key: 'v10-2026-12-exp-gift', Run: MigrateV10 },
+    // (v11 = Functions/Fun/howgay-history.js, in the background)
+    // /quick-math: the multiple choice scores made with v2.4.0, before the 2 leaderboards were split
+    { Key: 'v12-2026-12-quickmath-boards', Run: MigrateV12 }
 ]
 
 async function RunMigrations() {
@@ -360,6 +363,13 @@ async function MigrateV10() {
     if (ServerOps.length) await Level.collection.bulkWrite(ServerOps, { ordered: false })
     if (GlobalOps.length) await GlobalExp.collection.bulkWrite(GlobalOps, { ordered: false })
     return { serverGifts: ServerOps.length, globalGifts: GlobalOps.length }
+}
+
+// v2.4.0 ran from this moment on (its announcement on the main server) and didn't mark its scores yet: everything before it was typed
+const CHOICE_FROM = Date.parse('2026-12-31T00:52:30Z')
+async function MigrateV12() {
+    const result = await QuickMathDb.collection.updateMany({ Mode: { $exists: false }, Date: { $gte: CHOICE_FROM } }, { $set: { Mode: 'choice' } })
+    return { quickmathChoice: result.modifiedCount }
 }
 
 // createIndexes only adds missing indexes, it never drops anything

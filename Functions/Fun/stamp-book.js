@@ -66,6 +66,7 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         Need('global', () => GlobalExp.findOne({ UserID }).select('-_id total').lean()),
         Need('howgay', () => HowgayUser.find({ UserID }).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
         Need('omikuji', () => OmikujiUser.findOne(Me).select('-_id Cards Counts').lean()),
+        //Both leaderboards: what somebody reached with typed answers still counts
         Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Score Level').lean()),
         Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean())
     ])

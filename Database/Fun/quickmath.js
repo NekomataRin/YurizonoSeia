@@ -1,10 +1,13 @@
 const { model, Schema } = require('mongoose')
 
-// Best score of a user in one difficulty (GameKey = 'Easy', 'Asian'...) on one server
+// Best score of a user in one difficulty (GameKey = 'Easy', 'Asian'...) on one server.
+// 2 leaderboards that never mix (owner's rule, v2.4.1): multiple choice, and the closed one from the days when the answers were typed
 const QuickMathDb = new Schema({
     GuildID: String,
     UserID: String,
     GameKey: String,
+    // 'choice' = multiple choice (since v2.4.0), missing = typed (before it)
+    Mode: String,
     Level: Number,
     Score: Number,
     // When the best score was made (ms)

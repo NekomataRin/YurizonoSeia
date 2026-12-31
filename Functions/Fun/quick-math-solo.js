@@ -31,10 +31,11 @@ const LATE_MS = 1500                            // a press made in time can arri
 const READ_MS = 250                             // faster than this after a question came up: a double click on the one before
 const QUICK_S = 2                               // for the stamp "In a Flash"
 
-// Best score of a user per server + starting difficulty. true = new best one. Safe to run twice with the same score
-async function SaveBestScore({ GuildID, UserID, GameKey, Level, Score, Date }) {
+// Best score of a user per server + starting difficulty. true = new best one. Safe to run twice with the same score.
+// Mode = its leaderboard (Database/Fun/quickmath.js), null = typed: only a game from before v2.4.0 that is settled late
+async function SaveBestScore({ GuildID, UserID, GameKey, Level, Score, Date, Mode = 'choice' }) {
     if (!(Score > 0)) return false
-    const Filter = { GuildID, UserID, GameKey }
+    const Filter = { GuildID, UserID, GameKey, Mode }
     const best = await QuickMathDb.findOne(Filter).lean()
     if (best && Score <= Number(best.Score)) return false
     await QuickMathDb.updateOne(Filter, { $set: { Level, Score, Date } }, { upsert: true })
@@ -265,10 +266,10 @@ async function PlaySolo(interaction, LangKey, OriginalDiff) {
 }
 
 // A game Seia couldn't finish (doc of Database/Fun/running-game.js): its best score, then the result on the message of the game (its buttons are
-// dead), else as a new one. channel = null: too old for a message
+// dead), else as a new one. channel = null: too old for a message. No MessageID = a typed game from before v2.4.0
 async function SettleSolo(interaction, doc, channel) {
     const { Difficulty, Level, Score } = doc.Data
-    const NewBest = await SaveBestScore({ GuildID: doc.GuildID, UserID: doc.UserID, GameKey: Capital(Difficulty), Level, Score, Date: doc.SavedAt })
+    const NewBest = await SaveBestScore({ GuildID: doc.GuildID, UserID: doc.UserID, GameKey: Capital(Difficulty), Level, Score, Date: doc.SavedAt, Mode: (doc.MessageID) ? 'choice' : null })
     if (!channel) return
     const Result = V2({ embeds: [InterruptedEmbed(interaction, (doc.LangKey === 'vi'), { ...doc.Data, closed: true }, NewBest)], allowedMentions: { parse: [] } })
     if (doc.MessageID) {
