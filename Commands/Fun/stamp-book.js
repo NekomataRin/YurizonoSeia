@@ -7,7 +7,7 @@ const { OnCooldown } = require('../../Utils/cooldown')
 const { SendRenderedPages } = require('../../Utils/pages')
 const Log = require('../../Utils/logger')
 const { Groups } = require('../../Assets/Achievements/stamps')
-const { GiveStamps, TellLater, BookOf, OwnersOf, StampLine } = require('../../Functions/Fun/stamp-book')
+const { GiveStamps, TellLater, BookOf, VeilBook, OwnersOf, StampLine } = require('../../Functions/Fun/stamp-book')
 const { StampBookImages, StampDetailsImages, BookPages, StampPages, Closed } = require('../../Functions/Images/stamp-book')
 const { NameOf } = require('../../Functions/Images/panels')
 
@@ -36,17 +36,19 @@ module.exports = {
         if (await OnCooldown(interaction, 'StampBook', LangKey, 10000)) return
 
         //Your own book: every stamp you reached is put in it first, the new ones are told right after this command (only to you,
-        //the book is for everybody). Somebody else's is only read
-        const GuildID = interaction.guild.id
-        if (user.id === interaction.user.id) {
+        //the book is for everybody). Somebody else's is only read, and stays silent about what the one who looks hasn't found (VeilBook)
+        const GuildID = interaction.guild.id, own = (user.id === interaction.user.id)
+        if (own) {
             const { New } = await GiveStamps(GuildID, user.id, Groups.map(g => g.Key))
             if (New.length) await TellLater(GuildID, user.id, New)
         }
-        const stamps = await BookOf(GuildID, user.id), can = stamps.filter(s => !s.Why), owned = can.filter(s => s.At)
+        const [Book, Mine] = await Promise.all([BookOf(GuildID, user.id), (own) ? null : BookOf(GuildID, interaction.user.id)])
+        const stamps = (own) ? Book : VeilBook(Book, Mine), can = stamps.filter(s => !s.Why), owned = can.filter(s => s.At)
         const member = await interaction.guild.members.fetch(user.id).catch(() => null)
 
         const Title = `<a:LYG_Star:1084085189174632538> ${vi ? 'Sổ Ấn' : 'Stamp Book'}`
-        const Head = `### ${vi ? 'Người Dùng' : 'User'}: ${user}`
+        const Veiled = (stamps.some(s => s.Veil)) ? (vi ? '\n-# Ấn nào Sensei chưa mở thì em che lại, để dành cho Sensei tự khám phá.' : '\n-# I cover the stamps you haven\'t found yourself, so there\'s something left to discover.') : ''
+        const Head = `### ${vi ? 'Người Dùng' : 'User'}: ${user}${Veiled}`
         const Free = stamps.filter(s => ['exempt', 'away'].includes(s.Why)).length, Count = (list) => `${list.filter(s => s.At).length} / ${list.filter(s => !s.Why).length}`
         const Who = { stamps, vi, name: NameOf(member, user, user.id), avatarUrl: (member ?? user).displayAvatarURL(AvatarSize) }
         const Sections = Groups.filter(g => stamps.some(s => s.Group === g.Key)), Lang = (vi) ? 'vi' : 'en'
@@ -74,7 +76,7 @@ module.exports = {
             }
         }
         const Details = async ({ g, list, page }) => {
-            const Line = `### ${g.Emote} ${g[Lang]} · ${user}${(g.Note) ? `\n-# ${g.Note[Lang]}` : ''}`
+            const Line = `### ${g.Emote} ${g[Lang]} · ${user}${(g.Note) ? `\n-# ${g.Note[Lang]}` : ''}${(list.some(s => s.Veil)) ? Veiled : ''}`
             try {
                 const Pictures = await StampDetailsImages({ ...Who, group: g.Key, page, owners: await OwnersOf(GuildID, user.id) })
                 return { embeds: [Embed(Line)], stacked: Pictures.map(([, Ref]) => Ref), files: Pictures.map(([File]) => File) }

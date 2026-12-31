@@ -81,7 +81,7 @@ function drawSeal(ctx, x, y, s, stamp, owned) {
     ctx.strokeStyle = (owned) ? 'rgba(16, 14, 22, 0.62)' : '#3d4150'
     ctx.stroke()
     const color = (owned) ? '#15131c' : OFF
-    if (!owned && (stamp.Secret || stamp.Face)) P.text(ctx, '?', x + s / 2, y + s * 0.68, { size: Math.round(s * 0.5), color, align: 'center', line: 0.01 })
+    if (stamp.Veil || (!owned && (stamp.Secret || stamp.Face))) P.text(ctx, '?', x + s / 2, y + s * 0.68, { size: Math.round(s * 0.5), color, align: 'center', line: 0.01 })
     else drawIcon(ctx, stamp.Icon, x + s * 0.17, y + s * 0.17, s * 0.66, color)
     ctx.restore()
 }
@@ -234,8 +234,9 @@ function drawBookHeader(ctx, { name, notes, avatar, stamps, vi }) {
     P.bar(ctx, M, BAR_Y, INNER, 18, (can.length) ? owned.length / can.length : 0, P.GOLD)
 }
 
-// A secret stamp that isn't found yet stays a "?", so does the face of a character they haven't met
-const WithPictures = (list) => Promise.all(list.map(async s => ({ ...s, Picture: ((s.Secret || s.Face) && !s.At) ? null : await EmoteOf(s) })))
+// A secret stamp that isn't found yet stays a "?", so does the face of a character they haven't met. Veil = somebody else's book: they have it,
+// the one who looks doesn't
+const WithPictures = (list) => Promise.all(list.map(async s => ({ ...s, Picture: (s.Veil || ((s.Secret || s.Face) && !s.At)) ? null : await EmoteOf(s) })))
 
 // The sections of each page of the whole book, only the ones this book has
 function BookPages(stamps) {

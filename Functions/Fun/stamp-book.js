@@ -150,6 +150,27 @@ async function BookOf(GuildID, UserID) {
         .map(s => (s.At || s.Now >= s.Goal) ? s : (s.Limited) ? { ...s, Why: 'over' } : (s.Group === 'mari' && !HasMari(GuildID)) ? { ...s, Why: 'away' } : s)
 }
 
+/*
+Somebody else's book (owner, v2.5.1): it only shows what the one who looks sees in their own book too, else a look at a friend's gives every
+secret away. Theirs / Mine = BookOf() of both. `Veil` = they have it, the one who looks doesn't know it: its stars and the day stay, the rest is "???"
+*/
+function VeilBook(Theirs, Mine) {
+    const Know = new Map(Mine.map(s => [s.Key, s]))
+    return Theirs.map(s => {
+        const own = Know.get(s.Key)
+        if (!own || own.At) return s
+        //A character of /omikuji: the name is no secret, the face is
+        if (!own.Secret) return (s.Face && s.At) ? { ...s, Veil: true } : s
+        if (!s.At) return { ...s, Secret: true, Hint: own.Hint }
+        const Hint = (lang, word, none) => (own.Hint[lang]) ? `${word}: ${own.Hint[lang]}` : none
+        return {
+            ...s, Veil: true, Secret: false,
+            vi: ['???', 'Sensei chưa mở ấn này'], en: ['???', 'You haven\'t found this one'],
+            Note: { vi: Hint('vi', 'Gợi ý', 'Sensei tự đi tìm nhé, em không mách đâu.'), en: Hint('en', 'Hint', 'Look for it yourself, I won\'t tell.') }
+        }
+    })
+}
+
 // How many people of the server have each stamp: Key -> number. People of the server = who has a book there + UserID (the one
 // looked at: they can have stamps from another server without a book here)
 async function OwnersOf(GuildID, UserID) {
@@ -240,4 +261,4 @@ async function AfterCommand(interaction) {
     if (Theirs.New.length) await TellLater(guild.id, target.id, Theirs.New)
 }
 
-module.exports = { AfterCommand, AfterMore, GiveStamps, TellLater, BookOf, OwnersOf, ProgressOf, StampsFor, StampLine }
+module.exports = { AfterCommand, AfterMore, GiveStamps, TellLater, BookOf, VeilBook, OwnersOf, ProgressOf, StampsFor, StampLine }
