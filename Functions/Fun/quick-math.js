@@ -91,6 +91,9 @@ const Longer = (level) => Math.floor(Math.min(Math.max(Number(level), 0), QM.Cap
 // The next difficulty starts at these levels (4, 7, 10...)
 const IsHarder = (level) => level > 1 && (level - 1) % QM.HarderEvery === 0
 
+// A saved level as one of today's levels, by the questions that were survived: level 5 with 20 questions each = level 9 with 10
+const LevelNow = (level, per) => (per && level > 1) ? Math.floor((level - 1) * per / QM.PerLevel) + 1 : level || 0
+
 // How many numbers an equation has: 2 at level 1
 const OperandCount = (level) => Math.min(2 + Longer(level), QM.MaxOperands)
 
@@ -283,4 +286,4 @@ function AnswerPoints(Difficulty, correct, left) {
 // An answer in cents as a number of an equation: 12 | 12.50 | (-7)
 const FromCents = (cents) => Trim(Num(cents, 2)), FormatCents = (cents) => Format(FromCents(cents))
 
-module.exports = { ANS, FromCents, FormatCents, CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, IsLonger, IsHarder, Profile }
+module.exports = { ANS, FromCents, FormatCents, CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, IsLonger, IsHarder, LevelNow, Profile }

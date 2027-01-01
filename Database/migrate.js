@@ -5,6 +5,7 @@ const Level = require('./Ranking/Leveling')
 const { HowgayUser, HowgayGuild } = require('./Fun/howgay')
 const { OmikujiUser, OmikujiGuild } = require('./Fun/omikuji')
 const QuickMathDb = require('./Fun/quickmath')
+const RunningGame = require('./Fun/running-game')
 const Game2048Db = require('./Fun/game-2048')
 const Game2048Best = require('./Fun/game-2048-best')
 const UserCards = require('./Ranking/usercards')
@@ -42,7 +43,9 @@ const Steps = [
     { Key: 'v10-2026-12-exp-gift', Run: MigrateV10 },
     // (v11 = Functions/Fun/howgay-history.js, in the background)
     // /quick-math: the multiple choice scores made with v2.4.0, before the 2 leaderboards were split
-    { Key: 'v12-2026-12-quickmath-boards', Run: MigrateV12 }
+    { Key: 'v12-2026-12-quickmath-boards', Run: MigrateV12 },
+    // /quick-math: how many questions a level had in the game of each score (20 before v2.16.0, 10 since then)
+    { Key: 'v13-2027-01-quickmath-levels', Run: MigrateV13 }
 ]
 
 async function RunMigrations() {
@@ -370,6 +373,22 @@ const CHOICE_FROM = Date.parse('2026-12-31T00:52:30Z')
 async function MigrateV12() {
     const result = await QuickMathDb.collection.updateMany({ Mode: { $exists: false }, Date: { $gte: CHOICE_FROM } }, { $set: { Mode: 'choice' } })
     return { quickmathChoice: result.modifiedCount }
+}
+
+// v2.16.0 ran from this moment on (its announcement): a level has 10 questions since then, 20 before it. Levels and scores aren't touched, only
+// the new field is written: the newer ones first, so what is left over are the old ones, also when a try stopped halfway.
+// Also the copies of games Seia left in the middle: their result is given after this
+const SHORT_LEVELS_FROM = Date.parse('2027-01-01T04:51:00Z')
+async function MigrateV13() {
+    const Mark = async (Model, field, date, which = {}) => {
+        const Open = { ...which, [field]: { $exists: false } }
+        const short = await Model.collection.updateMany({ ...Open, [date]: { $gte: SHORT_LEVELS_FROM } }, { $set: { [field]: 10 } })
+        const long = await Model.collection.updateMany(Open, { $set: { [field]: 20 } })
+        return [short.modifiedCount, long.modifiedCount]
+    }
+    const [short, long] = await Mark(QuickMathDb, 'PerLevel', 'Date')
+    const copies = await Mark(RunningGame, 'Data.PerLevel', 'SavedAt', { Kind: 'solo' })
+    return { levelsOf10: short, levelsOf20: long, runningCopies: copies[0] + copies[1] }
 }
 
 // createIndexes only adds missing indexes, it never drops anything

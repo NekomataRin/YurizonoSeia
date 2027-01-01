@@ -10,7 +10,10 @@ const QuickMathDb = new Schema({
     Mode: String,
     // Its mods, 'find+hidden' (KeyOf in Assets/QuickMath/mods.js), missing / null = none. One best score per set of mods (v2.8.0)
     Mods: String,
+    // The level of that game, and how many questions a level had then (20 before v2.16.0): read it with LevelNow (Functions/Fun/quick-math.js),
+    // so changing the config never mixes old and new levels. Missing = not known, taken as it is
     Level: Number,
+    PerLevel: Number,
     // Without the multiplier of the mods
     Score: Number,
     // When the best score was made (ms)

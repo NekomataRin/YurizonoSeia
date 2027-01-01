@@ -6,6 +6,7 @@ const { SendPages } = require('../../Utils/pages')
 const { LeaderboardPages } = require('../../Functions/Fun/leaderboard')
 const QM = require('../../Assets/QuickMath/config')
 const { Mods, ModsOf, IsEasy, Points, Names, Times } = require('../../Assets/QuickMath/mods')
+const { LevelNow } = require('../../Functions/Fun/quick-math')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 
 // Which games count (v2.8.0, like /game-2048-top): every one with its multiplier, the ones without mods, or the ones that have a mod.
@@ -70,7 +71,7 @@ module.exports = {
         const Entries = [...First.values()].map(r => ({
             UserID: r.UserID,
             Value: r.points,
-            Line: `• **${vi ? 'Điểm' : 'Score'}:** \`${r.points}\`${(r.mods.length) ? ` • **${(r.mods.length > 1 && !vi) ? 'Mods' : 'Mod'}:** ${Names(r.mods, vi)} \`${Times(r.mods)}\`` : ''} • **Level:** \`${r.Level}\`${(r.Date) ? ` • <t:${Math.floor(r.Date / 1000)}:R>` : ''}`
+            Line: `• **${vi ? 'Điểm' : 'Score'}:** \`${r.points}\`${(r.mods.length) ? ` • **${(r.mods.length > 1 && !vi) ? 'Mods' : 'Mod'}:** ${Names(r.mods, vi)} \`${Times(r.mods)}\`` : ''} • **Level:** \`${LevelNow(r.Level, r.PerLevel)}\`${(r.Date) ? ` • <t:${Math.floor(r.Date / 1000)}:R>` : ''}`
         }))
 
         const Pages = LeaderboardPages(interaction, {

@@ -349,7 +349,7 @@ Then 1000 points on each of them: the harder it is the fewer answers that takes 
 Asian was far too much): 1500 on Asian, the same 125 more for every difficulty below it up to 2250 on Easy (linear), in right answers 17, 20, 26, 32,
 44, 65, 94. The 3 of one difficulty open one after the other (Steps; owner, v2.16.0). "Climb" = the
 difficulty goes up at level 4, 7, 10... of a game (Assets/QuickMath/config.js): Asian comes at level 10 from Lunatic, 13 from Hard (10 questions
-per level since v2.16.0; before: level 8 and 10 with 20. The levels of older games were left alone, whoever got there has the stamp)
+per level since v2.16.0; before: level 8 and 10 with 20. Saved levels of older games are read as today's: LevelNow)
 */
 const MathOn = (d, Icon, Stars, vi, en, Key = `math-${d}`, Goal = 60 * MultiList[Difficulties.indexOf(d)]) => {
     const key = d[0].toUpperCase() + d.slice(1)

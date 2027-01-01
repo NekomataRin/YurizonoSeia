@@ -11,7 +11,8 @@ const { OmikujiUser } = require('../../Database/Fun/omikuji')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 const Game2048Best = require('../../Database/Fun/game-2048-best')
 const { ModsOf, IsEasy: Easy2048 } = require('./Game-2048/2048-Mods')
-const { ModsOf: MathModsOf, IsEasy: EasyMath } = require('../../Assets/QuickMath/mods')
+const { ModsOf: MathModsOf, IsEasy: EasyMath, Points: MathPoints } = require('../../Assets/QuickMath/mods')
+const { LevelNow } = require('./quick-math')
 const { DbReady } = require('../../Database/connect')
 const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 const { SeiaEmbed } = require('../../Utils/embed')
@@ -74,7 +75,7 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         Need('howgay', () => HowgayUser.find({ UserID }).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
         Need('omikuji', () => OmikujiUser.findOne(Me).select('-_id Cards Counts').lean()),
         //Both leaderboards: what somebody reached with typed answers still counts
-        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Mods Score Level').lean()),
+        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Mods Score Level PerLevel').lean()),
         Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean()),
         (['uses', ...OfMari].some(g => groups.includes(g))) ? MariFeed(UserID) : null
     ])
@@ -102,10 +103,11 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
             Middle: Gay.some(d => (d.Average ?? []).some(v => v >= 50 && v < 51)),
             Special: Sum(Gay.flatMap(d => [d.SingleSpecial, d.AverageSpecial]))
         },
-        math: Best(Sums.map(d => [d.GameKey, d.Score])),
-        mathLevel: Best(Sums.map(d => [d.GameKey, d.Level])),
+        //Points with the multiplier of the mods, like everywhere they are shown (without it a shown 1,520 could miss a goal of 1,500)
+        math: Best(Sums.map(d => [d.GameKey, MathPoints(d.Score, MathModsOf(d.Mods) ?? [])])),
+        mathLevel: Best(Sums.map(d => [d.GameKey, LevelNow(d.Level, d.PerLevel)])),
         //The best game of every difficulty + set of mods, and the one that just ended (a higher level with fewer points is possible)
-        mathGames: [...Sums.map(d => ({ from: String(d.GameKey).toLowerCase(), mods: MathModsOf(d.Mods) ?? [], level: d.Level || 0 })), ...(Did.Math?.From) ? [{ from: Did.Math.From, mods: Did.Math.Mods, level: Did.Math.Level }] : []],
+        mathGames: [...Sums.map(d => ({ from: String(d.GameKey).toLowerCase(), mods: MathModsOf(d.Mods) ?? [], level: LevelNow(d.Level, d.PerLevel) })), ...(Did.Math?.From) ? [{ from: Did.Math.From, mods: Did.Math.Mods, level: Did.Math.Level }] : []],
         //The best game of every set of mods + the ones that just stopped (a bigger tile with fewer points is possible)
         games2048: [...(Games ?? []).map(d => ({ mode: d.mode, mods: ModsOf(d.mode), tile: d.tile || 0 })).filter(g => g.mods && !Easy2048(g.mods)), ...Did.Game2048]
     }

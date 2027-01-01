@@ -36,13 +36,13 @@ const FLIP_LAG_MS = 5000                        // Face Down: what slow edits co
 const QUICK_S = 2                               // for the stamp "In a Flash"
 
 // Best score of a user per server + starting difficulty. true = new best one. Safe to run twice with the same score.
-// Mode = its leaderboard (Database/Fun/quickmath.js), null = typed: only a game from before v2.4.0 that is settled late
-async function SaveBestScore({ GuildID, UserID, GameKey, Level, Score, Date, Mode = 'choice', Mods = null }) {
+// PerLevel = questions per level of that game (Database/Fun/quickmath.js). Mode = its leaderboard (Database/Fun/quickmath.js), null = typed: only a game from before v2.4.0 that is settled late
+async function SaveBestScore({ GuildID, UserID, GameKey, Level, PerLevel = null, Score, Date, Mode = 'choice', Mods = null }) {
     if (!(Score > 0)) return false
     const Filter = { GuildID, UserID, GameKey, Mode, Mods }
     const best = await QuickMathDb.findOne(Filter).lean()
     if (best && Score <= Number(best.Score)) return false
-    await QuickMathDb.updateOne(Filter, { $set: { Level, Score, Date } }, { upsert: true })
+    await QuickMathDb.updateOne(Filter, { $set: { Level, PerLevel, Score, Date } }, { upsert: true })
     return true
 }
 // easy = a mod that makes it easier: only their own best, such games aren't on the leaderboard
@@ -142,9 +142,9 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     //For the stamps of /stamp-book (Functions/Fun/stamp-book.js AfterCommand)
     const Did = { From: OriginalDiff, Mods: mods, Level: 0, Score: 0, Quick: 0, Left: Infinity }
     interaction.Did = { Math: Did }
-    const State = () => ({ Difficulty: OriginalDiff, Level: level, Question: count + 1, Score: score, Mods: KeyOf(mods) })
+    const State = () => ({ Difficulty: OriginalDiff, Level: level, PerLevel: QM.PerLevel, Question: count + 1, Score: score, Mods: KeyOf(mods) })
     const Copy = () => game.Save({ MessageID: message.id, Data: State() })
-    const Best = () => SaveBestScore({ GuildID: interaction.guild.id, UserID: user.id, GameKey: OfficialKey, Level: level, Score: score, Mods: KeyOf(mods), Date: endedAt ??= Clock.Now() })
+    const Best = () => SaveBestScore({ GuildID: interaction.guild.id, UserID: user.id, GameKey: OfficialKey, Level: level, PerLevel: QM.PerLevel, Score: score, Mods: KeyOf(mods), Date: endedAt ??= Clock.Now() })
     //The last card: on the message of the game, as a new message when that one is gone. -> how to change it later, null when nothing went through
     const Last = async (payload) => (await Show(payload).then(() => true, () => false)) ? Show
         : channel.send(payload).then(m => (p) => m.edit(p), () => null)
@@ -335,7 +335,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
                 correct++
                 const seconds = Math.max((end.at - start - end.lag) / 1000, 0), add = Number(AnswerPoints(OriginalDiff, correct, 1 - seconds * 1000 / full).toFixed(1))
                 score = Number((score + add).toFixed(1))
-                Did.Score = score
+                Did.Score = Worth(score)        // what they see
                 quick = (seconds <= QUICK_S) ? quick + 1 : 0
                 Did.Quick = Math.max(Did.Quick, quick)
                 Did.Left = Math.min(Did.Left, ms / 1000 - seconds)
@@ -376,8 +376,8 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
 // A game Seia couldn't finish (doc of Database/Fun/running-game.js): its best score, then the result on the message of the game (its buttons are
 // dead), else as a new one. channel = null: too old for a message. No MessageID = a typed game from before v2.4.0
 async function SettleSolo(interaction, doc, channel) {
-    const { Difficulty, Level, Score } = doc.Data
-    const NewBest = await SaveBestScore({ GuildID: doc.GuildID, UserID: doc.UserID, GameKey: Capital(Difficulty), Level, Score, Date: doc.SavedAt, Mode: (doc.MessageID) ? 'choice' : null, Mods: doc.Data.Mods ?? null })
+    const { Difficulty, Level, PerLevel, Score } = doc.Data
+    const NewBest = await SaveBestScore({ GuildID: doc.GuildID, UserID: doc.UserID, GameKey: Capital(Difficulty), Level, PerLevel, Score, Date: doc.SavedAt, Mode: (doc.MessageID) ? 'choice' : null, Mods: doc.Data.Mods ?? null })
     if (!channel) return
     const Result = V2({ embeds: [InterruptedEmbed(interaction, (doc.LangKey === 'vi'), { ...doc.Data, closed: true }, NewBest)], allowedMentions: { parse: [] } })
     if (doc.MessageID) {
