@@ -52,7 +52,7 @@ const Mods = {
         desc: 'One life, and none comes back.', descVi: 'Chỉ có 1 mạng, và không bao giờ hồi lại.'
     },
     //Easy = makes it easier (v2.14.0, owner: not only hard ones), Multi below 1 like osu!'s Easy and No Fail. A game with one of them never counts
-    //for the stamps (owner; Functions/Fun/stamp-book.js ProgressOf). The numbers are the owner's (v2.15.0), the same in
+    //for the stamps (owner; Functions/Fun/stamp-book.js ProgressOf) nor for the leaderboard (owner, v2.15.1). The numbers are the owner's (v2.15.0), the same in
     //Mari's /song-guess. Simulated, the same player gets 1.1 - 1.9, 2.5 - 3.8 and 1.5 - 3.3 times the raw score with the first 3
     less: {
         //Count = answers there are -> answers that stay: always an even number (owner)

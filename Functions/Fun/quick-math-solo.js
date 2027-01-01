@@ -6,7 +6,7 @@ const { NotYours, Answered, Put, TooLate, EditMessage } = require('../../Utils/b
 const Clock = require('../../Utils/clock')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
-const { Mods, KeyOf, ModsOf, Points, Names, Times, BlitzShare } = require('../../Assets/QuickMath/mods')
+const { Mods, IsEasy, KeyOf, ModsOf, Points, Names, Times, BlitzShare } = require('../../Assets/QuickMath/mods')
 const { SetTime, AnswerPoints } = require('./quick-math')
 const { NextEqt } = require('./quick-math-mods')
 const { Choices, RangeOf } = require('./quick-math-choices')
@@ -46,14 +46,16 @@ async function SaveBestScore({ GuildID, UserID, GameKey, Level, Score, Date, Mod
     await QuickMathDb.updateOne(Filter, { $set: { Level, Score, Date } }, { upsert: true })
     return true
 }
-const BestLine = (vi) => vi ? '\n> <a:LYG_Star:1084085189174632538> **Kỷ lục mới!** Xem bảng xếp hạng bằng `/quick-math-top`' : '\n> <a:LYG_Star:1084085189174632538> **New best score!** See the leaderboard with `/quick-math-top`'
+// easy = a mod that makes it easier: only their own best, such games aren't on the leaderboard
+const BestLine = (vi, easy) => (easy) ? (vi ? '\n> <a:LYG_Star:1084085189174632538> **Kỷ lục mới** của Sensei với bộ mod này!' : '\n> <a:LYG_Star:1084085189174632538> **Your new best** with these mods!')
+    : vi ? '\n> <a:LYG_Star:1084085189174632538> **Kỷ lục mới!** Xem bảng xếp hạng bằng `/quick-math-top`' : '\n> <a:LYG_Star:1084085189174632538> **New best score!** See the leaderboard with `/quick-math-top`'
 
 // A game that was cut short: closed = Seia was closed, else something broke
 function InterruptedEmbed(interaction, vi, { Difficulty, Level, Question, Score: raw, Mods: set, closed }, NewBest = false) {
     const Key = Capital(Difficulty), mods = ModsOf(set) ?? [], Score = Points(raw, mods), With = (mods.length) ? `\n**${(mods.length > 1 && !vi) ? 'Mods' : 'Mod'}** ${Names(mods, vi)} \`${Times(mods)}\`` : ''
     return GameEmbed(interaction, Difficulty, vi
-        ? `## Ván Bị Gián Đoạn!\n▸ ${interaction.user}\n**Độ Khó** \`${Key}\` | **Level** \`${Level}\` | **Câu** \`${Question}\` | **Điểm** \`${Score}\`${With}\n> ${(closed) ? 'Em bị tắt giữa ván mất rồi, em xin lỗi Sensei...' : 'Có trục trặc nên em không chơi tiếp được, em xin lỗi Sensei...'}\n> Điểm đến lúc đó vẫn được tính, và Sensei mở ván mới được ngay.${(NewBest) ? BestLine(vi) : ''}`
-        : `## Game Interrupted!\n▸ ${interaction.user}\n**Difficulty** \`${Key}\` | **Level** \`${Level}\` | **Question** \`${Question}\` | **Score** \`${Score}\`${With}\n> ${(closed) ? 'I was closed in the middle of the game, I\'m sorry, Sensei...' : 'Something broke and I couldn\'t go on, I\'m sorry, Sensei...'}\n> Your score so far still counts, and you can start a new game right away.${(NewBest) ? BestLine(vi) : ''}`)
+        ? `## Ván Bị Gián Đoạn!\n▸ ${interaction.user}\n**Độ Khó** \`${Key}\` | **Level** \`${Level}\` | **Câu** \`${Question}\` | **Điểm** \`${Score}\`${With}\n> ${(closed) ? 'Em bị tắt giữa ván mất rồi, em xin lỗi Sensei...' : 'Có trục trặc nên em không chơi tiếp được, em xin lỗi Sensei...'}\n> Điểm đến lúc đó vẫn được tính, và Sensei mở ván mới được ngay.${(NewBest) ? BestLine(vi, IsEasy(mods)) : ''}`
+        : `## Game Interrupted!\n▸ ${interaction.user}\n**Difficulty** \`${Key}\` | **Level** \`${Level}\` | **Question** \`${Question}\` | **Score** \`${Score}\`${With}\n> ${(closed) ? 'I was closed in the middle of the game, I\'m sorry, Sensei...' : 'Something broke and I couldn\'t go on, I\'m sorry, Sensei...'}\n> Your score so far still counts, and you can start a new game right away.${(NewBest) ? BestLine(vi, IsEasy(mods)) : ''}`)
 }
 
 // The choices in rows: 4 = 2 + 2, 6 = 3 + 3, 8 = 3 + 3 + 2. -> row -> their numbers
@@ -243,10 +245,10 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
         //The result first, the database after: the best score (/quick-math-top) and the cooldown
         const shown = await Last(Result())
         const [saved] = await Promise.all([
-            game.End(Finish(shown, (NewBest) => Result((NewBest) ? BestLine(vi) : ''))),
+            game.End(Finish(shown, (NewBest) => Result((NewBest) ? BestLine(vi, IsEasy(mods)) : ''))),
             SetCooldown(user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err))
         ])
-        if (saved?.value) await shown?.(Result(BestLine(vi))).catch(() => {})
+        if (saved?.value) await shown?.(Result(BestLine(vi, IsEasy(mods)))).catch(() => {})
         if (!saved && score > 0) await shown?.(Result(Line('\n> <:seiaehem:1244128370669650060> Em chưa lưu được điểm này, em sẽ tự thử lại sau nhé.', '\n> <:seiaehem:1244128370669650060> I couldn\'t save this score yet, I\'ll try again by myself.'))).catch(() => {})
     }
 

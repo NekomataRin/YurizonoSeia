@@ -11,7 +11,7 @@ const { NEVER, StartGame, Writer, Persist } = require('../running-games')
 const { Game2048Image } = require('../../Images/game-2048')
 const { GameEmbed, Num } = require('./2048-Setup')
 const { SaveBest, ResultOf, FilterOf, WriteSave, FinishSave } = require('./2048-Saves')
-const { ModsOf } = require('./2048-Mods')
+const { ModsOf, IsEasy } = require('./2048-Mods')
 const { Game2048 } = require('./Game-2048')
 
 /*
@@ -84,7 +84,7 @@ function EndText(vi, reason, { Game, kept, old, record }) {
         }[Game.lost] ?? ((reason === 'closed') ? Line(`Em bị tắt giữa chừng nên phải khép ván này lại. Sensei được ${Result}.`, `I'm being closed, so this game has to end here. You got ${Result}.`)
             : (reason === 'ended') ? Line(`Em khép ván này lại nha. Sensei được ${Result}.`, `This game ends here. You got ${Result}.`)
                 : Line(`Lâu quá Sensei không bấm gì nên em khép ván này lại. Sensei được ${Result}.`, `You were away for a while, so this game ends here. You got ${Result}.`)),
-        ...(record) ? [`<a:LYG_Star:1084085189174632538> **${Line('Kỷ lục mới!', 'New best score!')}** ${Line('Xem bảng xếp hạng bằng `/game-2048-top`', 'See the leaderboard with `/game-2048-top`')}`] : []
+        ...(record) ? [`<a:LYG_Star:1084085189174632538> **${Line('Kỷ lục mới!', 'New best score!')}** ${(IsEasy(Game.mods)) ? Line('Điểm cao nhất của Sensei với bộ mod này đó', 'Your highest one with these mods') : Line('Xem bảng xếp hạng bằng `/game-2048-top`', 'See the leaderboard with `/game-2048-top`')}`] : []
     ].join('\n')
     if (!kept) return Line('Sensei chưa đi nước nào nên em không lưu gì cả.', 'You didn\'t make a move, so I saved nothing.') + ((old) ? Line(' Ván đang lưu trước đó vẫn còn nguyên.', ' Your older saved game is still there.') : '')
     return [

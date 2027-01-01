@@ -195,7 +195,7 @@ async function RenderModSelect({ mods, best = 0, vi = false, Game = Game2048 }) 
     })
     if (Band) {
         const y = TOP + rows * row + HEAD, tw = Title(Band, M, y - 12)
-        P.text(ctx, vi ? 'không tính ấn' : 'don\'t count for stamps', M + tw + 24, y - 12, { size: 22, color: P.GREY })
+        P.text(ctx, vi ? 'không lên bảng xếp hạng, không tính ấn' : 'no leaderboard, no stamps', M + tw + 24, y - 12, { size: 22, color: P.GREY })
         Band.Mods.forEach((mod, c) => drawMod(ctx, Game, mod, M + c % 3 * (COL + GAP), y + Math.floor(c / 3) * row, row - 10, State(mod), vi))
     }
     P.text(ctx, `${Game.Title}  ·  Yurizono Seia`, W - M, H - 24, { size: 20, color: '#fb8bff', align: 'right' })
@@ -231,7 +231,7 @@ function Lines(ctx, text, size, w) {
 
 async function RenderModInfo({ vi = false, Game = Game2048 }) {
     const { canvas, ctx } = await P.NewPicture(P.SCREEN_W, P.SCREEN_H), GAP_X = 20, w = (RIGHT - MX - GAP_X) / 2
-    const top = ChartHead(ctx, Game, vi ? 'CÁC MOD' : 'THE MODS', [Game.Limit(vi) + (vi ? '. Mod dễ (hệ số dưới 1) thì ván đó không tính ấn' : '. A game with an easy mod (below x1) doesn\'t count for stamps')])
+    const top = ChartHead(ctx, Game, vi ? 'CÁC MOD' : 'THE MODS', [Game.Limit(vi) + (vi ? '. Ván có mod dễ (hệ số dưới 1) không lên bảng xếp hạng, không tính ấn' : '. Games with an easy mod (below x1): no leaderboard, no stamps')])
     //2 columns, a kind stays together: the next one goes where there's less
     const columns = [[], []]
     for (const kind of Game.Kinds) (columns[0].length <= columns[1].length ? columns[0] : columns[1]).push(...kind.Mods.map(mod => ({ mod, Color: kind.Color })))

@@ -5,14 +5,15 @@ const { OnCooldown } = require('../../Utils/cooldown')
 const { SendPages } = require('../../Utils/pages')
 const { LeaderboardPages } = require('../../Functions/Fun/leaderboard')
 const QM = require('../../Assets/QuickMath/config')
-const { Mods, ModsOf, Points, Names, Times } = require('../../Assets/QuickMath/mods')
+const { Mods, ModsOf, IsEasy, Points, Names, Times } = require('../../Assets/QuickMath/mods')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 
-// Which games count (v2.8.0, like /game-2048-top): every one with its multiplier, the ones without mods, or the ones that have a mod
+// Which games count (v2.8.0, like /game-2048-top): every one with its multiplier, the ones without mods, or the ones that have a mod.
+// A game with a mod that makes it easier is on none of them (owner, v2.15.1)
 const Sets = {
     all: { name: 'All', nameVi: 'Mọi mod', Test: () => true },
     none: { name: 'No mod', nameVi: 'Không mod', Test: mods => !mods.length },
-    ...Object.fromEntries(Object.entries(Mods).map(([key, m]) => [key, { name: m.name, nameVi: m.nameVi, Test: mods => mods.includes(key) }]))
+    ...Object.fromEntries(Object.entries(Mods).filter(([, m]) => !m.Easy).map(([key, m]) => [key, { name: m.name, nameVi: m.nameVi, Test: mods => mods.includes(key) }]))
 }
 
 module.exports = {
@@ -63,7 +64,7 @@ module.exports = {
         //old records without one count as earlier), like the EXP ranking
         //One game per person: the best one of this board, with the multiplier of its mods
         const Records = (await QuickMathDb.find({ GuildID: interaction.guild.id, GameKey, Mode: (typed) ? null : 'choice', Score: { $gt: 0 } }).sort({ Date: 1, _id: 1 }).lean())
-            .map(r => ({ ...r, mods: ModsOf(r.Mods) })).filter(r => r.mods && Set.Test(r.mods)).map(r => ({ ...r, points: Points(r.Score, r.mods) })).sort((a, b) => b.points - a.points)
+            .map(r => ({ ...r, mods: ModsOf(r.Mods) })).filter(r => r.mods && !IsEasy(r.mods) && Set.Test(r.mods)).map(r => ({ ...r, points: Points(r.Score, r.mods) })).sort((a, b) => b.points - a.points)
         const First = new Map()
         for (const r of Records) if (!First.has(r.UserID)) First.set(r.UserID, r)
         const Entries = [...First.values()].map(r => ({

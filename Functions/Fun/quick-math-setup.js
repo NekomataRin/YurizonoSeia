@@ -80,7 +80,7 @@ function SetupCard(interaction, vi, multi, pick, { Best = {}, Picture = null } =
             `▸ **${(pick.mods.length > 1 && !vi) ? 'Mods' : 'Mod'}:** ${Names(pick.mods, vi)}${(pick.mods.length) ? ` • ${vi ? 'hệ số điểm' : 'score'} **${Times(pick.mods)}**` : ''}${(pick.difficulty) ? ` • ${vi ? 'kỷ lục' : 'best'} \`${(best) ? Points(best, pick.mods) : '--'}\`` : ''}`,
             ...pick.out.map(m => `<:SeiaMuted:1244890584276008970> ${vi ? `**${Mods[m].nameVi}** không ghép được với mod vừa chọn nên em bỏ ra rồi nhé.` : `**${Mods[m].name}** doesn't fit with the mod you just picked, so I took it out.`}`),
             ...pick.mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`),
-            ...(IsEasy(pick.mods)) ? [vi ? '-# Có mod giảm độ khó nên ván này không tính vào ấn của `/stamp-book`.' : '-# With a mod that makes it easier, this game doesn\'t count for the stamps of `/stamp-book`.'] : []
+            ...(IsEasy(pick.mods)) ? [vi ? '-# Có mod giảm độ khó nên ván này không lên bảng xếp hạng và không tính vào ấn.' : '-# With a mod that makes it easier, this game counts neither for the leaderboard nor for the stamps.'] : []
         )
     }
     return V2({ embeds: [GameEmbed(interaction, pick.difficulty, text.join('\n'))], components: SetupRows(vi, multi, pick), ...(multi) ? {} : { files: (Picture) ? [Picture[0]] : [], attachments: [], ...(Picture) ? { stacked: [Picture[1]] } : {} } })

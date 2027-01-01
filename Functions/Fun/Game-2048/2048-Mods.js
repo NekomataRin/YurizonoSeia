@@ -5,7 +5,7 @@ Mods of /game-2048 (v2.3.0, owner's idea: like osu!, a game is played with 0 - 4
   A game's multiplier = the product of its mods, rounded to 2 decimals. Saved scores are raw, the multiplier is only applied when shown
 - info: the same as desc in one short sentence, for the picture of /minigames
 - Easy: makes the game easier (v2.14.0, owner: not only hard ones), Multi below 1 like osu!'s Easy and No Fail. A game with one of them never counts for
-  the stamps (owner; Functions/Fun/stamp-book.js ProgressOf)
+  the stamps (owner; Functions/Fun/stamp-book.js ProgressOf) nor for the leaderboard (owner, v2.15.1)
 - Board: it changes what happens on the board (at most 2 of them, see Fits)
 - Timed: real time, so the game can't be saved. Bomb: only one kind of bomb per game
 The multipliers and the pairs that don't fit come from thousands of simulated games: how many reach tile 1024

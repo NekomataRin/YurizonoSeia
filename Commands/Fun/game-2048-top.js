@@ -4,18 +4,19 @@ const { GetLanguage } = require('../../Utils/language')
 const { OnCooldown } = require('../../Utils/cooldown')
 const { SendPages } = require('../../Utils/pages')
 const { LeaderboardPages } = require('../../Functions/Fun/leaderboard')
-const { Mods, ModsOf, Points, Names, Times } = require('../../Functions/Fun/Game-2048/2048-Mods')
+const { Mods, ModsOf, IsEasy, Points, Names, Times } = require('../../Functions/Fun/Game-2048/2048-Mods')
 const EmojisGame_2048 = require('../../Assets/Game-2048/game-emojis')
 const Game2048Best = require('../../Database/Fun/game-2048-best')
 
 /*
 Boards of /game-2048 (v2.3.0): everybody's best game, by points = raw score x the multiplier of its mods.
-all = whatever the mods, default = without mods, a mod = every game that has it, anomaly = Hidden + Swap
+all = whatever the mods, default = without mods, a mod = every game that has it, anomaly = Hidden + Swap.
+A game with a mod that makes it easier is on none of them (owner, v2.15.1)
 */
 const Boards = {
     all: { name: 'All', nameVi: 'Mọi mod', Test: () => true },
     default: { name: 'No mod', nameVi: 'Không mod', Test: mods => !mods.length },
-    ...Object.fromEntries(Object.entries(Mods).map(([key, m]) => [key, { name: m.name, nameVi: m.nameVi, Test: mods => mods.includes(key) }])),
+    ...Object.fromEntries(Object.entries(Mods).filter(([, m]) => !m.Easy).map(([key, m]) => [key, { name: m.name, nameVi: m.nameVi, Test: mods => mods.includes(key) }])),
     anomaly: { name: 'Hidden + Swap', nameVi: 'Bàn cờ ẩn + Đổi chỗ', Test: mods => ['hidden', 'swap'].every(m => mods.includes(m)) }
 }
 const Num = (n) => Math.round(n || 0).toLocaleString('en-US')
@@ -43,7 +44,7 @@ module.exports = {
 
         //The best game of each player on this board. Same points = whoever got them first
         const Games = (await Game2048Best.find({ guildID: interaction.guild.id, score: { $gt: 0 } }).lean())
-            .map(r => ({ ...r, mods: ModsOf(r.mode) })).filter(r => r.mods && Board.Test(r.mods)).map(r => ({ ...r, points: Points(r.score, r.mods) }))
+            .map(r => ({ ...r, mods: ModsOf(r.mode) })).filter(r => r.mods && !IsEasy(r.mods) && Board.Test(r.mods)).map(r => ({ ...r, points: Points(r.score, r.mods) }))
             .sort((a, b) => b.points - a.points || (a.date || 0) - (b.date || 0))
         const First = new Map()
         for (const game of Games) if (!First.has(game.userID)) First.set(game.userID, game)
