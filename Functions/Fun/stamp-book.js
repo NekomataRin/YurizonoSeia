@@ -10,8 +10,8 @@ const { HowgayUser } = require('../../Database/Fun/howgay')
 const { OmikujiUser } = require('../../Database/Fun/omikuji')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 const Game2048Best = require('../../Database/Fun/game-2048-best')
-const { ModsOf } = require('./Game-2048/2048-Mods')
-const { ModsOf: MathModsOf } = require('../../Assets/QuickMath/mods')
+const { ModsOf, IsEasy: Easy2048 } = require('./Game-2048/2048-Mods')
+const { ModsOf: MathModsOf, IsEasy: EasyMath } = require('../../Assets/QuickMath/mods')
 const { DbReady } = require('../../Database/connect')
 const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 const { SeiaEmbed } = require('../../Utils/embed')
@@ -78,6 +78,9 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean()),
         (['uses', ...OfMari].some(g => groups.includes(g))) ? MariFeed(UserID) : null
     ])
+    //A game with a mod that makes it easier counts for no stamp at all (owner, v2.14.0): not the best ones, not the one that just ended
+    Did = { ...Did, Math: (EasyMath(Did.Math?.Mods ?? [])) ? undefined : Did.Math, Game2048: (Did.Game2048 ?? []).filter(g => !Easy2048(g.mods)) }
+    const Sums = (Scores ?? []).filter(d => !EasyMath(MathModsOf(d.Mods) ?? []))
     const Gay = Checks ?? [], Averages = Sum(Gay.map(d => d.AverageCounts))
     return {
         owned: Book?.Stamps ?? {},
@@ -99,12 +102,12 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
             Middle: Gay.some(d => (d.Average ?? []).some(v => v >= 50 && v < 51)),
             Special: Sum(Gay.flatMap(d => [d.SingleSpecial, d.AverageSpecial]))
         },
-        math: Best((Scores ?? []).map(d => [d.GameKey, d.Score])),
-        mathLevel: Best((Scores ?? []).map(d => [d.GameKey, d.Level])),
+        math: Best(Sums.map(d => [d.GameKey, d.Score])),
+        mathLevel: Best(Sums.map(d => [d.GameKey, d.Level])),
         //The best game of every difficulty + set of mods, and the one that just ended (a higher level with fewer points is possible)
-        mathGames: [...(Scores ?? []).map(d => ({ from: String(d.GameKey).toLowerCase(), mods: MathModsOf(d.Mods) ?? [], level: d.Level || 0 })), ...(Did.Math?.From) ? [{ from: Did.Math.From, mods: Did.Math.Mods, level: Did.Math.Level }] : []],
+        mathGames: [...Sums.map(d => ({ from: String(d.GameKey).toLowerCase(), mods: MathModsOf(d.Mods) ?? [], level: d.Level || 0 })), ...(Did.Math?.From) ? [{ from: Did.Math.From, mods: Did.Math.Mods, level: Did.Math.Level }] : []],
         //The best game of every set of mods + the ones that just stopped (a bigger tile with fewer points is possible)
-        games2048: [...(Games ?? []).map(d => ({ mode: d.mode, mods: ModsOf(d.mode), tile: d.tile || 0 })).filter(g => g.mods), ...(Did.Game2048 ?? [])]
+        games2048: [...(Games ?? []).map(d => ({ mode: d.mode, mods: ModsOf(d.mode), tile: d.tile || 0 })).filter(g => g.mods && !Easy2048(g.mods)), ...Did.Game2048]
     }
 }
 

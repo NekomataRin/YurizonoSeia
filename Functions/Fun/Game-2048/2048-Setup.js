@@ -4,7 +4,7 @@ const { SeiaEmbed } = require('../../../Utils/embed')
 const { NotYours, Answered, Put, TooLate, EditMessage } = require('../../../Utils/buttons')
 const { V2 } = require('../../../Utils/container')
 const Log = require('../../../Utils/logger')
-const { Mods, Order, MAX_BLITZ, Sort, KeyOf, Refuse, Points, IsTimed, Names, Times } = require('./2048-Mods')
+const { Mods, Order, MAX_BLITZ, Sort, KeyOf, Refuse, Points, IsTimed, IsEasy, Names, Times } = require('./2048-Mods')
 const { MAX_SAVES } = require('./2048-Saves')
 const { Game2048Image } = require('../../Images/game-2048')
 const { ModSelectImage } = require('../../Images/mods-2048')
@@ -28,6 +28,7 @@ const Title = (mods, vi) => `${Names(mods, vi)}${(mods.length) ? ` (${Times(mods
 // "Đổi chỗ không đi cùng Đá tảng được"
 function WhyNot(mod, why, vi) {
     const Name = (m) => `**${(vi) ? Mods[m].nameVi : Mods[m].name}**`, me = Name(mod)
+    if (why.pair && why.pair.some(m => Mods[m].Easy)) return vi ? `${me} không đi cùng ${Name(why.pair.find(m => m !== mod))} được` : `${me} doesn't fit with ${Name(why.pair.find(m => m !== mod))}`
     if (why.pair) return vi ? `${me} không đi cùng ${Name(why.pair.find(m => m !== mod))} được, ghép lại thì gần như không ai ra nổi ô 1024` : `${me} doesn't fit with ${Name(why.pair.find(m => m !== mod))}: hardly anybody would reach tile 1024`
     if (why.bombs) return vi ? `${me}: mỗi ván chỉ có một loại bom thôi` : `${me}: only one kind of bomb per game`
     if (why.boards) return vi ? `${me}: chỉ ghép được 2 mod đổi luật bàn cờ (Băng giá, Trọng lực, Song sinh, Đổi chỗ, Đá tảng)` : `${me}: only 2 of the mods that change the board fit together (Frozen, Gravity, Twins, Swap, Stone)`
@@ -90,11 +91,12 @@ function ModsCard(vi, { Saves, Best }, { mods, refused, sure, cards }, user) {
             `▸ **${vi ? 'Ván mới' : 'New game'}:** ${Names(mods, vi)} • ${vi ? 'hệ số điểm' : 'score'} **${Times(mods)}** • ${vi ? 'kỷ lục' : 'best'} \`${(Best[key]) ? Num(Points(Best[key], mods)) : '--'}\``,
             ...mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`),
             ...refused.map(([mod, why]) => `<:SeiaMuted:1244890584276008970> ${WhyNot(mod, why, vi)}.`),
+            ...(IsEasy(mods)) ? [vi ? '-# Có mod giảm độ khó nên ván này không tính vào ấn của `/stamp-book`.' : '-# With a mod that makes it easier, this game doesn\'t count for the stamps of `/stamp-book`.'] : [],
             ...(mods.includes('hidden') && mods.includes('swap')) ? [vi ? '-# Lúc bàn cờ ẩn, 2 ô đổi chỗ chỉ hiện viền đứt ở vị trí của chúng, không hiện số.' : '-# While the board is hidden, 2 swapped tiles only show where they are (dashed), not their numbers.'] : [],
             ...(IsTimed(mods)) ? [vi ? '-# Ván này chạy theo giờ thật nên không lưu lại được. Lúc em vẽ bàn cờ thì đồng hồ dừng.' : '-# This game runs on real time, so it can\'t be saved. The clock stops while I draw the board.'] : [],
             ...(Same) ? [`<a:LYG_Warning:900776122726367342> ${vi ? `Sensei đang có ván lưu đúng bộ mod này: ${SaveLine(Same, vi)}. Mở ván mới là bỏ ván đó, các ván khác vẫn còn.` : `You have a saved game with exactly these mods: ${SaveLine(Same, vi)}. A new one takes its place, the others stay.`}`] : [],
             ...(full) ? [`<a:LYG_Warning:900776122726367342> ${vi ? `Sensei đang lưu đủ ${MAX_SAVES} ván rồi. Quay lại kết thúc bớt một ván, hoặc chọn bộ mod đã có ván lưu nhé.` : `You already have ${MAX_SAVES} saved games. Go back and end one of them, or pick mods you have a saved game with.`}`] : [],
-            vi ? '-# Ô mới có góc trắng, ô vừa gộp có viền trắng, 2 ô vừa đổi chỗ có viền đứt. Undo được 1 lần sau mỗi nước.' : '-# New tile = white corners, merged = white frame, 2 swapped tiles = dashed frame. One undo after each move.'
+            vi ? `-# Ô mới có góc trắng, ô vừa gộp có viền trắng, 2 ô vừa đổi chỗ có viền đứt. Undo được ${(mods.includes('rewind')) ? `tới ${Mods.rewind.Steps} nước liền` : '1 lần sau mỗi nước'}.` : '-# New tile = white corners, merged = white frame, 2 swapped tiles = dashed frame.'
         ].join('\n'),
         rows: [
             new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`2048:pick:${cards}`)

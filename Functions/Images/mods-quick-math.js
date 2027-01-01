@@ -6,7 +6,8 @@ const { Mods, Order, MAX, Fits, Times } = require('../../Assets/QuickMath/mods')
 const Kinds = [
     { vi: 'Phép tính', en: 'Equation', Color: '#2f9dff', Mods: ['find', 'chain', 'hidden'] },
     { vi: 'Đáp án', en: 'Answers', Color: '#8b63ff', Mods: ['close', 'down', 'fade'] },
-    { vi: 'Sinh tồn', en: 'Survival', Color: '#ff4f8b', Mods: ['blitz', 'sudden'] }
+    { vi: 'Sinh tồn', en: 'Survival', Color: '#ff4f8b', Mods: ['blitz', 'sudden'] },
+    { vi: 'Dễ hơn', en: 'Easier', Color: '#35d07f', Mods: ['less', 'slow', 'lives'], Band: true }
 ]
 // A mod without a kind goes to the first one
 for (const m of Order) if (!Kinds.some(k => k.Mods.includes(m))) Kinds[0].Mods.push(m)

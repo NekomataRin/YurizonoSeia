@@ -52,7 +52,7 @@ only the number of the cell (1 - 16, from the top left), never its value (owner'
 function LiveLines(view, vi, from) {
     const Line = (v, e) => (vi) ? v : e, At = (ms) => `<t:${Math.round((from + ms) / 1000)}:R>`
     const Cell = (at) => Line(`**ô ${at}** (hàng ${Math.ceil(at / 4)}, cột ${(at - 1) % 4 + 1})`, `**cell ${at}** (row ${Math.ceil(at / 4)}, column ${(at - 1) % 4 + 1})`)
-    const { clock, fuse, bombs, ice, bonus, defused, mixed, limit } = view, lines = [], unseen = bombs.filter(b => !b.shown)
+    const { clock, fuse, bombs, ice, bonus, defused, mixed, limit, saved, swept, rescues } = view, lines = [], unseen = bombs.filter(b => !b.shown)
     if (clock !== null) lines.push(`<a:LYG_Clock:1084322030331105370> **${Line('Hết giờ', 'Time is up')}** ${At(clock)}${(bonus) ? ` • **+${bonus}s**` : ''}`)
     if (limit) {
         const { goal, left, raised } = limit, Moves = Line(`**${left} nước**`, `**${left}** move${(left === 1) ? '' : 's'}`)
@@ -60,6 +60,8 @@ function LiveLines(view, vi, from) {
             : (left <= 10) ? `<:momoishock:1230898036205682778> **${Line('Sắp hết lượt!', 'Almost out of moves!')}** ${Line(`Chỉ còn ${Moves} để ra **ô ${goal}**`, `${Moves} left for **tile ${goal}**`)}`
                 : `<:SeiaPeek:1244890461592621147> ${Line(`Còn ${Moves} để ra **ô ${goal}**`, `${Moves} left for **tile ${goal}**`)}`)
     }
+    if (saved) lines.push(`<a:LYG_Star:1084085189174632538> **${Line('Cứu nguy!', 'Second wind!')}** ${(saved === 'bomb') ? Line('Em ném quả bom đi kịp rồi', 'I threw the bomb away just in time') : Line('Em dọn mấy ô nhỏ nhất đi rồi', 'I cleared the smallest tiles away')}, ${(rescues) ? Line(`còn **${rescues}** lần nữa`, `**${rescues}** more to go`) : Line('hết lượt cứu rồi đó', 'that was the last one')}`)
+    if (swept) lines.push(`<:SeiaPeek:1244890461592621147> ${Line('Chổi vừa quét mất một ô nhỏ', 'The broom swept a small tile away')}`)
     if (mixed) lines.push(`<:momoishock:1230898036205682778> **${Line('Mấy nút mũi tên vừa đổi chỗ!', 'The arrow buttons just traded places!')}** ${Line('Nhìn kỹ rồi hãy bấm nha.', 'Look before you press.')}`)
     if (unseen.length) lines.push(`<:momoishock:1230898036205682778> ${unseen.map(b => `${Line('Bom ở', 'Bomb in')} ${Cell(b.at)}${(fuse === null) ? Line(`, còn **${b.left} nước**`, `, **${b.left}** move${(b.left === 1) ? '' : 's'} left`) : ''}`).join(' | ')}`)
     //A bomb is gone with its tile: without this line it seemed to vanish by itself (bug report, v2.6.0)

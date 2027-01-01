@@ -15,7 +15,7 @@ const { NEVER, StartGame, SendLate } = require('./running-games')
 const Log = require('../../Utils/logger')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 
-const { Difficulties, Timer } = QM
+const { Difficulties } = QM
 
 /*
 /quick-math mode:Single Player (v2.4.0: the answer is picked with a button, one of them is right; only the multiplayer is typed): question after
@@ -33,7 +33,7 @@ const RIGHT_MS = 1000, WRONG_MS = 2500          // how long the answer of a ques
 const TEXT_MS = 3000                            // "difficulty up"
 const LATE_MS = 1500                            // a press made in time can arrive a bit later
 const READ_MS = 250                             // faster than this after a question came up: a double click on the one before
-const FLIP_LAG_MS = 5000                        // Face Down: a slow edit is made up for, up to this
+const FLIP_LAG_MS = 5000                        // Face Down: what slow edits cost is made up for, up to this per question
 const QUICK_S = 2                               // for the stamp "In a Flash"
 
 // Best score of a user per server + starting difficulty. true = new best one. Safe to run twice with the same score.
@@ -56,35 +56,44 @@ function InterruptedEmbed(interaction, vi, { Difficulty, Level, Question, Score:
         : `## Game Interrupted!\n▸ ${interaction.user}\n**Difficulty** \`${Key}\` | **Level** \`${Level}\` | **Question** \`${Question}\` | **Score** \`${Score}\`${With}\n> ${(closed) ? 'I was closed in the middle of the game, I\'m sorry, Sensei...' : 'Something broke and I couldn\'t go on, I\'m sorry, Sensei...'}\n> Your score so far still counts, and you can start a new game right away.${(NewBest) ? BestLine(vi) : ''}`)
 }
 
+// The choices in rows: 4 = 2 + 2, 6 = 3 + 3, 8 = 3 + 3 + 2. -> row -> their numbers
+function RowsOf(n) {
+    const all = [...Array(n).keys()], rows = []
+    for (let left = Math.ceil(n / 3); left > 0; left--) rows.push(all.splice(0, Math.ceil(all.length / left)))
+    return rows
+}
+const RowOf = (card, n) => RowsOf(n).findIndex(row => row.includes(card))
+
 // The choices in rows of 3 at most (4 long numbers don't fit next to each other on a phone). no = number of the question (a press on an older one doesn't count), shown = the answer is told: the right one is
-// green, the one that was picked by mistake red. Then [Stop], asked = pressed once. down = face down (mod), with a button that turns them over; faded = hidden, but
-// they still work (mod Memory)
-function ChoiceRows(vi, no, { list, right }, { shown = false, picked = null, asked = false, down = false, faded = false } = {}) {
-    const Choice = (text, i) => new ButtonBuilder().setCustomId(`qm:${no}:${i}`).setLabel((down || (faded && !shown)) ? '?' : text).setDisabled(shown || down)
-        .setStyle((down) ? ButtonStyle.Secondary : (!shown) ? ButtonStyle.Primary : (i === right) ? ButtonStyle.Success : (i === picked) ? ButtonStyle.Danger : ButtonStyle.Secondary)
-    const all = list.map(Choice), rows = []
-    for (let left = Math.ceil(all.length / 3); left > 0; left--) rows.push(new ActionRowBuilder().addComponents(all.splice(0, Math.ceil(all.length / left))))
+// green, the one that was picked by mistake red. Then [Stop], asked = pressed once. row = the row that is open (mod Face Down), null = none: pressing
+// a card that is face down (`:flip`) opens its row, an open one is picked, so the ID says what the player saw. Undefined = without that mod. faded = hidden, but they still work (mod Memory)
+function ChoiceRows(vi, no, { list, right }, { shown = false, picked = null, asked = false, row, faded = false } = {}) {
+    const Down = (i) => !shown && row !== undefined && RowOf(i, list.length) !== row
+    const Choice = (text, i) => new ButtonBuilder().setCustomId(`qm:${no}:${i}${(Down(i)) ? ':flip' : ''}`).setLabel((Down(i) || (faded && !shown)) ? '?' : text).setDisabled(shown)
+        .setStyle((Down(i)) ? ButtonStyle.Secondary : (!shown) ? ButtonStyle.Primary : (i === right) ? ButtonStyle.Success : (i === picked) ? ButtonStyle.Danger : ButtonStyle.Secondary)
     return [
-        ...rows,
+        ...RowsOf(list.length).map(cards => new ActionRowBuilder().addComponents(cards.map(i => Choice(list[i], i)))),
         new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`qm:${no}:stop`).setEmoji('911168125289005166').setDisabled(shown)
             .setStyle((asked) ? ButtonStyle.Danger : ButtonStyle.Secondary)
-            .setLabel((asked) ? (vi ? '| Bấm lần nữa để dừng' : '| Press again to stop') : (vi ? '| Dừng ván' : '| Stop the game')),
-            ...(down) ? [new ButtonBuilder().setCustomId(`qm:${no}:flip`).setEmoji('1244890461592621147').setLabel(vi ? '| Lật đáp án' : '| Turn over').setStyle(ButtonStyle.Success)] : [])
+            .setLabel((asked) ? (vi ? '| Bấm lần nữa để dừng' : '| Press again to stop') : (vi ? '| Dừng ván' : '| Stop the game')))
     ]
 }
 
 async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     const vi = (LangKey === 'vi'), Line = (v, e) => (vi) ? v : e, { user, channel } = interaction, OfficialKey = Capital(OriginalDiff)
     let Difficulty = OriginalDiff, level = 0, count = 0, score = 0, correct = 0, asked = 0, NextUp = 4, quick = 0
-    const Has = (mod) => mods.includes(mod), MaxLives = (Has('sudden')) ? 1 : QM.Lives, Worth = (points) => Points(points, mods)
+    const Has = (mod) => mods.includes(mod), MaxLives = (Has('sudden')) ? 1 : (Has('lives')) ? Mods.lives.Lives : QM.Lives, Worth = (points) => Points(points, mods)
+    const CountOf = (d) => { const n = QM.Choices[Difficulties.indexOf(d)]; return (Has('less')) ? Mods.less.Count[n] ?? n : n }
+    //Time of a question. Face Down: some more for every row there is to open
+    const SecondsOf = (d, l) => SetTime(d, l) * ((Has('slow')) ? Mods.slow.Factor : 1) + ((Has('down')) ? Mods.down.More * RowsOf(CountOf(d)).length : 0)
     //clock = ms left (Blitz), ans = the last answer (Linked List)
-    let lives = MaxLives, clock = (Has('blitz')) ? Mods.blitz.Start * SetTime(OriginalDiff, 1) * 1000 : null, ans = null
+    let lives = MaxLives, clock = (Has('blitz')) ? Mods.blitz.Start * SecondsOf(OriginalDiff, 1) * 1000 : null, ans = null
     const Seconds = (ms) => (Math.max(ms, 0) / 1000).toFixed(1), WithMods = (mods.length) ? [`**${(mods.length > 1 && !vi) ? 'Mods' : 'Mod'}** ${Names(mods, vi)} \`${Times(mods)}\``] : []
 
     const Card = (desc, { rows = [], of = Difficulty } = {}) => V2({ embeds: [GameEmbed(interaction, of, desc)], components: rows, files: [], attachments: [], allowedMentions: { parse: [] } })
-    const TimeOf = () => SetTime(Difficulty, level)
+    const TimeOf = () => SecondsOf(Difficulty, level)
     const Wait = (s) => (clock !== null) ? `\`${Seconds(clock)}\` ${Line('giây cho cả ván', 'seconds for the whole game')}` : `\`${s}\` ${Line('giây mỗi câu', 'seconds per question')}`
-    const Pickable = (d) => `\`${QM.Choices[Difficulties.indexOf(d)]}\` ${Line('đáp án', 'choices')}`
+    const Pickable = (d) => `\`${CountOf(d)}\` ${Line('đáp án', 'choices')}`
     const Info = (more = '') => [
         `**${Line('Độ Khó', 'Difficulty')}** \`${Capital(Difficulty)}\` | **Level** \`${level}\` | **${Line('Câu', 'Question')}** \`${count + 1}\``,
         `**${Line('Điểm', 'Score')}** \`${Worth(score)}\`${more} | **${Line('Mạng', 'Lives')}** \`${lives}/${MaxLives}\``,
@@ -94,8 +103,8 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     //The setup card (Components V2) becomes the start of the game, and stays its only message
     const ModLines = mods.map(m => `\n▸ **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`).join('')
     const message = await interaction.editReply(Card(Line(
-        `**Độ khó** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(Timer[Difficulties.indexOf(OriginalDiff)])}\nChúc Sensei may mắn nhé!\n> 1. Chỉ có **một đáp án đúng**, Sensei bấm nút để chọn.\n> 2. Chọn sai hoặc hết giờ thì mất 1 mạng, ${(MaxLives > 1) ? `hết \`${MaxLives}\` mạng là xong ván. Qua mỗi level (\`${LEVEL_UP}\` câu) được hồi 1 mạng.` : 'mà ván này chỉ có đúng 1 mạng thôi.'}\n> 3. Trả lời càng nhanh càng nhiều điểm. Làm ơn **đừng** dùng máy tính, bot hay A.I nha.${ModLines}`,
-        `**Difficulty** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(Timer[Difficulties.indexOf(OriginalDiff)])}\nGood luck, Sensei!\n> 1. Only **one answer is right**, press its button.\n> 2. A wrong answer or none in time costs a life, ${(MaxLives > 1) ? `the game is over after \`${MaxLives}\`. Each level (\`${LEVEL_UP}\` questions) gives one back.` : 'and you only have one in this game.'}\n> 3. The faster, the more points. Please **don't** use calculators, bots or A.I.${ModLines}`)))
+        `**Độ khó** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(SecondsOf(OriginalDiff, 1))}\nChúc Sensei may mắn nhé!\n> 1. Chỉ có **một đáp án đúng**, Sensei bấm nút để chọn.\n> 2. Chọn sai hoặc hết giờ thì mất 1 mạng, ${(MaxLives > 1) ? `hết \`${MaxLives}\` mạng là xong ván. Qua mỗi level (\`${LEVEL_UP}\` câu) được hồi 1 mạng.` : 'mà ván này chỉ có đúng 1 mạng thôi.'}\n> 3. Trả lời càng nhanh càng nhiều điểm. Làm ơn **đừng** dùng máy tính, bot hay A.I nha.${ModLines}`,
+        `**Difficulty** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(SecondsOf(OriginalDiff, 1))}\nGood luck, Sensei!\n> 1. Only **one answer is right**, press its button.\n> 2. A wrong answer or none in time costs a life, ${(MaxLives > 1) ? `the game is over after \`${MaxLives}\`. Each level (\`${LEVEL_UP}\` questions) gives one back.` : 'and you only have one in this game.'}\n> 3. The faster, the more points. Please **don't** use calculators, bots or A.I.${ModLines}`)))
     const Edit = EditMessage(interaction, message), started = Clock.Now()
 
     /*
@@ -162,52 +171,62 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     }
     const game = StartGame(interaction.id, { Kind: 'solo', GuildID: interaction.guild.id, ChannelID: channel.id, UserID: user.id, LangKey }, () => Interrupted(true))
 
-    //Waits for the answer of question `no`, shown at `start`. -> { pick, at } | { stop } | null (time is up, or the game can't go on).
-    //Flip (Face Down) = turns the answers over -> when they were shown, then there are a few seconds left: pick = null when they pass.
-    //lag = how long Discord took to show them: not their fault, the question ends that much later and it isn't thinking time (FLIP_LAG_MS at most)
-    const Answer = (no, start, ms, AskStop, Flip) => new Promise(resolve => {
-        //closed = still face down: nothing can be picked
-        let sure = false, flipped = false, closed = !!Flip, end = start + ms, last = end, lag = 0, timer = null, hurry = null, done = false
+    /*
+    Waits for the answer of question `no`, shown at `start`. -> { pick, at, lag } | { stop, lag } | null (time is up, or the game can't go on).
+    Cards (Face Down) = { Row(card), Flip(row) = opens a row -> when it was shown, null = it is open already, Later(end) = the question ends later }.
+    lag = how long the player had to wait for a row to open: not their fault, the question ends that much later and it isn't thinking time
+    */
+    const Answer = (no, start, ms, AskStop, Cards) => new Promise(resolve => {
+        //seen = until when waiting was counted, turning = rows that are on their way, later = presses that came in before Seia knew that a row is open
+        let sure = false, asks = 0, end = start + ms, lag = 0, seen = start, turning = 0, timer = null, done = false
+        const opened = new Map(), later = []      // row -> when it was shown
         const Done = (value) => {
             done = true
             clearTimeout(timer)
-            clearTimeout(hurry)
             waiting = null
             resolve(value && { ...value, lag })
         }
-        const Arm = () => { timer = setTimeout(Done, Math.max(end - Clock.Now(), 0) + LATE_MS, null) }
+        const Arm = () => {
+            clearTimeout(timer)
+            if (!turning) timer = setTimeout(Done, Math.max(end - Clock.Now(), 0) + LATE_MS, null)
+        }
         Arm()
         waiting = (i) => {
             if (!i || over || gone) return Done(null)
-            const [, of, id] = i.customId.split(':'), at = i.createdTimestamp
+            const [, of, id, flip] = i.customId.split(':'), at = i.createdTimestamp, card = Number(id), row = (Cards && id !== 'stop') ? Cards.Row(card) : null
             if (Number(of) !== no || at < start + READ_MS) return
-            if (at > end) return Done(null)
-            if (id === 'flip') {
-                if (flipped || !Flip) return
-                flipped = true
+            if (flip) {
+                if (at > end) return (turning) ? void later.push(i) : Done(null)
+                const turned = Cards?.Flip(row)
+                if (!turned) return
+                turning++
+                opened.delete(row)
                 clearTimeout(timer)
-                return void Flip().then((shown) => {
-                    if (done) return
-                    lag = Math.min(Math.max(shown - at, 0), FLIP_LAG_MS)
+                //The new buttons don't ask about [Stop] anymore: the next press on it is a first one again, also when its question is still on the way
+                sure = false
+                asks++
+                return void turned.then((shown) => {
+                    opened.set(row, shown)
+                    lag = Math.min(lag + Math.max(shown - Math.max(at, seen), 0), FLIP_LAG_MS)
+                    seen = Math.max(seen, shown)
                     end = start + ms + lag
-                    //The new buttons don't ask about [Stop] anymore: the next press on it is a first one again
-                    closed = sure = false
-                    last = Math.min(end, shown + Mods.down.Seconds * 1000)
-                    if (last < end) hurry = setTimeout(Done, Math.max(last - Clock.Now(), 0) + LATE_MS, { pick: null, at: last })
-                    Arm()
-                }, () => {
-                    //Discord didn't take it: they can press it again
+                    Cards.Later(end)
+                    //Refused: Discord didn't take it, they can press it again
+                }, () => {}).then(() => {
+                    turning--
                     if (done) return
-                    flipped = false
                     Arm()
+                    for (const press of later.splice(0)) waiting?.(press)
                 })
             }
-            if (id !== 'stop' && closed) return
-            if (id !== 'stop' && at > last) return Done({ pick: null, at: last })
-            if (id !== 'stop') return Done({ pick: Number(id), at })
+            if (at > end || (row !== null && !opened.has(row))) return (turning) ? void later.push(i) : (at > end) ? Done(null) : undefined
+            //A double click on a card that was face down
+            if (row !== null && at < opened.get(row) + READ_MS) return
+            if (id !== 'stop') return Done({ pick: card, at })
             //Only once its question is on the screen
             if (sure) return Done({ stop: true })
-            AskStop().then(() => { sure = true }, () => {})
+            const ask = ++asks
+            AskStop().then(() => { if (ask === asks) sure = true }, () => {})
         }
         for (const i of early.splice(0)) waiting?.(i)
     })
@@ -259,30 +278,49 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
                 if (over) return
             }
 
-            const Eqt = NextEqt(level, Difficulty, mods, ans), options = Choices(Eqt, QM.Choices[Difficulties.indexOf(Difficulty)]), no = ++asked, full = TimeOf() * 1000, ms = clock ?? full
+            const Eqt = NextEqt(level, Difficulty, mods, ans), options = Choices(Eqt, CountOf(Difficulty)), no = ++asked, full = TimeOf() * 1000, ms = clock ?? full
             ans = Eqt.Cents
-            //covered = the equation is gone (Hidden), down = the answers are face down, faded = hidden (Memory), open = still waiting for the answer
-            let covered = false, down = Has('down'), faded = false, open = true, stopping = false
-            const Question = (until, more) => Card(`${Info()}\n> **${Line('Hết giờ', 'Time is up')}** <t:${Math.round(until / 1000)}:R>\n\`\`\`js\n${(covered) ? '? ? ?' : Eqt.Text}\`\`\``, { rows: ChoiceRows(vi, no, options, { ...more, down, faded }) })
+            //covered = the equation is gone (Hidden), row = the row that is open (Face Down; undefined without it), faded = hidden (Memory), open = still waiting for the answer
+            const timers = []
+            let row = (Has('down')) ? null : undefined, turns = 0, covered = false, faded = false, open = true, stopping = false, until = 0
+            const Question = () => Card(`${Info()}\n> **${Line('Hết giờ', 'Time is up')}** <t:${Math.round(until / 1000)}:R>\n\`\`\`js\n${(covered) ? '? ? ?' : Eqt.Text}\`\`\``, { rows: ChoiceRows(vi, no, options, { asked: stopping, row, faded }) })
             Copy()
             early = []
-            const sent = await Show(Question(Clock.Now() + 400 + ms)), start = sent?.editedTimestamp ?? Clock.Now()
+            until = Clock.Now() + 400 + ms
+            const sent = await Show(Question()), start = sent?.editedTimestamp ?? Clock.Now()
             if (over) return
-            //Something of the question goes away while they think
-            const After = (time, Hide) => setTimeout(() => {
-                Hide()
-                Show(() => (open && !over) ? Question(start + ms, { asked: stopping }) : null).catch(() => {})
-            }, Math.max(start + time - Clock.Now(), 0))
-            const timers = [
-                ...(Has('hidden')) ? [After(Mods.hidden.Seconds * 1000, () => { covered = true })] : [],
-                ...(Has('fade')) ? [After(full * Mods.fade.Share, () => { faded = true })] : []
-            ]
-            const end = await Answer(no, start, ms, () => { stopping = true; return Show(Question(start + ms, { asked: true })) }, (down) ? async () => {
-                down = false
+            until = start + ms
+            //Shows the question as it is now, nothing when that is on the screen already. -> when it was shown
+            const Sign = () => [covered, faded, stopping, row].join()
+            let drawn = Sign(), drawnAt = start
+            const Draw = () => Show(() => {
+                const sign = Sign()
+                if (!open || over || sign === drawn) return null
+                drawn = sign
+                return Question()
+            }).then((shown) => {
+                if (shown) drawnAt = shown.editedTimestamp ?? Clock.Now()
+                return drawnAt
+            }, (err) => { drawn = null; throw err })
+            //Something of the question changes while they think
+            const After = (at, Change) => timers.push(setTimeout(() => {
+                Change()
+                Draw().catch(() => {})
+            }, Math.max(at - Clock.Now(), 0)))
+            if (Has('hidden')) After(start + Mods.hidden.Seconds * 1000, () => { covered = true })
+            if (Has('fade')) After(start + full * Mods.fade.Share, () => { faded = true })
+            //Face Down: one row is open at a time (owner: fewer presses and edits than card by card), for a few seconds from the moment it was shown
+            const Flip = (want) => {
+                if (row === want) return null
+                const turn = ++turns, Close = () => { if (turn === turns) row = null }
+                row = want
                 stopping = false
-                const turned = await Show(() => (open && !over) ? Question(start + ms) : null).catch(err => { down = true; throw err })
-                return turned?.editedTimestamp ?? Clock.Now()
-            } : null)
+                return Draw().then((shown) => {
+                    if (open) After(shown + Mods.down.Seconds * 1000, Close)
+                    return shown
+                }, (err) => { Close(); throw err })
+            }
+            const end = await Answer(no, start, ms, () => { stopping = true; return Draw() }, (Has('down')) ? { Row: (card) => RowOf(card, options.list.length), Flip, Later: (at) => { until = at } } : null)
             open = false
             timers.forEach(clearTimeout)
             if (over) return
@@ -313,9 +351,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
             }
             lives--
             quick = 0
-            const why = (end?.pick === null)
-                ? Line(`Lật ra rồi mà quá ${Mods.down.Seconds} giây không chọn...`, `You turned them over, but didn't pick one within ${Mods.down.Seconds} seconds...`)
-                : (end)
+            const why = (end)
                 ? Line(`Sai mất rồi, Sensei chọn \`${options.list[end.pick]}\`...`, `Not quite, you picked \`${options.list[end.pick]}\`...`)
                 : Line('Hết giờ mất rồi...', 'Time is up...')
             //The clock of Blitz is at 0: over, whatever lives are left

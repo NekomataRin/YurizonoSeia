@@ -4,7 +4,7 @@ const { SeiaEmbed } = require('../../Utils/embed')
 const { NotYours, Answered, Put } = require('../../Utils/buttons')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
-const { Mods, Order, MAX, PickMods, KeyOf, Points, Names, Times } = require('../../Assets/QuickMath/mods')
+const { Mods, Order, MAX, PickMods, IsEasy, KeyOf, Points, Names, Times } = require('../../Assets/QuickMath/mods')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 const Log = require('../../Utils/logger')
 const { QuickMathSelectImage } = require('../Images/mods-quick-math')
@@ -78,8 +78,9 @@ function SetupCard(interaction, vi, multi, pick, { Best = {}, Picture = null } =
         const best = (pick.difficulty) ? Best[BestKey(Capital(pick.difficulty), KeyOf(pick.mods))] : null
         text.push(
             `▸ **${(pick.mods.length > 1 && !vi) ? 'Mods' : 'Mod'}:** ${Names(pick.mods, vi)}${(pick.mods.length) ? ` • ${vi ? 'hệ số điểm' : 'score'} **${Times(pick.mods)}**` : ''}${(pick.difficulty) ? ` • ${vi ? 'kỷ lục' : 'best'} \`${(best) ? Points(best, pick.mods) : '--'}\`` : ''}`,
-            ...(pick.out) ? [`<:SeiaMuted:1244890584276008970> ${vi ? `**${Mods[pick.out].nameVi}** không ghép được với mod vừa chọn nên em bỏ ra rồi nhé.` : `**${Mods[pick.out].name}** doesn't fit with the mod you just picked, so I took it out.`}`] : [],
-            ...pick.mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`)
+            ...pick.out.map(m => `<:SeiaMuted:1244890584276008970> ${vi ? `**${Mods[m].nameVi}** không ghép được với mod vừa chọn nên em bỏ ra rồi nhé.` : `**${Mods[m].name}** doesn't fit with the mod you just picked, so I took it out.`}`),
+            ...pick.mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`),
+            ...(IsEasy(pick.mods)) ? [vi ? '-# Có mod giảm độ khó nên ván này không tính vào ấn của `/stamp-book`.' : '-# With a mod that makes it easier, this game doesn\'t count for the stamps of `/stamp-book`.'] : []
         )
     }
     return V2({ embeds: [GameEmbed(interaction, pick.difficulty, text.join('\n'))], components: SetupRows(vi, multi, pick), ...(multi) ? {} : { files: (Picture) ? [Picture[0]] : [], attachments: [], ...(Picture) ? { stacked: [Picture[1]] } : {} } })
@@ -93,7 +94,7 @@ const BestOf = (GuildID, UserID) => QuickMathDb.find({ GuildID, UserID, Mode: 'c
 // -> { difficulty ('easy'...), mods, time (s), questions }, or null when cancelled / timed out (the card already says so)
 async function SetupGame(interaction, LangKey, multi) {
     const vi = (LangKey === 'vi')
-    const pick = { difficulty: null, mods: [], out: null, cards: 0, time: null, questions: null }, Best = (multi) ? {} : await BestOf(interaction.guild.id, interaction.user.id)
+    const pick = { difficulty: null, mods: [], out: [], cards: 0, time: null, questions: null }, Best = (multi) ? {} : await BestOf(interaction.guild.id, interaction.user.id)
     //The mod select is drawn for what is picked when it's the card's turn. No picture = the menu alone works too
     const Card = async () => {
         pick.cards++
@@ -126,7 +127,7 @@ async function SetupGame(interaction, LangKey, multi) {
             const value = i.values?.[0]
             if (i.customId === 'qm:diff' && QM.Difficulties.includes(value)) pick.difficulty = value
             if (i.customId.startsWith('qm:mods')) Object.assign(pick, PickMods(pick.mods, i.values ?? []))
-            else pick.out = null
+            else pick.out = []
             if (i.customId === 'qm:time') pick.time = QM.Times.find(t => String(t) === value) ?? null
             if (i.customId === 'qm:count') pick.questions = QM.Questions.find(n => String(n) === value) ?? null
 

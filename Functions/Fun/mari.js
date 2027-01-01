@@ -13,6 +13,8 @@ stars '1' - '6' -> cards they have / cards there are), Feats: { Double5, Double6
 Guess: { Right, Row, Quick, Zero, Last } (v2.7.0: single player /song-guess, every game since her v2.13.0) }
 + GuessScores = her leaderboard: the best game per server, starting difficulty and set of mods { Difficulty, Mode: 'choice', Mods: 'hidden+blitz', Solved, Level }
 */
+// Her mods that make a game easier (the keys are agreed with her side): such a game counts for no stamp (owner, v2.14.0). She leaves them out of `Guess` too
+const EASY = ['less', 'slow', 'lives', 'zoom']
 const Nothing = () => ({ uses: 0, rolls: 0, unique: 0, total: 0, have: {}, of: {}, feats: {}, guess: { right: 0, row: 0, quick: 0, zero: 0, last: 0 }, games: [] })
 let warned = false
 
@@ -33,7 +35,7 @@ async function MariFeed(UserID) {
             uses: Object.values(Uses ?? {}).reduce((n, v) => n + (Number(v) || 0), Number(Before) || 0),
             rolls: Gacha?.Rolls ?? 0, unique: Gacha?.Unique ?? 0, total: Gacha?.Total ?? 0, have: Gacha?.Have ?? {}, of: Gacha?.Of ?? {}, feats: Feats ?? {},
             guess: { right: Guess?.Right ?? 0, row: Guess?.Row ?? 0, quick: Guess?.Quick ?? 0, zero: Guess?.Zero ?? 0, last: Guess?.Last ?? 0 },
-            games: scores.map(s => ({ difficulty: s.Difficulty, mods: (s.Mods) ? s.Mods.split('+') : [], solved: s.Solved ?? 0, level: s.Level ?? 0 }))
+            games: scores.map(s => ({ difficulty: s.Difficulty, mods: (s.Mods) ? s.Mods.split('+') : [], solved: s.Solved ?? 0, level: s.Level ?? 0 })).filter(g => !g.mods.some(m => EASY.includes(m)))
         }
     } catch (err) {
         //Once, not after every command
