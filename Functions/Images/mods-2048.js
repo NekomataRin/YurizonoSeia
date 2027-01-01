@@ -145,7 +145,7 @@ function drawMod(ctx, Game, mod, x, y, state, vi) {
     const tx = x + 132, maxW = COL - 132 - SLANT - 12, ink = (on) ? '#0d0a12' : '#ffffff', soft = (on) ? '#0d0a12' : Mix(Color, '#ffffff', 0.45)
     const Write = (value, ty, size, color) => { ctx.textAlign = 'left'; ctx.fillStyle = color; for (let s = size; s >= 14; s--) { ctx.font = `700 ${s}px ${P.FONT}`; if (ctx.measureText(value).width <= maxW) break } ctx.fillText(value, tx, ty) }
     Write((vi) ? info.nameVi : info.name, y + 38, 29, ink)
-    Write(`x${info.Multi}`, y + 67, 25, soft)
+    Write(Game.Times([mod]), y + 67, 25, soft)
     ctx.restore()
 }
 

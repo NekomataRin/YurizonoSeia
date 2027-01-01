@@ -88,7 +88,7 @@ function ModsCard(vi, { Saves, Best }, { mods, refused, sure, cards }, user) {
         text: [
             vi ? `Chào ${user} Sensei! Sensei chọn mod cho ván mới rồi bấm **Bắt đầu** nhé, không chọn gì thì chơi 2048 bình thường.` : `Hello, ${user} Sensei! Pick the mods of the new game, then press **Start**. Without any it's the normal 2048.`,
             `▸ **${vi ? 'Ván mới' : 'New game'}:** ${Names(mods, vi)} • ${vi ? 'hệ số điểm' : 'score'} **${Times(mods)}** • ${vi ? 'kỷ lục' : 'best'} \`${(Best[key]) ? Num(Points(Best[key], mods)) : '--'}\``,
-            ...mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`x${Mods[m].Multi}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`),
+            ...mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`),
             ...refused.map(([mod, why]) => `<:SeiaMuted:1244890584276008970> ${WhyNot(mod, why, vi)}.`),
             ...(mods.includes('hidden') && mods.includes('swap')) ? [vi ? '-# Lúc bàn cờ ẩn, 2 ô đổi chỗ chỉ hiện viền đứt ở vị trí của chúng, không hiện số.' : '-# While the board is hidden, 2 swapped tiles only show where they are (dashed), not their numbers.'] : [],
             ...(IsTimed(mods)) ? [vi ? '-# Ván này chạy theo giờ thật nên không lưu lại được. Lúc em vẽ bàn cờ thì đồng hồ dừng.' : '-# This game runs on real time, so it can\'t be saved. The clock stops while I draw the board.'] : [],
@@ -101,7 +101,7 @@ function ModsCard(vi, { Saves, Best }, { mods, refused, sure, cards }, user) {
                 .setPlaceholder(vi ? 'Không mod - bấm để chọn mod' : 'No mod - pick some here')
                 .setMinValues(0).setMaxValues(MAX_BLITZ)
                 .addOptions(Order.map(m => ({
-                    label: `| ${(vi) ? Mods[m].nameVi : Mods[m].name} (x${Mods[m].Multi})`, value: m, default: mods.includes(m),
+                    label: `| ${(vi) ? Mods[m].nameVi : Mods[m].name} (${Times([m])})`, value: m, default: mods.includes(m),
                     description: ((vi) ? Mods[m].descVi : Mods[m].desc).slice(0, 100)
                 })))),
             new ActionRowBuilder().addComponents(

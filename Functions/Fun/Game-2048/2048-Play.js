@@ -27,14 +27,15 @@ One running game of /game-2048 (v2.2.0): a picture of the board + the buttons.
 const IDLE_MS = 180000, COOLDOWN_MS = 20000
 // A press can arrive a bit later than it was made: this long after the end the game still waits for it
 const LATE_MS = 1500
-const BLANK = '1097172753985056859'
+const BLANK = '1097172753985056859', ARROWS = { up: '1086297338961739896', left: '1086297531379613767', down: '1086297356011585697', right: '1086297678624854077' }
 
 function Buttons(vi, Game, sure) {
     const Icon = (id, emoji, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setEmoji(emoji).setStyle(style)
-    const Arrow = (id, emoji) => Icon(id, emoji, ButtonStyle.Primary)
+    //Crossed Wires: another arrow may stand in that place. The custom ID = where the arrow points, so a press on an older board still does what was seen
+    const Arrow = (place) => { const way = Game.now.keys?.[place] ?? place; return Icon(way, ARROWS[way], ButtonStyle.Primary) }
     return [
-        new ActionRowBuilder().addComponents(Icon('blank1', BLANK).setDisabled(true), Arrow('up', '1086297338961739896'), Icon('undo', '1390076263951237240').setDisabled(!Game.canUndo)),
-        new ActionRowBuilder().addComponents(Arrow('left', '1086297531379613767'), Arrow('down', '1086297356011585697'), Arrow('right', '1086297678624854077')),
+        new ActionRowBuilder().addComponents(Icon('blank1', BLANK).setDisabled(true), Arrow('up'), Icon('undo', '1390076263951237240').setDisabled(!Game.canUndo)),
+        new ActionRowBuilder().addComponents(Arrow('left'), Arrow('down'), Arrow('right')),
         new ActionRowBuilder().addComponents(
             ...(Game.timed) ? [] : [Icon('save', '1416618251047272558', ButtonStyle.Success).setLabel(vi ? '| Lưu, chơi sau' : '| Save for later')],
             (sure)
@@ -51,18 +52,15 @@ only the number of the cell (1 - 16, from the top left), never its value (owner'
 function LiveLines(view, vi, from) {
     const Line = (v, e) => (vi) ? v : e, At = (ms) => `<t:${Math.round((from + ms) / 1000)}:R>`
     const Cell = (at) => Line(`**ô ${at}** (hàng ${Math.ceil(at / 4)}, cột ${(at - 1) % 4 + 1})`, `**cell ${at}** (row ${Math.ceil(at / 4)}, column ${(at - 1) % 4 + 1})`)
-    const { clock, fuse, bombs, ice, bonus, defused, pressed, tried, mixed, limit } = view, lines = [], unseen = bombs.filter(b => !b.shown)
+    const { clock, fuse, bombs, ice, bonus, defused, mixed, limit } = view, lines = [], unseen = bombs.filter(b => !b.shown)
     if (clock !== null) lines.push(`<a:LYG_Clock:1084322030331105370> **${Line('Hết giờ', 'Time is up')}** ${At(clock)}${(bonus) ? ` • **+${bonus}s**` : ''}`)
-    const Way = (way) => `**${Line(...{ up: ['Lên', 'Up'], down: ['Xuống', 'Down'], left: ['Trái', 'Left'], right: ['Phải', 'Right'] }[way])}**`
     if (limit) {
         const { goal, left, raised } = limit, Moves = Line(`**${left} nước**`, `**${left}** move${(left === 1) ? '' : 's'}`)
         lines.push((raised) ? `<a:LYG_Star:1084085189174632538> **${Line(`Kịp ô ${goal / 2} rồi!`, `Tile ${goal / 2}, in time!`)}** ${Line(`Mốc kế tiếp là **ô ${goal}**, còn ${Moves}`, `Next is **tile ${goal}**, ${Moves} left`)}`
             : (left <= 10) ? `<:momoishock:1230898036205682778> **${Line('Sắp hết lượt!', 'Almost out of moves!')}** ${Line(`Chỉ còn ${Moves} để ra **ô ${goal}**`, `${Moves} left for **tile ${goal}**`)}`
                 : `<:SeiaPeek:1244890461592621147> ${Line(`Còn ${Moves} để ra **ô ${goal}**`, `${Moves} left for **tile ${goal}**`)}`)
     }
-    if (tried) lines.push(`<:seiaehem:1244128370669650060> ${Line(`Nút ${Way(tried.button)} đang là ${Way(tried.way)}, mà hướng đó không đi được`, `The ${Way(tried.button)} button means ${Way(tried.way)} now, and nothing can move there`)}`)
-    else if (pressed) lines.push(`<:SeiaPeek:1244890461592621147> ${Line(`Nút ${Way(pressed.button)} vừa đi ${Way(pressed.way)}`, `The ${Way(pressed.button)} button went ${Way(pressed.way)}`)}`)
-    if (mixed) lines.push(`<:momoishock:1230898036205682778> **${Line('Phím vừa bị tráo!', 'The buttons were mixed up!')}** ${Line('Mũi tên nào cũng có thể nói dối đó.', 'Any arrow may be lying now.')}`)
+    if (mixed) lines.push(`<:momoishock:1230898036205682778> **${Line('Mấy nút mũi tên vừa đổi chỗ!', 'The arrow buttons just traded places!')}** ${Line('Nhìn kỹ rồi hãy bấm nha.', 'Look before you press.')}`)
     if (unseen.length) lines.push(`<:momoishock:1230898036205682778> ${unseen.map(b => `${Line('Bom ở', 'Bomb in')} ${Cell(b.at)}${(fuse === null) ? Line(`, còn **${b.left} nước**`, `, **${b.left}** move${(b.left === 1) ? '' : 's'} left`) : ''}`).join(' | ')}`)
     //A bomb is gone with its tile: without this line it seemed to vanish by itself (bug report, v2.6.0)
     if (defused) lines.push(`<:MomoiNi:1260866228671479849> ${Line(`Đã gỡ **${defused}** quả bom`, `**${defused}** bomb${(defused === 1) ? '' : 's'} defused`)}`)
@@ -197,10 +195,10 @@ async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0,
             return collector.stop('ended')
         }
 
-        const moved = (i.customId === 'end') ? false : (i.customId === 'undo') ? Game.Undo() : Game.Press(i.customId), before = sure
+        const moved = (i.customId === 'end') ? false : (i.customId === 'undo') ? Game.Undo() : Game.Move(i.customId), before = sure
         sure = (i.customId === 'end')
-        //Nothing moved and no question to show or take back. Crossed Wires: they have to know what that button does now
-        if (!moved && sure === before && !landed && !Game.tried) return
+        //Nothing moved and no question to show or take back
+        if (!moved && sure === before && !landed) return
         collector.resetTimer()
         presses++
         asked = false

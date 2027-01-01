@@ -175,7 +175,7 @@ const Stamps2048 = [
     ...Steps(
         Mod2048('controls', 256, 'gamepad', 2, 'Bấm Nhầm', 'Wrong Button'),
         Mod2048('controls', 512, 'joystick', 3, 'Dò Đường', 'Feeling the Way'),
-        Mod2048('controls', 1024, 'keyboard', 4, 'Vô Chiêu Thắng Hữu Chiêu', 'The Technique of No Technique')
+        Mod2048('controls', 1024, 'keyboard', 3, 'Vô Chiêu Thắng Hữu Chiêu', 'The Technique of No Technique')
     ),
     ...Steps(
         Mod2048('limit', 256, 'piggy-bank', 3, 'Tiết Kiệm', 'Thrifty'),
@@ -245,7 +245,7 @@ const Stamps2048 = [
     Feat2048('rookie', 'rolling-bomb', 1, 'Lính Mới', 'Rookie', 'Nổ ngay quả bom đầu tiên', 'Blown up by the very first bomb', g => g.lost === 'bomb' && g.defused === 0),
     Feat2048('chain', 'triple-yin', 3, 'Liên Hoàn', 'Chain Reaction', 'Gộp 5 cặp một nước (trừ Song sinh)', '5 pairs in one move (not Twins)', g => g.feats?.chain),
     Feat2048('greedy', 'chewed-skull', 2, 'Tham Thì Thâm', 'Too Greedy', 'Chơi 4 mod, thua trước ô 64', '4 mods, lost before tile 64', g => g.mods.length === 4 && g.lost && g.tile < 64),
-    Feat2048('gamble', 'perspective-dice-two', 3, 'Liều Ăn Nhiều', 'High Stakes', 'Ra ô 512 với hệ số từ x10', 'Tile 512 with x10 or more', g => g.tile >= 512 && Multi(g.mods) >= 10),
+    Feat2048('gamble', 'perspective-dice-two', 3, 'Liều Ăn Nhiều', 'High Stakes', 'Ra ô 512 với hệ số từ x1.20', 'Tile 512 with x1.20 or more', g => g.tile >= 512 && Multi(g.mods) >= 1.2),
     //Only when the board is full: a bomb or the clock would make it too easy
     { Key: '2048-lost', Group: 'game2048', Icon: 'skull-crack', Stars: 1, Secret: true, vi: ['Thảm Bại', 'Hết nước đi trước ô 64'], en: ['Crushing Defeat', 'No moves left before tile 64'], Of: p => Done2048(p, g => g.lost === 'full' && g.tile < 64), Goal: 1 }
 ]

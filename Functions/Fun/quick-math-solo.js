@@ -92,7 +92,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     ].join('\n')
 
     //The setup card (Components V2) becomes the start of the game, and stays its only message
-    const ModLines = mods.map(m => `\n▸ **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`x${Mods[m].Multi}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`).join('')
+    const ModLines = mods.map(m => `\n▸ **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`).join('')
     const message = await interaction.editReply(Card(Line(
         `**Độ khó** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(Timer[Difficulties.indexOf(OriginalDiff)])}\nChúc Sensei may mắn nhé!\n> 1. Chỉ có **một đáp án đúng**, Sensei bấm nút để chọn.\n> 2. Chọn sai hoặc hết giờ thì mất 1 mạng, ${(MaxLives > 1) ? `hết \`${MaxLives}\` mạng là xong ván. Qua mỗi level (\`${LEVEL_UP}\` câu) được hồi 1 mạng.` : 'mà ván này chỉ có đúng 1 mạng thôi.'}\n> 3. Trả lời càng nhanh càng nhiều điểm. Làm ơn **đừng** dùng máy tính, bot hay A.I nha.${ModLines}`,
         `**Difficulty** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(Timer[Difficulties.indexOf(OriginalDiff)])}\nGood luck, Sensei!\n> 1. Only **one answer is right**, press its button.\n> 2. A wrong answer or none in time costs a life, ${(MaxLives > 1) ? `the game is over after \`${MaxLives}\`. Each level (\`${LEVEL_UP}\` questions) gives one back.` : 'and you only have one in this game.'}\n> 3. The faster, the more points. Please **don't** use calculators, bots or A.I.${ModLines}`)))

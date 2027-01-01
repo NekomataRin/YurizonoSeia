@@ -51,7 +51,7 @@ function StatusLines(view, vi) {
     if (view.stoneIn) lines.push([Line('Đá lăn sau', 'Rock rolls in'), InMoves(view.stoneIn), Soon(view.stoneIn)])
     if (ice) lines.push([(ice.shown) ? Line('Tan băng sau', 'Ice melts in') : Line(`Ô ${ice.at} tan băng sau`, `Cell ${ice.at} melts in`), InMoves(ice.left), ICE])
     else if (view.freezeIn) lines.push([Line('Đóng băng sau', 'Next ice in'), InMoves(view.freezeIn), Soon(view.freezeIn)])
-    if (lines.length < 5) lines.push(['Undo', (undo) ? Line('còn 1 lần', 'ready') : (view.locked) ? Line('khoá: vừa ra bom', 'locked: new bomb') : (moves) ? Line('đã dùng', 'used') : Line('chưa có', 'not yet'), (undo) ? '#5fe08a' : P.GREY])
+    if (lines.length < 5) lines.push(['Undo', (undo) ? Line('còn 1 lần', 'ready') : (view.limit?.left === 1) ? Line('khoá: còn 1 nước', 'locked: 1 move left') : (view.locked) ? Line('khoá: vừa ra bom', 'locked: new bomb') : (moves) ? Line('đã dùng', 'used') : Line('chưa có', 'not yet'), (undo) ? '#5fe08a' : P.GREY])
     return lines
 }
 

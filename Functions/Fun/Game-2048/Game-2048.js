@@ -7,8 +7,8 @@ const Clock = require('../../../Utils/clock')
 A cell = null (empty) or an object that carries everything about its tile, so nothing gets lost when it slides, falls, turns or swaps:
 { v: value, added / merged / swapped: what the last move did to it, frozen: moves it stays frozen, bomb: moves left, of: moves it had (both 0
 with a real time bomb, the clock counts then) } or { stone: true }.
-A state = { cells, score, moves, gained, out: bombs defused so far, keys: what the buttons do + pressed: { button, way } of
-this move (Crossed Wires) } = everything one undo brings back. The clocks aren't in it: an undo gives no time back
+A state = { cells, score, moves, gained, out: bombs defused so far, keys: which arrow stands where (Crossed Wires) }
+= everything one undo brings back. The clocks aren't in it: an undo gives no time back
 */
 const N = 4, EVERY_CELL = Array.from({ length: N * N }, (_, i) => [Math.floor(i / N), i % N])
 const Empty = () => Array.from({ length: N }, () => Array(N).fill(null))
@@ -54,12 +54,13 @@ function Slide(cells, direction, merge = true) {
 
 // Hidden: shown for the first 5 moves, then 2 moves out of every 7
 const Shown = (moves) => moves <= 5 || [4, 5].includes(moves % 7)
-// The 4 buttons with other directions than before (keys = button -> direction, null = as their arrows say)
-const Buttons = Object.keys(Lines)
+// Crossed Wires: the 4 arrows in other places (keys = place of a button -> the arrow that stands there, null = all at home). Each arrow is there
+// once, they never all stand at home, and never like before
+const Arrows = Object.keys(Lines)
 function MixUp(keys) {
     for (;;) {
-        const ways = Buttons.map(way => [Math.random(), way]).sort((a, b) => a[0] - b[0]).map(([, way]) => way)
-        if (ways.some((way, i) => way !== (keys?.[Buttons[i]] ?? Buttons[i]))) return Object.fromEntries(Buttons.map((button, i) => [button, ways[i]]))
+        const ways = Arrows.map(way => [Math.random(), way]).sort((a, b) => a[0] - b[0]).map(([, way]) => way), Other = (old) => ways.some((way, i) => way !== (old?.[Arrows[i]] ?? Arrows[i]))
+        if (Other(null) && Other(keys)) return Object.fromEntries(Arrows.map((place, i) => [place, ways[i]]))
     }
 }
 const Layout = (cells) => cells.flat().map(cell => (cell) ? (cell.stone ? 'x' : cell.v) : 0).join()
@@ -77,12 +78,12 @@ class Game2048 {
         this.locked = false      // the last move can't be undone (it brought a bomb: no second try for a better place)
         this.lost = null         // 'full' = no move left, 'bomb', 'time', 'moves' = the next tile didn't come in time (Move Limit)
         this.ended = false       // ended by the player: it can't be loaded again either
-        this.tried = null        // Crossed Wires: { button, way } of a press that couldn't move anything
         this.showOnce = false    // hidden: shown until the next move (a loaded game, the last board)
         this.clock = (this.On('blitz')) ? Mods.blitz.Start * 1000 : 0                       // Blitz: ms left
         this.fuse = (this.On('bomb-true')) ? Mods['bomb-true'].Seconds * 1000 : 0           // Time Bomb: ms until this bomb blows / the next one lands
         this.early = 0           // ... ms the next one lands earlier because the last move defused one (an undo gives them back)
         this.bonus = 0           // seconds the last move added to the clock
+        this.wide = false        // Move Limit: saved before v2.13.0, it keeps the rules it started with
         this.raised = false      // Move Limit: the last move reached the tile, the next one is the goal now
 
         // For the stamps: undos used (null = unknown, a game saved before v2.0.0), biggest tile so far, moves made until each tile
@@ -110,21 +111,22 @@ class Game2048 {
         return this.lost !== null || this.ended
     }
     get canUndo() {
-        return this.last !== null && !this.locked && !this.over
+        return this.last !== null && !this.locked && !this.over && this.movesLeft !== 1
     }
 
     /*
-    Move Limit: the next tile, and the moves left for it. An undone move was made too (else an undo until a 4 comes would beat the limit),
-    and a tile that was undone still counts as reached, like the time it adds in Blitz: an undo never ends the game
+    Move Limit: the next tile, and the moves left for it. An undone move was made too (else an undo until a 4 comes would beat the limit), and the
+    undo itself costs one more (owner, v2.13.0), so it's locked with the last move: an undo never ends the game. A tile that was undone still
+    counts as reached, like the time it adds in Blitz
     */
     get goal() {
         return Math.max(Mods.limit.From, this.biggest * 2)
     }
     get spent() {
-        return this.now.moves + (this.undos ?? 0)
+        return this.now.moves + (this.undos ?? 0) * ((this.wide) ? 1 : 2)
     }
     get movesLeft() {
-        return (this.On('limit')) ? Math.max(MoveLimit(this.goal) - this.spent, 0) : null
+        return (this.On('limit')) ? Math.max(MoveLimit(this.goal, this.wide) - this.spent, 0) : null
     }
 
     Feat(name, happened) {
@@ -169,18 +171,9 @@ class Game2048 {
         return (Layout(next.cells) === Layout(cells)) ? null : next
     }
 
-    // A button of the player: goes where its arrow points, with Crossed Wires maybe somewhere else. Returns false when nothing moved
-    Press(button) {
-        const { keys } = this.now, way = keys?.[button] ?? button, moved = this.Move(way)
-        if (keys && moved) this.now.pressed = { button, way }
-        if (keys && !moved && !this.over) this.tried = { button, way }
-        return moved
-    }
-
     // direction: 'up' | 'down' | 'left' | 'right'. Returns false when nothing moved
     Move(direction) {
         const next = (this.over || !Lines[direction]) ? null : this.Try(direction)
-        this.tried = null
         if (!next) return false
 
         const blind = this.On('hidden') && !this.showOnce && !Shown(this.now.moves), merges = next.cells.flat().filter(cell => cell?.merged && !this.now.cells.some(line => line.includes(cell))).length
@@ -294,7 +287,7 @@ class Game2048 {
         this.Feat('turnUp', grown && max >= 256 && this.On('rotate') && this.now.moves % Mods.rotate.Every === 0)
         this.Feat('blind', grown && max >= 512 && blind)
         this.raised = grown && this.On('limit') && max >= Mods.limit.From
-        this.Feat('lastMove', this.raised && this.spent === MoveLimit(max))
+        this.Feat('lastMove', this.raised && this.spent === MoveLimit(max, this.wide))
         this.Feat('buzzer', grown && max >= 128 && this.On('blitz') && this.clock <= 5000)
         for (let tile = this.biggest * 2; tile <= max && this.biggest; tile *= 2) {
             this.spentAt[tile] = this.now.moves + (this.undos ?? 0)
@@ -355,7 +348,6 @@ class Game2048 {
         this.last = null
         this.fuse += this.early
         this.early = 0
-        this.tried = null
         this.bonus = 0
         this.raised = false
         if (this.undos !== null) this.undos++
@@ -365,12 +357,13 @@ class Game2048 {
 
     // game -> what is saved (Database/Fun/game-2048.js), the board is shown once when it's loaded again
     Save() {
-        const { mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats } = this
-        return { Shape: 2, mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, timestamp: `${Clock.Now()}` }
+        const { mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, wide } = this
+        return { Shape: 2, mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, ...(this.On('limit')) ? { wide } : {}, timestamp: `${Clock.Now()}` }
     }
     Load(Saved) {
         const Stats = structuredClone((Saved.Shape === 2) ? Saved : FromOld(Saved))
         for (const field of ['now', 'last', 'locked', 'lost', 'ended', 'clock', 'fuse', 'undos', 'biggest', 'spentAt', 'defused', 'feats']) if (Stats[field] !== undefined) this[field] = Stats[field]
+        this.wide = this.On('limit') && (Stats.wide ?? true)
         this.showOnce = true
         return this
     }
@@ -381,7 +374,7 @@ class Game2048 {
     - hidden: visible, turnsIn = moves until that changes. Only a new tile is always shown. Of the others only the place is told, never the
       value (owner's rule): 2 swapped tiles = value null + swapped (v2.4.0, their numbers were shown before: whoever remembers the board
       knows them anyway), a bomb / ice = `at`, the number of its cell (1 - 16). swaps = the cells of swapped tiles that aren't shown
-    - pressed / tried = { button, way } of the last press that moved / didn't move anything (Crossed Wires), mixed = the buttons were just mixed up
+    - mixed = the arrows just traded places (Crossed Wires)
     - limit = { goal: the next tile, left: moves left for it, all, spent, raised: the last move reached the one before } (Move Limit)
     - ...In = moves until it happens, ice and each of bombs (the next one to blow first) = { at, left, shown }, clock / fuse = ms
     */
@@ -400,11 +393,11 @@ class Game2048 {
                 return (Seen(cell)) ? { value: cell.v, added: !!cell.added, merged: !!cell.merged && visible, swapped: !!cell.swapped, frozen: cell.frozen ?? 0, bomb: cell.bomb, of: cell.of } : { value: null, swapped: !!cell.swapped }
             })),
             mods: this.mods, mode: this.mode, visible, turnsIn: (this.On('hidden')) ? turnsIn : null,
-            swapIn: In('swap'), stoneIn: In('stone'), rotateIn: In('rotate'), keysIn: In('controls'), mixed: this.On('controls') && moves > 0 && NextTurn(Mods.controls, moves - 1) === moves, pressed: this.now.pressed ?? null, tried: this.tried, freezeIn: (ice) ? null : In('frozen'),
+            swapIn: In('swap'), stoneIn: In('stone'), rotateIn: In('rotate'), keysIn: In('controls'), mixed: this.On('controls') && moves > 0 && NextTurn(Mods.controls, moves - 1) === moves, freezeIn: (ice) ? null : In('frozen'),
             swaps: EVERY_CELL.flatMap(([r, c], i) => (cells[r][c]?.swapped && !Seen(cells[r][c])) ? [i + 1] : []),
             ice: Told(ice, ice?.frozen), bombs, bombIn: (bombs.length) ? null : In('bomb') ?? In('bomb-random'),
             clock: (this.On('blitz')) ? Math.max(this.clock, 0) : null, fuse: (this.On('bomb-true')) ? Math.max(this.fuse, 0) : null, bonus: this.bonus,
-            limit: (this.On('limit')) ? { goal: this.goal, left: this.movesLeft, all: MoveLimit(this.goal), spent: this.spent, raised: this.raised } : null,
+            limit: (this.On('limit')) ? { goal: this.goal, left: this.movesLeft, all: MoveLimit(this.goal, this.wide), spent: this.spent, raised: this.raised } : null,
             defused: (this.mods.some(mod => Mods[mod].Bomb)) ? this.now.out ?? 0 : null,
             score, points: this.points, gained: Points(gained, this.mods), moves, tile: (visible) ? this.MaxTile() : null, undo: this.canUndo, locked: this.locked
         }

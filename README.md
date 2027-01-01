@@ -3,13 +3,20 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.12.1 (heh.)
+> v2.13.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.13.0
+
+- Score multipliers of the mods are small ones like in osu! now (x1.03 - x1.16, before x1.25 - x3.75), in `/game-2048` and `/quick-math`. The ones of the difficulties stay. Every score ever made counts with the new multipliers by itself
+- `/game-2048`, Crossed Wires: the 4 arrow buttons themselves trade places every 10 moves, a button always goes where it points (before they lied)
+- `/game-2048`, Move Limit: closer to the fewest possible with every tile: 256 within 130 moves (+ 10%), 512 within 249 (+ 6%), 1024 within 489 (+ 4%), 2048 within 967 (+ 3%), then + 2%. An undo costs a move itself and is locked with the last one. Saved games keep the rules they started with
+- Stamp Book: High Stakes wants x1.20 instead of x10, The Technique of No Technique has 3 stars instead of 4
 
 ## Changelog - v2.12.1
 
