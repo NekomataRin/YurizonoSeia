@@ -207,6 +207,7 @@ module.exports = {
     'gacha-double-5': ['Hai thẻ vàng đứng cạnh nhau, đẹp đôi ghê. Em không dám chen vào giữa.', 'Two golden cards side by side, such a couple. I wouldn\'t dare to come between.', 'Một mình thì đẹp, có đôi còn đẹp hơn.', 'Pretty alone, even prettier as a pair.'],
     'gacha-double-6': ['HAI THẺ 6 SAO MỘT LƯỢT?! Sensei đứng yên đó, để em đi mua vé số!', 'TWO 6-STAR CARDS IN ONE DRAW?! Stay right there, I\'m buying a lottery ticket!', 'Ngay cả trong mơ em cũng chỉ dám xin một.', 'Even in my dreams I only ask for one.'],
     'gacha-unlucky': ['Bennett thấy lượt quay này chắc cũng phải gọi Sensei là bố. Còn bố em thì ôm bịch gà ngồi cười.', 'Even Bennett would have to call you dad. My own dad is eating chicken and laughing.', 'Xui cỡ Bennett thôi thì chưa đủ đâu.', 'As unlucky as Bennett isn\'t enough.'],
+    'gacha-seven': ['Khoan, để em đếm lại... BẢY sao?! Máy hỏng rồi. Sensei đừng đụng vào gì hết, để em gọi Mari!', 'Wait, let me count again... SEVEN stars?! The machine is broken. Don\'t touch anything, I\'m calling Mari!', 'Em không biết gì hết. Thật đó. Đừng nhìn em như vậy.', 'I know nothing. Really. Don\'t look at me like that.'],
 
     // Her /song-guess (a song by a piece of its cover)
     'guess-first': ['Nhìn một góc ảnh bìa mà ra tên bài. Mở mắt tốt lắm, Sensei!', 'One corner of a cover, and you knew the song. Eyes open, well done!'],

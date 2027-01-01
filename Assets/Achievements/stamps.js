@@ -338,7 +338,9 @@ const StampsMari = [
     Gacha('all', 'tied-scroll', 6, 'Toàn Thư', 'Complete Works', ['Đủ mọi thẻ của /song-gacha', 'Every card of /song-gacha'], p => p.mari.unique, 770, { GoalOf: p => p.mari.total }),
     Lucky('double-5', 'Double5', 'two-feathers', 4, 'Cặp Đôi Hoàn Hảo', 'Perfect Couple', ['Hai thẻ 5 sao trong một lượt', 'Two 5-star cards in one draw']),
     Lucky('double-6', 'Double6', 'arrow-cluster', 6, 'Nhất Tiễn Song Điêu', 'Two Eagles, One Arrow', ['Hai thẻ 6 sao trong một lượt', 'Two 6-star cards in one draw']),
-    Lucky('unlucky', 'Unlucky', 'ink-swirl', 5, 'Đen Như Mực', 'Black as Ink', ['Một lượt toàn thẻ 1 và 2 sao', 'Only 1 and 2-star cards in a draw'])
+    Lucky('unlucky', 'Unlucky', 'ink-swirl', 5, 'Đen Như Mực', 'Black as Ink', ['Một lượt toàn thẻ 1 và 2 sao', 'Only 1 and 2-star cards in a draw']),
+    //Nothing may hint at it before somebody has it (owner)
+    Lucky('seven', 'Star7', 'jester-hat', 5, 'Lỗi Hệ Thống', 'System Error', ['Rút được một thẻ 7 sao', 'Draw a 7-star card'])
 ]
 
 /*

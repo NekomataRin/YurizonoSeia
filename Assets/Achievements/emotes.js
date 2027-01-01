@@ -204,6 +204,7 @@ module.exports = {
     'gacha-double-5': '<:HikaTaiNeko:1375534650331496550>',
     'gacha-double-6': '<:hunt:1145098541912559687>',
     'gacha-unlucky': '<a:typhoKek:1548537145717817435>',
+    'gacha-seven': '<a:LYG_404:1086172141998833684>',
 
     // Her /song-guess
     'guess-first': '<:SoraPeek:1020271444128698420>',
