@@ -1,6 +1,6 @@
 const { AttachmentBuilder, MessageFlags } = require('discord.js')
 
-const { Stamps, Groups, Colors, FarHint } = require('../../Assets/Achievements/stamps')
+const { Stamps, Groups, Colors, FarHint, Star } = require('../../Assets/Achievements/stamps')
 const OmikujiConfig = require('../../Assets/Omikuji/config')
 const Rejected = require('../../Assets/Howgay/rejected')
 const StampBook = require('../../Database/Fun/stamp-book')
@@ -191,10 +191,10 @@ async function OwnersOf(GuildID, UserID) {
     return Object.fromEntries(Object.entries(Owners).map(([key, who]) => [key, who.size]))
 }
 
-// "▸ **Kim Đan** ★★ · Đạt level 10"
-const StampLine = (s, vi) => {
+// "▸ **Kim Đan** ★★ · Đạt level 10", the stars as emojis. plain = as characters: a long list would get too long for a message
+const StampLine = (s, vi, plain = false) => {
     const [name, how] = s[(vi) ? 'vi' : 'en']
-    return `▸ **${name}** ${'★'.repeat(s.Stars)} · ${how}${(s.Secret) ? (vi ? ' (ấn bí mật)' : ' (secret stamp)') : ''}`
+    return `▸ **${name}** ${((plain) ? '★' : Star).repeat(s.Stars)} · ${how}${(s.Secret) ? (vi ? ' (ấn bí mật)' : ' (secret stamp)') : ''}`
 }
 const MaxLines = 12
 function StampLines(New, vi) {

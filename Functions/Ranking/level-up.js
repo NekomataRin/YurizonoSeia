@@ -1,7 +1,7 @@
 const { EmbedBuilder, AttachmentBuilder } = require('discord.js')
 
 const Texts = require('../../Assets/LevelUp/texts')
-const { Stamps } = require('../../Assets/Achievements/stamps')
+const { Stamps, Star } = require('../../Assets/Achievements/stamps')
 const { LevelTier } = require('../../Assets/RankCards/tiers')
 const { ReqExp, FromTotal } = require('../../Utils/Ranking/lvlcalc')
 const { StampImage } = require('../Images/stamp-book')
@@ -72,7 +72,7 @@ async function LevelUpMessage({ member, user, total, oldLevel, global = null, Ro
         ...(Opinion) ? [`> **${vi ? 'Seia đánh giá' : 'Seia\'s opinion'}:** ${Opinion}`] : [],
         ...(newTier) ? [`> **${vi ? 'Tier mới' : 'New tier'}:** ${Tier.Name}`] : [],
         ...RoleLines(Roles, vi),
-        ...Given.slice(0, MaxStamps).map(s => `> **${vi ? 'Ấn mới' : 'New stamp'}:** ${s[Lang][0]} ${'★'.repeat(s.Stars)}`),
+        ...Given.slice(0, MaxStamps).map(s => `> **${vi ? 'Ấn mới' : 'New stamp'}:** ${s[Lang][0]} ${Star.repeat(s.Stars)}`),
         ...(more > 0) ? [vi ? `> ... và **${more}** ấn nữa trong \`/stamp-book\`` : `> ... and **${more}** more in \`/stamp-book\``] : [],
         `-# ${vi ? `Còn ${Num(ReqExp(level) - exp)} EXP nữa là tới level ${level + 1}` : `${Num(ReqExp(level) - exp)} EXP left to level ${level + 1}`}`,
         ...(Hint) ? [HintLine] : []

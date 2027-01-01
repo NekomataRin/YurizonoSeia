@@ -499,4 +499,7 @@ for (const s of Stamps) {
 // The hint of a stamp whose `After` is still hidden itself: its name stays hidden too
 const FarHint = { vi: 'còn mấy nấc nữa mới tới ấn này. Cứ mở từng ấn trước nó đã nhé!', en: 'a few steps too early for this one. Open the ones before it first!' }
 
-module.exports = { Stamps, Groups, Colors, FarHint }
+// The same star as on the pictures (star.png) for messages: an emoji on the owner's server "Hikari Saver (LYG Assets no. 6)"
+const Star = '<:EndfieldStar:1588382196824277032>'
+
+module.exports = { Stamps, Groups, Colors, Star, FarHint }
