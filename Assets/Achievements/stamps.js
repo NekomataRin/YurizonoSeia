@@ -1,7 +1,7 @@
 const { Cards } = require('../Omikuji/cards')
 const SpecialCases = require('../Howgay/special-cases')
 const { NormalCases, ChadMax, GayMin } = require('../Howgay/config')
-const { Difficulties, MultiList } = require('../QuickMath/config')
+const { Difficulties, MultiList, PerLevel, HarderEvery } = require('../QuickMath/config')
 const { Mods: MathMods } = require('../QuickMath/mods')
 const { Mods: Mods2048, Multi } = require('../../Functions/Fun/Game-2048/2048-Mods')
 const Emotes = require('./emotes')
@@ -345,9 +345,11 @@ const StampsMari = [
 
 /*
 /quick-math: one stamp per difficulty, so everybody sees they're there (owner's idea): the points of about 10 right answers.
-Then 1000 points on each of them: the harder it is the fewer answers that takes (Easy 62, Asian 13), then the top one: owner's limits are 3000
-on Asian and 5000 anywhere, the others are set so that a harder one needs fewer right answers (88, 76, 62, 52, 43, 31, 23). "Climb" = the
-difficulty goes up at level 4, 6, 8... of a game: Asian comes at level 8 from Lunatic, 10 from Hard (20 questions per level)
+Then 1000 points on each of them: the harder it is the fewer answers that takes (Easy 63, Asian 14), then the top one (owner, v2.16.0: 3000 on
+Asian was far too much): 1500 on Asian, the same 125 more for every difficulty below it up to 2250 on Easy (linear), in right answers 17, 20, 26, 32,
+44, 65, 94. The 3 of one difficulty open one after the other (Steps; owner, v2.16.0). "Climb" = the
+difficulty goes up at level 4, 7, 10... of a game (Assets/QuickMath/config.js): Asian comes at level 10 from Lunatic, 13 from Hard (10 questions
+per level since v2.16.0; before: level 8 and 10 with 20. The levels of older games were left alone, whoever got there has the stamp)
 */
 const MathOn = (d, Icon, Stars, vi, en, Key = `math-${d}`, Goal = 60 * MultiList[Difficulties.indexOf(d)]) => {
     const key = d[0].toUpperCase() + d.slice(1)
@@ -356,14 +358,15 @@ const MathOn = (d, Icon, Stars, vi, en, Key = `math-${d}`, Goal = 60 * MultiList
 const Math1000 = (d, Icon, Stars, vi, en) => MathOn(d, Icon, Stars, vi, en, `math-${d}-1000`, 1000)
 const MathTop = (d, Goal, Icon, Stars, vi, en) => MathOn(d, Icon, Stars, vi, en, `math-${d}-top`, Goal)
 const ClimbFrom = (d, Icon, Stars, vi, en) => {
-    const key = d[0].toUpperCase() + d.slice(1), Goal = 2 * (Difficulties.length - Difficulties.indexOf(d))
+    const key = d[0].toUpperCase() + d.slice(1), Goal = 1 + HarderEvery * (Difficulties.length - 1 - Difficulties.indexOf(d))
     return { Key: `math-climb-${d}`, Group: 'games', Icon, Stars, vi: [vi, `Từ ${key} tới Asian (level ${Goal})`], en: [en, `From ${key} to Asian (level ${Goal})`], Of: p => p.mathLevel[key] ?? 0, Goal }
 }
-// Mods (v2.9.0): 20 questions survived = level 2, only games that started on Hard or harder (owner: nothing that can be farmed on Easy). A set counts
+// Mods (v2.9.0): 20 questions survived (MOD_LEVEL), only games that started on Hard or harder (owner: nothing that can be farmed on Easy). A set counts
 // for each of its mods
+const MOD_LEVEL = 1 + 20 / PerLevel
 const MathSet = (id, Icon, Stars, vi, en, [whatVi, whatEn], Test) => ({
     Key: `math-mod-${id}`, Group: 'games', Icon, Stars, vi: [vi, `${whatVi}, từ Hard: qua 20 câu`], en: [en, `${whatEn}, from Hard: 20 done`],
-    Of: p => Math.max(0, ...p.mathGames.filter(g => Difficulties.indexOf(g.from) >= Difficulties.indexOf('hard') && Test(g)).map(g => g.level)) >= 2 ? 1 : 0, Goal: 1
+    Of: p => Math.max(0, ...p.mathGames.filter(g => Difficulties.indexOf(g.from) >= Difficulties.indexOf('hard') && Test(g)).map(g => g.level)) >= MOD_LEVEL ? 1 : 0, Goal: 1
 })
 const MathMod = (mod, Icon, Stars, vi, en) => MathSet(mod, Icon, Stars, vi, en, [`Mod ${MathMods[mod].nameVi}`, MathMods[mod].name], g => g.mods.includes(mod))
 
@@ -401,27 +404,41 @@ const Stamps = [
     Uses(10000, 'old-king', 6, 'Vạn Niên', 'Ten Thousand Years'),
     Uses(15000, 'earth-crack', 6, 'Kinh Thiên Động Địa', 'Earth-Shattering'),
 
-    MathOn('easy', 'sprout', 1, 'Nhập Môn', 'First Lesson'),
-    MathOn('normal', 'pencil', 2, 'Thuần Thục', 'Well Practised'),
-    MathOn('hard', 'open-book', 2, 'Tinh Thông', 'Well Versed'),
-    MathOn('lunatic', 'evil-moon', 2, 'Nhập Ma', 'Possessed'),
-    MathOn('extra', 'spell-book', 3, 'Ngoại Hạng', 'Extra Class'),
-    MathOn('phantasm', 'magic-portal', 3, 'Ảo Mộng', 'Phantasm'),
-    MathOn('asian', 'school-bag', 4, 'Con Nhà Người Ta', 'The Kid Next Door', 'math-asian-first'),
-    Math1000('easy', 'compass', 3, 'Lão Luyện', 'Seasoned'),
-    Math1000('normal', 'pencil-ruler', 3, 'Thông Thạo', 'Fluent'),
-    Math1000('hard', 'laurels', 3, 'Xuất Chúng', 'Outstanding'),
-    Math1000('lunatic', 'dragon-spiral', 3, 'Đại Ma Đầu', 'Archfiend'),
-    Math1000('extra', 'medal', 3, 'Phi Thường', 'Extraordinary'),
-    Math1000('phantasm', 'infinity', 4, 'Ảo Diệu', 'Marvellous'),
-    { Key: 'math-asian', Group: 'games', Icon: 'brainstorm', Stars: 4, vi: ['Thần Toán', '1000 điểm ở độ khó Asian'], en: ['Divine Calculation', '1000 points on Asian'], Of: p => p.math.Asian ?? 0, Goal: 1000 },
-    MathTop('easy', 2000, 'podium', 3, 'Vô Địch Thiên Hạ', 'Unbeaten Under Heaven'),
-    MathTop('normal', 3000, 'upgrade', 3, 'Bách Chiến Bách Thắng', 'A Hundred Victories'),
-    MathTop('hard', 4000, 'brain', 4, 'Kỳ Tài', 'Prodigy'),
-    MathTop('lunatic', 5000, 'moon', 4, 'Phong Thần', 'Deified'),
-    MathTop('extra', 5000, 'burning-book', 5, 'Siêu Nhiên', 'Supernatural'),
-    MathTop('phantasm', 4000, 'portal', 5, 'Bất Khả Thi', 'Impossible'),
-    MathTop('asian', 3000, 'bowl-of-rice', 6, 'Máy Tính Chạy Bằng Cơm', 'Rice-Powered Calculator'),
+    ...Steps(
+        MathOn('easy', 'sprout', 1, 'Nhập Môn', 'First Lesson'),
+        Math1000('easy', 'compass', 3, 'Lão Luyện', 'Seasoned'),
+        MathTop('easy', 2250, 'podium', 3, 'Vô Địch Thiên Hạ', 'Unbeaten Under Heaven')
+    ),
+    ...Steps(
+        MathOn('normal', 'pencil', 2, 'Thuần Thục', 'Well Practised'),
+        Math1000('normal', 'pencil-ruler', 3, 'Thông Thạo', 'Fluent'),
+        MathTop('normal', 2125, 'upgrade', 3, 'Bách Chiến Bách Thắng', 'A Hundred Victories')
+    ),
+    ...Steps(
+        MathOn('hard', 'open-book', 2, 'Tinh Thông', 'Well Versed'),
+        Math1000('hard', 'laurels', 3, 'Xuất Chúng', 'Outstanding'),
+        MathTop('hard', 2000, 'brain', 4, 'Kỳ Tài', 'Prodigy')
+    ),
+    ...Steps(
+        MathOn('lunatic', 'evil-moon', 2, 'Nhập Ma', 'Possessed'),
+        Math1000('lunatic', 'dragon-spiral', 3, 'Đại Ma Đầu', 'Archfiend'),
+        MathTop('lunatic', 1875, 'moon', 4, 'Phong Thần', 'Deified')
+    ),
+    ...Steps(
+        MathOn('extra', 'spell-book', 3, 'Ngoại Hạng', 'Extra Class'),
+        Math1000('extra', 'medal', 3, 'Phi Thường', 'Extraordinary'),
+        MathTop('extra', 1750, 'burning-book', 5, 'Siêu Nhiên', 'Supernatural')
+    ),
+    ...Steps(
+        MathOn('phantasm', 'magic-portal', 3, 'Ảo Mộng', 'Phantasm'),
+        Math1000('phantasm', 'infinity', 4, 'Ảo Diệu', 'Marvellous'),
+        MathTop('phantasm', 1625, 'portal', 5, 'Bất Khả Thi', 'Impossible')
+    ),
+    ...Steps(
+        MathOn('asian', 'school-bag', 4, 'Con Nhà Người Ta', 'The Kid Next Door', 'math-asian-first'),
+        { Key: 'math-asian', Group: 'games', Icon: 'brainstorm', Stars: 4, vi: ['Thần Toán', '1000 điểm ở độ khó Asian'], en: ['Divine Calculation', '1000 points on Asian'], Of: p => p.math.Asian ?? 0, Goal: 1000 },
+        MathTop('asian', 1500, 'bowl-of-rice', 6, 'Máy Tính Chạy Bằng Cơm', 'Rice-Powered Calculator')
+    ),
     { Key: 'math-100', Group: 'games', Icon: 'calculator', Stars: 1, vi: ['Tính Nhẩm', '/quick-math 100 điểm'], en: ['Mental Math', '/quick-math: 100 points'], Of: p => Math.max(0, ...Object.values(p.math)), Goal: 100 },
     { Key: 'math-all', Group: 'games', Icon: 'graduate-cap', Stars: 2, vi: ['Toàn Tài', `Có điểm ở cả ${Difficulties.length} độ khó`], en: ['All-Rounder', `Score on all ${Difficulties.length} difficulties`], Of: p => Object.values(p.math).filter(n => n > 0).length, Goal: Difficulties.length },
     ClimbFrom('lunatic', 'ladder', 5, 'Vượt Cấp', 'Skipping Grades'),
@@ -496,7 +513,8 @@ for (const s of Stamps) {
     const [vi = '', en = '', hintVi = '', hintEn = ''] = Notes[s.Key] ?? []
     s.Note = { vi, en }
     s.Hint = { vi: hintVi, en: hintEn }
-    if (s.After && !hintVi) { const [first, firstEn] = ['vi', 'en'].map(l => Stamps.find(x => x.Key === s.After)[l][0]); s.Hint = { vi: `có ấn ${first} trước, em mới cho xem ấn này.`, en: `get ${firstEn} first, then I'll show you this one.` } }
+    //What opens it is a condition, no riddle
+    if (s.After && !s.Secret) { const [first, firstEn] = ['vi', 'en'].map(l => Stamps.find(x => x.Key === s.After)[l][0]); s.Hint = { vi: `có ấn ${first} trước, em mới cho xem ấn này.`, en: `get ${firstEn} first, then I'll show you this one.` } }
 }
 // The hint of a stamp whose `After` is still hidden itself: its name stays hidden too
 const FarHint = { vi: 'còn mấy nấc nữa mới tới ấn này. Cứ mở từng ấn trước nó đã nhé!', en: 'a few steps too early for this one. Open the ones before it first!' }

@@ -7,7 +7,7 @@ const Clock = require('../../Utils/clock')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
 const { Mods, IsEasy, KeyOf, ModsOf, Points, Names, Times, BlitzShare } = require('../../Assets/QuickMath/mods')
-const { SetTime, AnswerPoints } = require('./quick-math')
+const { SetTime, AnswerPoints, IsLonger, IsHarder } = require('./quick-math')
 const { NextEqt } = require('./quick-math-mods')
 const { Choices, RangeOf } = require('./quick-math-choices')
 const { GameEmbed, Capital } = require('./quick-math-setup')
@@ -20,7 +20,7 @@ const { Difficulties } = QM
 /*
 /quick-math mode:Single Player (v2.4.0: the answer is picked with a button, one of them is right; only the multiplayer is typed): question after
 question, harder and harder, until the lives are gone or the player stops. Everything happens on one message.
-- a wrong answer or none in time costs a life, a new level (every 20 questions) gives one back
+- a wrong answer or none in time costs a life, a new level (every QM.PerLevel questions) gives one back
 - the score follows the starting difficulty (AnswerPoints), the best one per server + starting difficulty is saved (/quick-math-top)
 - times = Discord's: from the moment the question was shown to the press, so a slow connection costs nothing
 - mods (v2.8.0, Assets/QuickMath/mods.js): the score is kept without their multiplier, only what is shown is multiplied (Worth). Blitz = one clock,
@@ -28,7 +28,6 @@ question, harder and harder, until the lives are gone or the player stops. Every
 - the result is always shown before the database is touched, and a copy of the game is kept there (running-games.js): when something
   breaks or Seia is closed, the score so far still counts (Interrupted here, SettleSolo after a restart)
 */
-const LEVEL_UP = 20                             // questions per level
 const RIGHT_MS = 1000, WRONG_MS = 2500          // how long the answer of a question stays
 const TEXT_MS = 3000                            // "difficulty up"
 const LATE_MS = 1500                            // a press made in time can arrive a bit later
@@ -83,7 +82,7 @@ function ChoiceRows(vi, no, { list, right }, { shown = false, picked = null, ask
 
 async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     const vi = (LangKey === 'vi'), Line = (v, e) => (vi) ? v : e, { user, channel } = interaction, OfficialKey = Capital(OriginalDiff)
-    let Difficulty = OriginalDiff, level = 0, count = 0, score = 0, correct = 0, asked = 0, NextUp = 4, quick = 0
+    let Difficulty = OriginalDiff, level = 0, count = 0, score = 0, correct = 0, asked = 0, quick = 0
     const Has = (mod) => mods.includes(mod), MaxLives = (Has('sudden')) ? 1 : (Has('lives')) ? Mods.lives.Lives : QM.Lives, Worth = (points) => Points(points, mods)
     const CountOf = (d) => { const n = QM.Choices[Difficulties.indexOf(d)]; return (Has('less')) ? Mods.less.Count[n] ?? n : n }
     //Time of a question. Face Down: some more for every row there is to open
@@ -105,8 +104,8 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     //The setup card (Components V2) becomes the start of the game, and stays its only message
     const ModLines = mods.map(m => `\n▸ **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`).join('')
     const message = await interaction.editReply(Card(Line(
-        `**Độ khó** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(SecondsOf(OriginalDiff, 1))}\nChúc Sensei may mắn nhé!\n> 1. Chỉ có **một đáp án đúng**, Sensei bấm nút để chọn.\n> 2. Chọn sai hoặc hết giờ thì mất 1 mạng, ${(MaxLives > 1) ? `hết \`${MaxLives}\` mạng là xong ván. Qua mỗi level (\`${LEVEL_UP}\` câu) được hồi 1 mạng.` : 'mà ván này chỉ có đúng 1 mạng thôi.'}\n> 3. Trả lời càng nhanh càng nhiều điểm. Làm ơn **đừng** dùng máy tính, bot hay A.I nha.${ModLines}`,
-        `**Difficulty** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(SecondsOf(OriginalDiff, 1))}\nGood luck, Sensei!\n> 1. Only **one answer is right**, press its button.\n> 2. A wrong answer or none in time costs a life, ${(MaxLives > 1) ? `the game is over after \`${MaxLives}\`. Each level (\`${LEVEL_UP}\` questions) gives one back.` : 'and you only have one in this game.'}\n> 3. The faster, the more points. Please **don't** use calculators, bots or A.I.${ModLines}`)))
+        `**Độ khó** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(SecondsOf(OriginalDiff, 1))}\nChúc Sensei may mắn nhé!\n> 1. Chỉ có **một đáp án đúng**, Sensei bấm nút để chọn.\n> 2. Chọn sai hoặc hết giờ thì mất 1 mạng, ${(MaxLives > 1) ? `hết \`${MaxLives}\` mạng là xong ván. Qua mỗi level (\`${QM.PerLevel}\` câu) được hồi 1 mạng.` : 'mà ván này chỉ có đúng 1 mạng thôi.'}\n> 3. Trả lời càng nhanh càng nhiều điểm. Làm ơn **đừng** dùng máy tính, bot hay A.I nha.${ModLines}`,
+        `**Difficulty** \`${OfficialKey}\` | ${Pickable(OriginalDiff)} | ${Wait(SecondsOf(OriginalDiff, 1))}\nGood luck, Sensei!\n> 1. Only **one answer is right**, press its button.\n> 2. A wrong answer or none in time costs a life, ${(MaxLives > 1) ? `the game is over after \`${MaxLives}\`. Each level (\`${QM.PerLevel}\` questions) gives one back.` : 'and you only have one in this game.'}\n> 3. The faster, the more points. Please **don't** use calculators, bots or A.I.${ModLines}`)))
     const Edit = EditMessage(interaction, message), started = Clock.Now()
 
     /*
@@ -254,19 +253,15 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
 
     async function Questions() {
         while (!over) {
-            //Every 20 questions: level up. Difficulty up every 2 levels from level 4 (until Asian), more time on odd levels from level 3
-            //(until CapLevel, after that nothing changes anymore)
-            if (count % LEVEL_UP === 0) {
+            //Level up. What each level brings: Assets/QuickMath/config.js (until CapLevel, after that only the difficulty goes on, until Asian)
+            if (count % QM.PerLevel === 0) {
                 count = 0
                 level++
                 Did.Level = level
                 const back = level > 1 && lives < MaxLives, before = Difficulty
                 if (back) lives++
-                if (level === NextUp && Difficulty !== Difficulties.at(-1)) {
-                    Difficulty = Difficulties[Difficulties.indexOf(Difficulty) + 1]
-                    NextUp += 2
-                }
-                const up = Difficulty !== before, longer = level > 2 && level % 2 === 1 && level <= QM.CapLevel
+                if (IsHarder(level) && Difficulty !== Difficulties.at(-1)) Difficulty = Difficulties[Difficulties.indexOf(Difficulty) + 1]
+                const up = Difficulty !== before, longer = IsLonger(level)
                 if (level > 1) {
                     await Show(Card([
                         `## ${(up) ? Line('Lên Độ Khó!', 'Difficulty Up!') : `Level ${level}!`}`,

@@ -3,13 +3,20 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.15.3 (heh.)
+> v2.16.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.16.0
+
+- `/quick-math`, single player: a level is 10 questions now (20 before), so lives come back twice as fast. The difficulty goes up every 3 levels (level 4, 7, 10...), the equations get longer every 3 levels (level 3, 6, 9, 12). Points are counted like before
+- Stamp Book: a stamp that waits for the one before it shows a chain link now and says which one opens it (the `/quick-math` stamps of one difficulty too), the "?" is only for the secret ones
+- The goals of the highest `/quick-math` stamps are even now: 1500 on Asian (was 3000), 125 more for each easier difficulty, up to 2250 on Easy
+- Stamp Book: the picture of Feeling the Way was nearly empty
 
 ## Changelog - v2.15.3
 

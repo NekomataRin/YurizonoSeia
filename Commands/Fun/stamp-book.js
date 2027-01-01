@@ -82,7 +82,7 @@ module.exports = {
                 return { embeds: [Embed(Line)], stacked: Pictures.map(([, Ref]) => Ref), files: Pictures.map(([File]) => File) }
             } catch (err) {
                 Log.Error('/stamp-book: details picture failed, text instead:', err)
-                return Text(`${Line}\n${list.map(s => (s.At) ? `${StampLine(s, vi, true)}\n-# ${s.Note[Lang]}` : (s.Secret) ? `▸ ???\n-# ${s.Hint[Lang]}` : StampLine(s, vi, true)).join('\n')}`)
+                return Text(`${Line}\n${list.map(s => (s.At) ? `${StampLine(s, vi, true)}\n-# ${s.Note[Lang]}` : (s.Secret) ? `▸ ${(s.Chained) ? (vi ? 'Đang khoá' : 'Locked') : '???'}\n-# ${s.Hint[Lang]}` : StampLine(s, vi, true)).join('\n')}`)
             }
         }
 

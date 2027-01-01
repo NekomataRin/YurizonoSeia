@@ -129,7 +129,7 @@ module.exports = {
     'math-extra': ['Số thập phân xuất hiện. Sensei hít một hơi thật sâu rồi hẵng tính.', 'Here come the decimals. Take a deep breath before you count.'],
     'math-phantasm': ['Mười hai giây cho một phép tính như vậy, em tưởng mình đang nằm mơ.', 'Twelve seconds for something like that? I thought I was dreaming.'],
     'math-asian-first': ['Con nhà người ta trong lời kể của mẹ, hoá ra là Sensei.', 'The kid next door your mother always talks about: so it was you.'],
-    'math-climb-lunatic': ['Qua một trăm bốn mươi câu mới lên tới đây. Sensei leo cầu thang hay đi thang máy vậy?', 'A hundred and forty questions to get up here. Did you take the stairs or the elevator?'],
+    'math-climb-lunatic': ['Qua chín mươi câu mới lên tới đây. Sensei leo cầu thang hay đi thang máy vậy?', 'Ninety questions to get up here. Did you take the stairs or the elevator?'],
     'math-climb-hard': ['Cá chép bơi từ Hard, vượt vũ môn hoá rồng ở Asian. Đẹp quá, Sensei.', 'The carp swam up from Hard, leapt the gate and became a dragon at Asian.'],
     // Mods of /quick-math
     'math-mod-find': ['Hồi đi học ghét tìm x lắm mà. Giờ Sensei đi tìm nó hai mươi lần, còn tìm thấy hết.', 'You hated looking for x at school. Now you found it twenty times in a row of your own free will.'],

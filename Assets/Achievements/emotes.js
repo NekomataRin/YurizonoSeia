@@ -97,7 +97,7 @@ module.exports = {
     '2048-limit-256': '<:SaltBread1:1400872812884791310>',
     '2048-limit-512': '<a:LYG_TighnariNotes:1090126010571300874>',
     '2048-controls-256': '<:LYG_CirnoBaka:1183281225620783154>',
-    '2048-controls-512': '<a:LYG_OkayuPeek:970314505433268266>',
+    '2048-controls-512': '<:LYG_YoumuThink:1113907993013125131>',
     '2048-controls-1024': '<:TenshiSmug:1205836795527569469>',
     '2048-rotate-256': '<a:LYG_Loading:900784653701627925>',
     '2048-frozen-256': '<:MikaSob:1416618293116010547>',

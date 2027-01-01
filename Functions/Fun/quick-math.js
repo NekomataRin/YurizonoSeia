@@ -85,16 +85,14 @@ function Profile(Difficulty, level) {
     }
 }
 
-// How many numbers an equation has: 2 at level 1, +1 every 2 levels from level 3 (max MaxOperands)
-function OperandCount(level) {
-    let input = 2
-    for (let i = 0; i <= Math.min(level, QM.CapLevel); i++) {
-        if (i % 2 === 1 && i > 2 && i < 12) input++
-        else if (i >= 12 && i % 3 === 0 && i < 21) input++
-        else if (i >= 21 && i % 5 === 0) input++
-    }
-    return Math.min(input, QM.MaxOperands)
-}
+// Equations get one number longer, with more time, at these levels (3, 6, 9, 12: until CapLevel). Longer = how often that happened so far
+const IsLonger = (level) => level <= QM.CapLevel && level % QM.LongerEvery === 0
+const Longer = (level) => Math.floor(Math.min(Math.max(Number(level), 0), QM.CapLevel) / QM.LongerEvery)
+// The next difficulty starts at these levels (4, 7, 10...)
+const IsHarder = (level) => level > 1 && (level - 1) % QM.HarderEvery === 0
+
+// How many numbers an equation has: 2 at level 1
+const OperandCount = (level) => Math.min(2 + Longer(level), QM.MaxOperands)
 
 // A number that is added / subtracted ('add') or multiplied / divided ('mul'). Never × 1 or ÷ 1
 function RandomNumber(P, kind, top) {
@@ -268,14 +266,10 @@ function IsCorrect(content, Eqt) {
     return ToCents(typed) === Eqt.Cents
 }
 
-// Answer time (s): grows every 2 levels from level 3 (until CapLevel)
+// Answer time (s), more when the equations get longer
 function SetTime(Difficulty, lvl) {
     const idx = QM.Difficulties.indexOf(Difficulty)
-    let Time = QM.Timer[idx]
-    for (let i = 0; i <= Math.min(Number(lvl), QM.CapLevel); i++) {
-        if (i % 2 === 1 && i > 2) Time += QM.StackAdd[idx]
-    }
-    return Time
+    return QM.Timer[idx] + QM.StackAdd[idx] * Longer(lvl)
 }
 
 const MultiOf = (Difficulty) => QM.MultiList[QM.Difficulties.indexOf(Difficulty)]
@@ -289,4 +283,4 @@ function AnswerPoints(Difficulty, correct, left) {
 // An answer in cents as a number of an equation: 12 | 12.50 | (-7)
 const FromCents = (cents) => Trim(Num(cents, 2)), FormatCents = (cents) => Format(FromCents(cents))
 
-module.exports = { ANS, FromCents, FormatCents, CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, Profile }
+module.exports = { ANS, FromCents, FormatCents, CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, IsLonger, IsHarder, Profile }

@@ -1,6 +1,6 @@
 /*
 /quick-math settings
-The difficulty goes up during the game (level 4, 6, 8... until Asian), the numbers follow the current difficulty.
+The difficulty goes up during the game (level 4, 7, 10... until Asian), the numbers follow the current difficulty.
 
 Profiles (numbers of each difficulty), ranges are [level 1, CapLevel] and grow slowly in between,
 so a difficulty never goes past its own max:
@@ -53,10 +53,17 @@ const QuickMathConfig = {
         asian: { Add: [100, 250], Mul: [10, 25], Quotient: [25, 50], MaxFactors: 3, AddDecimals: true, MulDecimals: true, AddNegative: true, MulNegative: true, DivDecimals: 2, NiceDivisors: true, MulChance: 0.5 }
     },
 
+    // Single player (v2.16.0, owner: 20 questions per level took too long): a level = PerLevel questions. Every HarderEvery levels the next
+    // difficulty (level 4, 7, 10...), every LongerEvery levels one number + StackAdd seconds more (level 3, 6, 9, 12). With 10 questions and both
+    // still every 2 levels, the highest goal on Easy would have been as hard as the one on Phantasm (simulated). Changing one of them moves the
+    // level stamps (Assets/Achievements/stamps.js reads them) and the goals there
+    PerLevel: 10,
+    HarderEvery: 3,
+    LongerEvery: 3,
     // Every result (and every step of the calculation) stays inside -Limit -> Limit
     Limit: 99999.99,
     // After this level nothing gets harder anymore (numbers, amount of numbers, answer time)
-    CapLevel: 10,
+    CapLevel: 12,
     // Most numbers in one equation
     MaxOperands: 6,
     // Chance that a number is multiplied / divided instead of added / subtracted
@@ -64,7 +71,7 @@ const QuickMathConfig = {
     MulChanceEarly: 0.2,
     MulChanceFromLevel: 3,
     // ( ) from this level
-    ParenLevel: 4,
+    ParenLevel: 5,
     ParenChance: 0.3,
     NegativeChance: 0.35,
     AsianDivisors: [0.25, 0.5, 0.75, 1.25, 1.5, 2.5, 7.5, 12.5],

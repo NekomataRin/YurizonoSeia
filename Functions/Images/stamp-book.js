@@ -10,8 +10,8 @@ const { Top3 } = require('../../Assets/RankCards/tiers')
 /*
 The pictures of /stamp-book. All of them have the shape of P.SCREEN_W x SCREEN_H, so they can be read on PC and phone without opening them:
 1. the whole book: 4 pages (Parts) of one picture each (owner, v2.5.0: several under each other were too much to scroll), the first with the header + the numbers per star. Only the seals, as big as they
-   fit (their names can't be big enough to read there): in colour = theirs, grey = not yet, "?" = a secret one or a character of
-   /omikuji the user hasn't met (`Face`)
+   fit (their names can't be big enough to read there): in colour = theirs, grey = not yet, a chain link = it waits for the stamp before it
+   (`Chained`), "?" = a secret one or a character of /omikuji the user hasn't met (`Face`)
 2. the details (menu under them): PER_PAGE stamps of one section on 2 pictures, 2 per row, with the name, how to get it, what Seia says
    about it (notes.js; a secret one that isn't found yet only gives a hint), how far the user is and how many people of the server have it
 - one stamp that can't be earned anymore (`Why` = 'over') or not on this server (`Why` = 'away', no Iochi Mari): faint, hatched, with a small tape
@@ -55,8 +55,31 @@ function SealShape(ctx, x, y, s, i = 0) {
     P.polygon(ctx, [[x + i, y + i], [x + s - cut - i * 0.4, y + i], [x + s - i, y + cut + i * 0.4], [x + s - i, y + s - i], [x + cut + i * 0.4, y + s - i], [x + i, y + s - cut - i * 0.4]])
 }
 
+// One chain link in the middle of a seal: lying, flat, in the colour and the line width of the "?" (owner: no texture, nothing raised)
+function drawLink(ctx, x, y, s, color) {
+    const r = s * 0.12, end = s * 0.15
+    ctx.save()
+    ctx.translate(x + s / 2, y + s / 2)
+    ctx.strokeStyle = color
+    ctx.lineWidth = s * 0.075
+    for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(side * s * 0.075, -r)
+        ctx.lineTo(side * end, -r)
+        ctx.arc(side * end, 0, r, -Math.PI / 2, Math.PI / 2, side < 0)
+        ctx.lineTo(side * s * 0.075, r)
+        ctx.stroke()
+    }
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-s * 0.1, 0)
+    ctx.lineTo(s * 0.1, 0)
+    ctx.stroke()
+    ctx.restore()
+}
+
 // The seal: the colours of its stars with a dark icon pressed into it, or its emote (stamp.Picture) in a frame of those colours.
-// Not owned = grey, secret = "?"
+// Not owned = grey, secret = "?", chain link = the stamp before it comes first
 function drawSeal(ctx, x, y, s, stamp, owned) {
     ctx.save()
     SealShape(ctx, x, y, s)
@@ -82,7 +105,8 @@ function drawSeal(ctx, x, y, s, stamp, owned) {
     ctx.strokeStyle = (owned) ? 'rgba(16, 14, 22, 0.62)' : '#3d4150'
     ctx.stroke()
     const color = (owned) ? '#15131c' : OFF
-    if (stamp.Veil || (!owned && (stamp.Secret || stamp.Face))) P.text(ctx, '?', x + s / 2, y + s * 0.68, { size: Math.round(s * 0.5), color, align: 'center', line: 0.01 })
+    if (stamp.Chained && (stamp.Veil || !owned)) drawLink(ctx, x, y, s, color)
+    else if (stamp.Veil || (!owned && (stamp.Secret || stamp.Face))) P.text(ctx, '?', x + s / 2, y + s * 0.68, { size: Math.round(s * 0.5), color, align: 'center', line: 0.01 })
     else drawIcon(ctx, stamp.Icon, x + s * 0.17, y + s * 0.17, s * 0.66, color)
     ctx.restore()
 }
@@ -302,16 +326,20 @@ const StampPages = (list) => (Closed(list)) ? [list.slice(0, ON_FIRST)]
 
 function drawTile(ctx, x, y, stamp, owners, star, vi) {
     const lang = (vi) ? 'vi' : 'en', other = (vi) ? 'en' : 'vi', owned = !!stamp.At, hidden = stamp.Secret && !owned, color = P.Bright(Colors[stamp.Stars - 1], 0.45)
-    const [name, how] = (hidden) ? ['???', (stamp.After) ? (vi ? 'Chưa mở khoá' : 'Still locked') : (vi ? 'Ấn bí mật' : 'Secret stamp')] : stamp[lang], tx = x + SEAL + 42, right = x + TILE_W - 22, maxW = right - tx
+    const chained = stamp.Chained && (hidden || stamp.Veil)
+    const [name, how] = (chained) ? (vi ? ['Đang khoá', (stamp.Veil) ? stamp[lang][1] : 'Cần có ấn trước nó'] : ['Locked', (stamp.Veil) ? stamp[lang][1] : 'Needs the stamp before it'])
+        : (hidden) ? ['???', vi ? 'Ấn bí mật' : 'Secret stamp'] : stamp[lang], tx = x + SEAL + 42, right = x + TILE_W - 22, maxW = right - tx
     P.panel(ctx, x, y, TILE_W, TILE_H, (owned) ? color : null, 20)
     drawSeal(ctx, x + 20, y + 18, SEAL, stamp, owned)
     drawStars(ctx, star, stamp.Stars, x + 20 + (SEAL - StarsWidth(star, stamp.Stars, 28)) / 2, y + SEAL + 40, 28, owned)
 
     P.text(ctx, name, tx, y + 48, { size: 38, min: 26, color: (owned) ? '#ffffff' : P.GREY, maxW, line: 5 })
     //The name in the other language too, the memes have only one
-    P.text(ctx, (hidden || stamp[other][0] === name) ? how : `${how}  ·  ${stamp[other][0]}`, tx, y + 86, { size: 26, min: 16, color: P.GREY, maxW })
+    P.text(ctx, (hidden || chained || stamp[other][0] === name) ? how : `${how}  ·  ${stamp[other][0]}`, tx, y + 86, { size: 26, min: 16, color: P.GREY, maxW })
 
-    const note = (hidden) ? ((stamp.Hint[lang]) ? `${vi ? 'Gợi ý' : 'Hint'}: ${stamp.Hint[lang]}` : '') : stamp.Note[lang]
+    //What opens a chained one is no riddle: a plain sentence
+    const Plain = (text) => text.replace(/^(Gợi ý|Hint): /, '').replace(/^./u, (letter) => letter.toUpperCase())
+    const note = (hidden) ? ((!stamp.Hint[lang]) ? '' : (chained) ? Plain(stamp.Hint[lang]) : `${vi ? 'Gợi ý' : 'Hint'}: ${stamp.Hint[lang]}`) : (chained) ? Plain(stamp.Note[lang]) : stamp.Note[lang]
     ctx.font = `400 27px ${P.FONT}`
     Wrap(ctx, note, maxW, 3).forEach((line, i) => P.text(ctx, line, tx, y + 129 + i * 33, { size: 27, weight: 400, color: (owned) ? '#f0f0f8' : '#a4a7ba' }))
 

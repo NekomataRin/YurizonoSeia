@@ -156,7 +156,8 @@ async function BookOf(GuildID, UserID) {
     const p = await ProgressOf(GuildID, UserID, [...new Set(All.filter(s => !s.Why).map(s => s.Group))], Book)
     //After: like a secret one until the user has the stamp before it. Locked = that one is hidden too, so its name can't be the hint
     const Shut = (s) => !!s?.After && !Book.Stamps[s.After], Locked = (s) => Shut(s) && !Book.Stamps[s.Key] && Shut(All.find(x => x.Key === s.After))
-    return All.map(s => ({ ...s, Secret: s.Secret || Shut(s), Hint: (Locked(s) && s.Hint.vi.includes('em mới cho xem')) ? FarHint : s.Hint, At: Book.Stamps[s.Key] ?? null, ...(s.Why) ? { Now: 0 } : { Goal: GoalFor(s, p), Now: Math.min(s.Of(p), GoalFor(s, p)) } }))
+    //Chained = it only waits for the stamp before it: a chain link on the picture, the "?" is for the real secrets (owner, v2.16.0)
+    return All.map(s => ({ ...s, Secret: s.Secret || Shut(s), Chained: !s.Secret && Shut(s) && !Book.Stamps[s.Key], Hint: (Locked(s) && s.Hint.vi.includes('em mới cho xem')) ? FarHint : s.Hint, At: Book.Stamps[s.Key] ?? null, ...(s.Why) ? { Now: 0 } : { Goal: GoalFor(s, p), Now: Math.min(s.Of(p), GoalFor(s, p)) } }))
         .map(s => (s.At || s.Now >= s.Goal) ? s : (s.Limited) ? { ...s, Why: 'over' } : (OfMari.includes(s.Group) && !HasMari(GuildID)) ? { ...s, Why: 'away' } : s)
 }
 
@@ -171,10 +172,10 @@ function VeilBook(Theirs, Mine) {
         if (!own || own.At) return s
         //A character of /omikuji: the name is no secret, the face is
         if (!own.Secret) return (s.Face && s.At) ? { ...s, Veil: true } : s
-        if (!s.At) return { ...s, Secret: true, Hint: own.Hint }
+        if (!s.At) return { ...s, Secret: true, Chained: own.Chained, Hint: own.Hint }
         const Hint = (lang, word, none) => (own.Hint[lang]) ? `${word}: ${own.Hint[lang]}` : none
         return {
-            ...s, Veil: true, Secret: false,
+            ...s, Veil: true, Secret: false, Chained: own.Chained,
             vi: ['???', 'Sensei chưa mở ấn này'], en: ['???', 'You haven\'t found this one'],
             Note: { vi: Hint('vi', 'Gợi ý', 'Sensei tự đi tìm nhé, em không mách đâu.'), en: Hint('en', 'Hint', 'Look for it yourself, I won\'t tell.') }
         }
