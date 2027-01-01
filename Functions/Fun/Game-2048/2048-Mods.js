@@ -138,7 +138,7 @@ function NextTurn(mod, moves) {
 }
 
 // Move Limit: moves to reach a tile. Every move brings a new one, worth 24/11 on average (10 times a 2, once a 4).
-// wide = a game that was saved before v2.13.0: it goes on with the 10% it started with, and its undos cost nothing more
+// wide = the 10% for every tile from before v2.13.0 (Game2048.Renew)
 function MoveLimit(tile, wide = false) {
     const { Extra } = Mods.limit, percent = (wide) ? 10 : Extra[tile] ?? Math.min(...Object.values(Extra))
     return Math.ceil(tile * 11 / 24 * (100 + percent) / 100)

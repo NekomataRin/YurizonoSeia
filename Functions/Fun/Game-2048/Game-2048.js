@@ -83,7 +83,8 @@ class Game2048 {
         this.fuse = (this.On('bomb-true')) ? Mods['bomb-true'].Seconds * 1000 : 0           // Time Bomb: ms until this bomb blows / the next one lands
         this.early = 0           // ... ms the next one lands earlier because the last move defused one (an undo gives them back)
         this.bonus = 0           // seconds the last move added to the clock
-        this.wide = false        // Move Limit: saved before v2.13.0, it keeps the rules it started with
+        this.wide = 0            // Move Limit: the tile that still has its limit from before v2.13.0 (Renew), 0 = none
+        this.paid = 0            // ... undos from before it: they cost nothing more
         this.raised = false      // Move Limit: the last move reached the tile, the next one is the goal now
 
         // For the stamps: undos used (null = unknown, a game saved before v2.0.0), biggest tile so far, moves made until each tile
@@ -123,10 +124,19 @@ class Game2048 {
         return Math.max(Mods.limit.From, this.biggest * 2)
     }
     get spent() {
-        return this.now.moves + (this.undos ?? 0) * ((this.wide) ? 1 : 2)
+        return this.now.moves + (this.undos ?? 0) * 2 - this.paid
+    }
+    LimitOf(tile) {
+        return MoveLimit(tile, tile === this.wide)
     }
     get movesLeft() {
-        return (this.On('limit')) ? Math.max(MoveLimit(this.goal, this.wide) - this.spent, 0) : null
+        return (this.On('limit')) ? Math.max(this.LimitOf(this.goal) - this.spent, 0) : null
+    }
+    // A game saved before v2.13.0 goes on with the limits of today (owner). Only when that leaves it nearly nothing (or less), the tile it's on
+    // its way to keeps the old limit: nobody opens a game that is already lost
+    Renew() {
+        this.paid = this.undos ?? 0
+        this.wide = (MoveLimit(this.goal) - this.spent <= 10) ? this.goal : 0
     }
 
     Feat(name, happened) {
@@ -287,7 +297,7 @@ class Game2048 {
         this.Feat('turnUp', grown && max >= 256 && this.On('rotate') && this.now.moves % Mods.rotate.Every === 0)
         this.Feat('blind', grown && max >= 512 && blind)
         this.raised = grown && this.On('limit') && max >= Mods.limit.From
-        this.Feat('lastMove', this.raised && this.spent === MoveLimit(max, this.wide))
+        this.Feat('lastMove', this.raised && this.spent === this.LimitOf(max))
         this.Feat('buzzer', grown && max >= 128 && this.On('blitz') && this.clock <= 5000)
         for (let tile = this.biggest * 2; tile <= max && this.biggest; tile *= 2) {
             this.spentAt[tile] = this.now.moves + (this.undos ?? 0)
@@ -357,13 +367,17 @@ class Game2048 {
 
     // game -> what is saved (Database/Fun/game-2048.js), the board is shown once when it's loaded again
     Save() {
-        const { mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, wide } = this
-        return { Shape: 2, mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, ...(this.On('limit')) ? { wide } : {}, timestamp: `${Clock.Now()}` }
+        const { mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, wide, paid } = this
+        return { Shape: 2, mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, ...(this.On('limit')) ? { wide, paid } : {}, timestamp: `${Clock.Now()}` }
     }
     Load(Saved) {
         const Stats = structuredClone((Saved.Shape === 2) ? Saved : FromOld(Saved))
         for (const field of ['now', 'last', 'locked', 'lost', 'ended', 'clock', 'fuse', 'undos', 'biggest', 'spentAt', 'defused', 'feats']) if (Stats[field] !== undefined) this[field] = Stats[field]
-        this.wide = this.On('limit') && (Stats.wide ?? true)
+        //wide: a number since v2.13.1. v2.13.0 wrote false for its own games, true for older ones that were opened again
+        if (this.On('limit')) {
+            if (Stats.wide === undefined || Stats.wide === true) this.Renew()
+            else Object.assign(this, { wide: Number(Stats.wide), paid: Stats.paid ?? 0 })
+        }
         this.showOnce = true
         return this
     }
@@ -397,7 +411,7 @@ class Game2048 {
             swaps: EVERY_CELL.flatMap(([r, c], i) => (cells[r][c]?.swapped && !Seen(cells[r][c])) ? [i + 1] : []),
             ice: Told(ice, ice?.frozen), bombs, bombIn: (bombs.length) ? null : In('bomb') ?? In('bomb-random'),
             clock: (this.On('blitz')) ? Math.max(this.clock, 0) : null, fuse: (this.On('bomb-true')) ? Math.max(this.fuse, 0) : null, bonus: this.bonus,
-            limit: (this.On('limit')) ? { goal: this.goal, left: this.movesLeft, all: MoveLimit(this.goal, this.wide), spent: this.spent, raised: this.raised } : null,
+            limit: (this.On('limit')) ? { goal: this.goal, left: this.movesLeft, all: this.LimitOf(this.goal), spent: this.spent, raised: this.raised } : null,
             defused: (this.mods.some(mod => Mods[mod].Bomb)) ? this.now.out ?? 0 : null,
             score, points: this.points, gained: Points(gained, this.mods), moves, tile: (visible) ? this.MaxTile() : null, undo: this.canUndo, locked: this.locked
         }
