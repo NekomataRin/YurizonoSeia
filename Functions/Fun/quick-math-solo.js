@@ -9,7 +9,7 @@ const QM = require('../../Assets/QuickMath/config')
 const { Mods, KeyOf, ModsOf, Points, Names, Times, BlitzShare } = require('../../Assets/QuickMath/mods')
 const { SetTime, AnswerPoints } = require('./quick-math')
 const { NextEqt } = require('./quick-math-mods')
-const { Choices } = require('./quick-math-choices')
+const { Choices, RangeOf } = require('./quick-math-choices')
 const { GameEmbed, Capital } = require('./quick-math-setup')
 const { NEVER, StartGame, SendLate } = require('./running-games')
 const Log = require('../../Utils/logger')
@@ -278,12 +278,12 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
                 if (over) return
             }
 
-            const Eqt = NextEqt(level, Difficulty, mods, ans), options = Choices(Eqt, CountOf(Difficulty)), no = ++asked, full = TimeOf() * 1000, ms = clock ?? full
+            const Eqt = NextEqt(level, Difficulty, mods, ans), options = Choices(Eqt, CountOf(Difficulty)), range = RangeOf(options), no = ++asked, full = TimeOf() * 1000, ms = clock ?? full
             ans = Eqt.Cents
-            //covered = the equation is gone (Hidden), row = the row that is open (Face Down; undefined without it), faded = hidden (Memory), open = still waiting for the answer
+            //covered = the equation is gone (Hidden), row = the row that is open (Face Down; undefined without it), faded = hidden (Memory), told = the range is there (Hint), open = still waiting for the answer
             const timers = []
-            let row = (Has('down')) ? null : undefined, turns = 0, covered = false, faded = false, open = true, stopping = false, until = 0
-            const Question = () => Card(`${Info()}\n> **${Line('Hết giờ', 'Time is up')}** <t:${Math.round(until / 1000)}:R>\n\`\`\`js\n${(covered) ? '? ? ?' : Eqt.Text}\`\`\``, { rows: ChoiceRows(vi, no, options, { asked: stopping, row, faded }) })
+            let row = (Has('down')) ? null : undefined, turns = 0, covered = false, faded = false, told = false, open = true, stopping = false, until = 0
+            const Question = () => Card(`${Info()}\n> **${Line('Hết giờ', 'Time is up')}** <t:${Math.round(until / 1000)}:R>\n\`\`\`js\n${(covered) ? '? ? ?' : Eqt.Text}\`\`\`${(told) ? `\n<:SeiaPeek:1244890461592621147> ${Line('**Gợi ý:** đáp án nằm trong khoảng', '**Hint:** the answer is between')} \`${range[0]}\` ${Line('đến', 'and')} \`${range[1]}\`` : ''}`, { rows: ChoiceRows(vi, no, options, { asked: stopping, row, faded }) })
             Copy()
             early = []
             until = Clock.Now() + 400 + ms
@@ -291,7 +291,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
             if (over) return
             until = start + ms
             //Shows the question as it is now, nothing when that is on the screen already. -> when it was shown
-            const Sign = () => [covered, faded, stopping, row].join()
+            const Sign = () => [covered, faded, told, stopping, row].join()
             let drawn = Sign(), drawnAt = start
             const Draw = () => Show(() => {
                 const sign = Sign()
@@ -309,6 +309,7 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
             }, Math.max(at - Clock.Now(), 0)))
             if (Has('hidden')) After(start + Mods.hidden.Seconds * 1000, () => { covered = true })
             if (Has('fade')) After(start + full * Mods.fade.Share, () => { faded = true })
+            if (Has('hint')) After(start + full * Mods.hint.Share, () => { told = true })
             //Face Down: one row is open at a time (owner: fewer presses and edits than card by card), for a few seconds from the moment it was shown
             const Flip = (want) => {
                 if (row === want) return null

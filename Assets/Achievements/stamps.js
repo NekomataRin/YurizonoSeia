@@ -393,9 +393,11 @@ const Stamps = [
     Uses(200, 'shaking-hands', 3, 'Tri Âm', 'Kindred Spirit'),
     Uses(500, 'linked-rings', 4, 'Tâm Giao', 'Heart to Heart'),
     Uses(1000, 'footsteps', 4, 'Đồng Hành', 'Travel Companion'),
-    Uses(2500, 'chained-heart', 5, 'Bất Ly Thân', 'Inseparable'),
+    Uses(2500, 'chained-heart', 4, 'Bất Ly Thân', 'Inseparable'),
     Uses(5000, 'nested-hearts', 5, 'Tri Kỷ', 'Soulmate'),
+    Uses(7500, 'three-friends', 5, 'Đồng Cam Cộng Khổ', 'Through Thick and Thin'),
     Uses(10000, 'old-king', 6, 'Vạn Niên', 'Ten Thousand Years'),
+    Uses(15000, 'earth-crack', 6, 'Kinh Thiên Động Địa', 'Earth-Shattering'),
 
     MathOn('easy', 'sprout', 1, 'Nhập Môn', 'First Lesson'),
     MathOn('normal', 'pencil', 2, 'Thuần Thục', 'Well Practised'),

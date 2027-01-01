@@ -36,7 +36,9 @@ module.exports = {
     'uses-1000': ['Một nghìn lần Sensei gọi, một nghìn lần em có mặt. Khen em đi?', 'You called a thousand times, and I came a thousand times. Praise me?'],
     'uses-2500': ['Sensei đi đâu em theo đó. Thật ra là Sensei có cho em nghỉ đâu.', 'I go wherever you go. Well, you never give me a day off.'],
     'uses-5000': ['Năm nghìn lần rồi mà Sensei vẫn chưa chán em. Em cảm động lắm.', 'Five thousand times, and you\'re still not tired of me. I\'m touched.'],
+    'uses-7500': ['Sensei thức khuya thì em cũng thức khuya. Khổ chung thì đỡ khổ... em chợp mắt chút thôi nha.', 'You stay up late, so I stay up late. Shared trouble is half the... let me close my eyes for a second.'],
     'uses-10000': ['Khoan đã... MƯỜI NGHÌN lần á? Sensei có ổn không vậy?!', 'Wait... TEN THOUSAND times? Sensei, are you okay?!'],
+    'uses-15000': ['Alo alo, cả Kivotos nghe rõ trả lời: MƯỜI LĂM NGHÌN lần! Đất rung tới tận đây rồi nè!', 'Testing, testing. Attention, all of Kivotos: FIFTEEN THOUSAND times! The ground is shaking!'],
 
     // Minigames
     'math-100': ['Cộng trừ nhân chia trong đầu, xong trước cả khi tìm thấy máy tính.', 'Done in your head before anyone found the calculator.'],

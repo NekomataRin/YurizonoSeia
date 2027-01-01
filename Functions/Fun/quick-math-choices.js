@@ -87,4 +87,21 @@ function Choices(Eqt, count = 4) {
     }
 }
 
-module.exports = { Choices, Mistakes, Value, Tokens }
+/*
+The mod Hint (v2.15.0, owner): a range the answer is in, that leaves half of the choices. Sorted, they are two halves, and it's told in which one
+the right answer is: the numbers of the range only depend on that half, never on which of its choices is right, so nothing more is given away.
+As round as they can be between the choices next to them. Only 2 choices (Fewer Answers on Easy) = the range holds both. -> [from, to] as text
+*/
+function RangeOf({ list, right }) {
+    const all = list.map(v => Math.round(Number(v) * 100)), sorted = [...all].sort((a, b) => a - b), half = (all.length > 2) ? all.length / 2 : all.length
+    const first = Math.floor(sorted.indexOf(all[right]) / half) * half, low = sorted[first], high = sorted[first + half - 1], room = Math.max(high - low, 500)
+    //The roundest number from `a` to `b`
+    const Round = (a, b) => {
+        for (const step of [100000, 50000, 10000, 5000, 1000, 500, 100, 50, 10, 5]) if (Math.ceil(a / step) * step <= b) return Math.ceil(a / step) * step
+        return a
+    }
+    const from = Round((sorted[first - 1] ?? low - room) + 1, low), to = -Round(-((sorted[first + half] ?? high + room) - 1), -high)
+    return [from, to].map(v => FormatAnswer(BigInt(v || 0)))
+}
+
+module.exports = { RangeOf, Choices, Mistakes, Value, Tokens }

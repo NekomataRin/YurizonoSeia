@@ -3,13 +3,19 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.14.0 (heh.)
+> v2.15.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.15.0
+
+- `/quick-math`: new easy mod Hint x0.30. With 30% of the time left you are told between which numbers the answer is, that leaves half of the choices
+- The multipliers of the easy mods are the same in `/quick-math` and in Iochi Mari's `/song-guess` now: Fewer Answers x0.30 (0.50 before), Half Time x0.40 (0.30), Extra Lives x0.40, Hint x0.30
+- Stamp Book: 2 more stamps for using commands, 7500 (Through Thick and Thin) and 15000 (Earth-Shattering), the last one. Inseparable (2500) has 4 stars instead of 5. 245 stamps in all, 219 on All Factor
 
 ## Changelog - v2.14.0
 

@@ -37,7 +37,9 @@ module.exports = {
     'uses-1000': '<:seiaehem:1244128370669650060>',
     'uses-2500': '<:mikalove:1254109761125875802>',
     'uses-5000': '<:WakamoHug:1259326501296410644>',
+    'uses-7500': '<:hoshinofloat:1230898865465724978>',
     'uses-10000': '<:momoishock:1230898036205682778>',
+    'uses-15000': '<:SeiaMuted:1244890584276008970>',
 
     // Minigames
     'math-100': '<:KikyouThink:1415974418198302865>',
@@ -251,7 +253,7 @@ module.exports = {
     'omikuji-nakao': 'omikuji-nakao.jpg',
     'omikuji-youko': 'omikuji-youko.jpg',
     'omikuji-rin': 'omikuji-fox.jpg',
-    'omikuji-places': '<:hoshinofloat:1230898865465724978>',
+    'omikuji-places': '<:Shiroko_HaoHan:1392733000088682548>',
     'omikuji-scenes': '<a:LYG_Planet:1084085941821513789>',
     'omikuji-characters': '<:mikahappy:1245234978522923028>',
     'omikuji-old': '<:YukariPast:1245953558117879848>',

@@ -52,15 +52,16 @@ const Mods = {
         desc: 'One life, and none comes back.', descVi: 'Chỉ có 1 mạng, và không bao giờ hồi lại.'
     },
     //Easy = makes it easier (v2.14.0, owner: not only hard ones), Multi below 1 like osu!'s Easy and No Fail. A game with one of them never counts
-    //for the stamps (owner; Functions/Fun/stamp-book.js ProgressOf). Simulated, the same player: 1.1 - 1.9, 2.5 - 3.8 and 1.5 - 3.3 times the raw score
+    //for the stamps (owner; Functions/Fun/stamp-book.js ProgressOf). The numbers are the owner's (v2.15.0), the same in
+    //Mari's /song-guess. Simulated, the same player gets 1.1 - 1.9, 2.5 - 3.8 and 1.5 - 3.3 times the raw score with the first 3
     less: {
         //Count = answers there are -> answers that stay: always an even number (owner)
-        name: 'Fewer Answers', nameVi: 'Bớt Đáp Án', Multi: 0.5, Easy: true, Count: { 4: 2, 6: 4, 8: 4 },
+        name: 'Fewer Answers', nameVi: 'Bớt Đáp Án', Multi: 0.3, Easy: true, Count: { 4: 2, 6: 4, 8: 4 },
         info: 'Only 2 answers (Easy, Normal) or 4.', infoVi: 'Chỉ còn 2 đáp án (Easy, Normal) hoặc 4.',
         desc: 'Only 2 answers on Easy and Normal, 4 on the others.', descVi: 'Easy, Normal còn 2 đáp án, các độ khó khác còn 4.'
     },
     slow: {
-        name: 'Half Time', nameVi: 'Thong Thả', Multi: 0.3, Easy: true, Factor: 2,
+        name: 'Half Time', nameVi: 'Thong Thả', Multi: 0.4, Easy: true, Factor: 2,
         info: 'Twice as much time for every question.', infoVi: 'Mỗi câu có gấp đôi thời gian.',
         desc: 'Twice as much time for every question.', descVi: 'Mỗi câu có gấp đôi thời gian.'
     },
@@ -68,6 +69,12 @@ const Mods = {
         name: 'Extra Lives', nameVi: 'Thêm Mạng', Multi: 0.4, Easy: true, Lives: 6,
         info: '6 lives instead of 3.', infoVi: 'Có 6 mạng thay vì 3.',
         desc: '6 lives instead of 3.', descVi: 'Có 6 mạng thay vì 3.'
+    },
+    hint: {
+        //Share = part of the question's time after that the range is told (quick-math-choices.js RangeOf): 30% are left, like in Mari's /song-guess
+        name: 'Hint', nameVi: 'Gợi Ý', Multi: 0.3, Easy: true, Share: 0.7,
+        info: 'With 30% of the time left you get the range.', infoVi: 'Còn 30% thời gian thì được mách khoảng đáp án.',
+        desc: 'With 30% of the time left, I tell you between which numbers the answer is.', descVi: 'Còn 30% thời gian thì em mách đáp án nằm trong khoảng nào.'
     }
 }
 const Order = Object.keys(Mods), MAX = 4

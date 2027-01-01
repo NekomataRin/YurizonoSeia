@@ -12,7 +12,7 @@ const Kinds = [
     { vi: 'Thử thách', en: 'Challenge', Color: '#ff4f8b', Mods: ['rotate', 'hidden', 'blitz', 'controls', 'limit'] },
     { vi: 'Bàn cờ', en: 'Board', Color: '#8b63ff', Mods: ['frozen', 'gravity', 'twins', 'swap', 'stone'] },
     { vi: 'Bom', en: 'Bombs', Color: '#ff8a1f', Mods: ['bomb', 'bomb-random', 'bomb-true'] },
-    //Under the columns, side by side
+    //Under the columns, 3 side by side
     { vi: 'Dễ hơn', en: 'Easier', Color: '#35d07f', Mods: ['rewind', 'rescue', 'broom'], Band: true }
 ]
 // A mod without a kind goes to the board ones
@@ -70,6 +70,8 @@ const Glyphs = {
     less: Pen => { Pen.Solid([[6, 6], [44, 6], [44, 44], [6, 44]]); Pen.Solid([[56, 56], [94, 56], [94, 94], [56, 94]]); Pen.Line([[60, 10], [90, 40]]); Pen.Line([[90, 10], [60, 40]]); Pen.Line([[10, 60], [40, 90]]); Pen.Line([[40, 60], [10, 90]]) },
     slow: Pen => { Pen.Line([[12, 8], [88, 8]]); Pen.Line([[12, 92], [88, 92]]); Pen.Solid([[22, 14], [78, 14], [50, 50]]); Pen.Solid([[50, 50], [78, 86], [22, 86]]) },
     lives: Pen => { Pen.Solid([[50, 94], [6, 48], [6, 24], [24, 8], [50, 28], [76, 8], [94, 24], [94, 48]]); Pen.Cut([[50, 34], [50, 70]]); Pen.Cut([[32, 52], [68, 52]]) },
+    //A light bulb
+    hint: Pen => { Pen.Dot(50, 38, 32); Pen.Solid([[36, 60], [64, 60], [62, 74], [38, 74]]); Pen.Line([[36, 82], [64, 82]]); Pen.Line([[42, 95], [58, 95]]); Pen.Cut([[38, 40], [50, 30], [62, 40]]) },
     // /quick-math: the x of an equation (curved, a straight one reads as "close"), two linked boxes, a target, a card, four answers, a cracked heart
     find: Pen => { Pen.Bow([[8, 30], [16, 6, 38, 4, 50, 50], [62, 96, 84, 94, 92, 70]]); Pen.Bow([[90, 14], [74, 4, 62, 22, 50, 50], [38, 78, 26, 96, 10, 86]]) },
     chain: Pen => { Pen.Line([[34, 28], [8, 28], [8, 72], [34, 72], [34, 22]]); Pen.Line([[34, 50], [60, 50]]); Pen.Solid([[54, 32], [76, 50], [54, 68]]); Pen.Solid([[78, 22], [98, 22], [98, 78], [78, 78]]) },
@@ -168,8 +170,8 @@ const ShortNum = (n) => (n < 1e7) ? P.Num(n) : (n < 1e9) ? `${(Math.floor(n / 1e
 // picture gets narrower on PC, so the rows are less high instead
 const MAX_H = 712, HEAD = 46
 async function RenderModSelect({ mods, best = 0, vi = false, Game = Game2048 }) {
-    const Columns = Game.Kinds.filter(k => !k.Band), Band = Game.Kinds.find(k => k.Band), rows = Math.max(...Columns.map(k => k.Mods.length)), rest = TOP + 54 + ((Band) ? HEAD : 0)
-    const row = Math.min(ROW, Math.floor((MAX_H - rest) / (rows + ((Band) ? 1 : 0)))), H = rest + row * (rows + ((Band) ? 1 : 0))
+    const Columns = Game.Kinds.filter(k => !k.Band), Band = Game.Kinds.find(k => k.Band), rows = Math.max(...Columns.map(k => k.Mods.length)), rest = TOP + 54 + ((Band) ? HEAD : 0), more = (Band) ? Math.ceil(Band.Mods.length / 3) : 0
+    const row = Math.min(ROW, Math.floor((MAX_H - rest) / (rows + more))), H = rest + row * (rows + more)
     const { canvas, ctx } = await P.NewPicture(W, H)
     P.text(ctx, vi ? 'CHỌN MOD' : 'MOD SELECT', M + 4, 76, { size: 58, weight: 'italic 700', line: 7 })
     P.text(ctx, Game.Limit(vi), M + 6, 116, { size: 25, color: P.GREY })
@@ -194,7 +196,7 @@ async function RenderModSelect({ mods, best = 0, vi = false, Game = Game2048 }) 
     if (Band) {
         const y = TOP + rows * row + HEAD, tw = Title(Band, M, y - 12)
         P.text(ctx, vi ? 'không tính ấn' : 'don\'t count for stamps', M + tw + 24, y - 12, { size: 22, color: P.GREY })
-        Band.Mods.forEach((mod, c) => drawMod(ctx, Game, mod, M + c * (COL + GAP), y, row - 10, State(mod), vi))
+        Band.Mods.forEach((mod, c) => drawMod(ctx, Game, mod, M + c % 3 * (COL + GAP), y + Math.floor(c / 3) * row, row - 10, State(mod), vi))
     }
     P.text(ctx, `${Game.Title}  ·  Yurizono Seia`, W - M, H - 24, { size: 20, color: '#fb8bff', align: 'right' })
     if (Object.keys(Game.Mods).some(mod => !mods.includes(mod) && !Game.Fits([...mods, mod]))) P.text(ctx, vi ? 'Mờ = không ghép được với mod đang chọn' : 'Faint = doesn\'t fit with the picked mods', M + 6, H - 24, { size: 22, color: P.GREY })

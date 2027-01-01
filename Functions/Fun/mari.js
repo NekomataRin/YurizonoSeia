@@ -14,7 +14,7 @@ Guess: { Right, Row, Quick, Zero, Last } (v2.7.0: single player /song-guess, eve
 + GuessScores = her leaderboard: the best game per server, starting difficulty and set of mods { Difficulty, Mode: 'choice', Mods: 'hidden+blitz', Solved, Level }
 */
 // Her mods that make a game easier (the keys are agreed with her side): such a game counts for no stamp (owner, v2.14.0). She leaves them out of `Guess` too
-const EASY = ['less', 'slow', 'lives', 'zoom']
+const EASY = ['less', 'slow', 'lives', 'hint']
 const Nothing = () => ({ uses: 0, rolls: 0, unique: 0, total: 0, have: {}, of: {}, feats: {}, guess: { right: 0, row: 0, quick: 0, zero: 0, last: 0 }, games: [] })
 let warned = false
 
