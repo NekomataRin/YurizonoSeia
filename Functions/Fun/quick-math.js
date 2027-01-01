@@ -91,8 +91,21 @@ const Longer = (level) => Math.floor(Math.min(Math.max(Number(level), 0), QM.Cap
 // The next difficulty starts at these levels (4, 7, 10...)
 const IsHarder = (level) => level > 1 && (level - 1) % QM.HarderEvery === 0
 
-// A saved level as one of today's levels, by the questions that were survived: level 5 with 20 questions each = level 9 with 10
-const LevelNow = (level, per) => (per && level > 1) ? Math.floor((level - 1) * per / QM.PerLevel) + 1 : level || 0
+/*
+Scores from before v2.16.0 (PerLevel 20), as the rules of today would have them (owner, v2.17.0: nobody should sit on a level that nobody can
+really reach). Only when they are read: the database keeps what was played, a new kind of rules adds its own step here.
+- level: by the difficulty they really met. It went up at level 4, 6, 8... then, at 4, 7, 10... now, so old level 8 = 10 (both the 3rd step)
+- score: it went up every 40 questions then, every 30 now. Simulated, the same players get as many right answers as before up to 30, and 3 for
+  every 4 after that (149 -> 119, 184 -> 143, 85 -> 69). n = the right answers a score stands for, with half of the time left
+Typed scores (no Mode) are a closed board of their own: left as they were
+*/
+const OLD_LEVEL = 20, SAME_UNTIL = 30, PACE = 0.75
+const LevelNow = (level, per) => (per === OLD_LEVEL && level >= 4) ? 4 + Math.floor((level - 4) * 1.5) : level || 0
+function ScoreNow({ GameKey, Mode, PerLevel, Score }) {
+    if (PerLevel !== OLD_LEVEL || Mode !== 'choice') return Score || 0
+    const Sum = (n) => n * n / 2 + n, n = Math.sqrt(1 + 2 * Score / MultiOf(String(GameKey).toLowerCase())) - 1
+    return (n > SAME_UNTIL) ? Number((Score * Sum(SAME_UNTIL + (n - SAME_UNTIL) * PACE) / Sum(n)).toFixed(1)) : Score || 0
+}
 
 // How many numbers an equation has: 2 at level 1
 const OperandCount = (level) => Math.min(2 + Longer(level), QM.MaxOperands)
@@ -286,4 +299,4 @@ function AnswerPoints(Difficulty, correct, left) {
 // An answer in cents as a number of an equation: 12 | 12.50 | (-7)
 const FromCents = (cents) => Trim(Num(cents, 2)), FormatCents = (cents) => Format(FromCents(cents))
 
-module.exports = { ANS, FromCents, FormatCents, CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, IsLonger, IsHarder, LevelNow, Profile }
+module.exports = { ANS, FromCents, FormatCents, CreateEqt, FormatAnswer, IsCorrect, SetTime, MultiOf, AnswerPoints, OperandCount, IsLonger, IsHarder, LevelNow, ScoreNow, Profile }

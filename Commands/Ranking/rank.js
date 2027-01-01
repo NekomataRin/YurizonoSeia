@@ -10,6 +10,8 @@ const Level = require('../../Database/Ranking/Leveling')
 const { FindCard, RankCards } = require('../../Assets/RankCards')
 const { RankCard } = require('../../Functions/Images/rank-card')
 const { GlobalRankOf } = require('../../Functions/Ranking/global-exp')
+const { TodayOf } = require('../../Functions/Ranking/game-exp')
+const { Exp } = require('../../Utils/Ranking/guilds')
 
 // Position in the server leaderboard, like /leaderboard: higher total EXP first, same total = whoever reached it first
 async function GetRank(GuildID, doc) {
@@ -84,6 +86,10 @@ module.exports = {
 
         let desc = vi ? `[${Card.Emoji}] Thứ Hạng ${Global ? 'Toàn Cầu ' : ''}Của ${user}` : `[${Card.Emoji}] ${user}'s ${Global ? 'Global ' : ''}Ranking`
         if (Style) desc += vi ? `\n-# ==NGƯỜI DÙNG NÀY ĐANG BỊ PHẠT EXP [${Restrict}]==` : `\n-# ==THIS USER HAS AN EXP PENALTY [${Restrict}]==`
+
+        //What minigames gave today on this server (Iochi Mari can't show it under her /song-guess)
+        const Today = (Global) ? 0 : await TodayOf(interaction.guild.id, user.id)
+        if (Today) desc += `\n-# ${vi ? 'EXP từ minigame hôm nay' : 'EXP from minigames today'}: ${Today}/${Exp.Games.PerDay}`
 
         const Title = (Global) ? (vi ? 'Xếp Hạng Toàn Cầu' : 'Global Ranking') : (vi ? 'Xếp Hạng Server' : 'Server Ranking')
         const Req = (Global) ? GlobalReqExp(Data.level) : ReqExp(Data.level), files = []

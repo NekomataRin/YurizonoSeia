@@ -94,6 +94,7 @@ class Game2048 {
         // was there the first time (an undone move was made too)
         this.undos = 0
         this.biggest = 0
+        this.expAt = 0           // the raw score that gave EXP already (v2.17.0): a saved game that goes on only gives the difference
         this.spentAt = {}
         this.defused = 0         // bombs merged away in this game
         this.feats = {}          // special things that happened (Feat): name -> true, an undo doesn't take them back
@@ -411,12 +412,14 @@ class Game2048 {
 
     // game -> what is saved (Database/Fun/game-2048.js), the board is shown once when it's loaded again
     Save() {
-        const { mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, wide, paid, past } = this
-        return { Shape: 2, mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, ...(this.On('limit')) ? { wide, paid } : {}, ...(this.On('rewind')) ? { past } : {}, timestamp: `${Clock.Now()}` }
+        const { mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, wide, paid, past, expAt } = this
+        return { Shape: 2, mode, now, last, locked, lost, ended, clock, fuse, undos, biggest, spentAt, defused, feats, expAt, ...(this.On('limit')) ? { wide, paid } : {}, ...(this.On('rewind')) ? { past } : {}, timestamp: `${Clock.Now()}` }
     }
     Load(Saved) {
         const Stats = structuredClone((Saved.Shape === 2) ? Saved : FromOld(Saved))
         for (const field of ['now', 'last', 'past', 'locked', 'lost', 'ended', 'clock', 'fuse', 'undos', 'biggest', 'spentAt', 'defused', 'feats']) if (Stats[field] !== undefined) this[field] = Stats[field]
+        //A game from before v2.17.0: what it has already gives nothing
+        this.expAt = Stats.expAt ?? this.now.score
         //wide: a number since v2.13.1. v2.13.0 wrote false for its own games, true for older ones that were opened again
         if (this.On('limit')) {
             if (Stats.wide === undefined || Stats.wide === true) this.Renew()

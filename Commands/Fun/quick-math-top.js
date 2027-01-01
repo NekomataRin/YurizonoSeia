@@ -6,7 +6,7 @@ const { SendPages } = require('../../Utils/pages')
 const { LeaderboardPages } = require('../../Functions/Fun/leaderboard')
 const QM = require('../../Assets/QuickMath/config')
 const { Mods, ModsOf, IsEasy, Points, Names, Times } = require('../../Assets/QuickMath/mods')
-const { LevelNow } = require('../../Functions/Fun/quick-math')
+const { LevelNow, ScoreNow } = require('../../Functions/Fun/quick-math')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 
 // Which games count (v2.8.0, like /game-2048-top): every one with its multiplier, the ones without mods, or the ones that have a mod.
@@ -65,13 +65,13 @@ module.exports = {
         //old records without one count as earlier), like the EXP ranking
         //One game per person: the best one of this board, with the multiplier of its mods
         const Records = (await QuickMathDb.find({ GuildID: interaction.guild.id, GameKey, Mode: (typed) ? null : 'choice', Score: { $gt: 0 } }).sort({ Date: 1, _id: 1 }).lean())
-            .map(r => ({ ...r, mods: ModsOf(r.Mods) })).filter(r => r.mods && !IsEasy(r.mods) && Set.Test(r.mods)).map(r => ({ ...r, points: Points(r.Score, r.mods) })).sort((a, b) => b.points - a.points)
+            .map(r => ({ ...r, mods: ModsOf(r.Mods) })).filter(r => r.mods && !IsEasy(r.mods) && Set.Test(r.mods)).map(r => ({ ...r, points: Points(ScoreNow(r), r.mods) })).sort((a, b) => b.points - a.points)
         const First = new Map()
         for (const r of Records) if (!First.has(r.UserID)) First.set(r.UserID, r)
         const Entries = [...First.values()].map(r => ({
             UserID: r.UserID,
             Value: r.points,
-            Line: `• **${vi ? 'Điểm' : 'Score'}:** \`${r.points}\`${(r.mods.length) ? ` • **${(r.mods.length > 1 && !vi) ? 'Mods' : 'Mod'}:** ${Names(r.mods, vi)} \`${Times(r.mods)}\`` : ''} • **Level:** \`${LevelNow(r.Level, r.PerLevel)}\`${(r.Date) ? ` • <t:${Math.floor(r.Date / 1000)}:R>` : ''}`
+            Line: `• **${vi ? 'Điểm' : 'Score'}:** \`${r.points}\`${(r.mods.length) ? ` • **${(r.mods.length > 1 && !vi) ? 'Mods' : 'Mod'}:** ${Names(r.mods, vi)} \`${Times(r.mods)}\`` : ''} • **Level:** \`${(typed) ? r.Level : LevelNow(r.Level, r.PerLevel)}\`${(r.Date) ? ` • <t:${Math.floor(r.Date / 1000)}:R>` : ''}`
         }))
 
         const Pages = LeaderboardPages(interaction, {

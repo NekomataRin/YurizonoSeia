@@ -6,7 +6,7 @@ const Clock = require('../../Utils/clock')
 const { Persist } = require('../../Functions/Fun/running-games')
 const { Game2048 } = require('../../Functions/Fun/Game-2048/Game-2048')
 const { Mods, KeyOf, ModsOf } = require('../../Functions/Fun/Game-2048/2048-Mods')
-const { LoadSaves, BestOf, ResultOf, FinishSave } = require('../../Functions/Fun/Game-2048/2048-Saves')
+const { LoadSaves, BestOf, ResultOf, FinishSave, RewardOf } = require('../../Functions/Fun/Game-2048/2048-Saves')
 const { Setup2048, GameEmbed } = require('../../Functions/Fun/Game-2048/2048-Setup')
 const { Play2048, Feats } = require('../../Functions/Fun/Game-2048/2048-Play')
 
@@ -55,6 +55,9 @@ module.exports = {
                 Drop: (Game) => {
                     Game.ended = true
                     Did.push(Feats(Game))
+                    //Only when Seia was killed during its last session: else everything was counted then
+                    const Reward = RewardOf(Game, { guild: interaction.guild, user: interaction.user, member: interaction.member, channel: interaction.channel, Key: `${interaction.id}-${Game.mode}`, at: Clock.Now() })
+                    Persist('Game 2048 EXP', Reward)
                     const Stats = Game.Save(), Result = ResultOf(Game, Clock.Now())
                     Persist('Game 2048 saved game ended', () => FinishSave(Who, Stats, Result))
                 }

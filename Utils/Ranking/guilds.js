@@ -126,7 +126,12 @@ const Guilds = {
 // (Functions/Ranking/exp-event.js)
 const Exp = {
     Normal: { Exp: [1, 5], Cooldown: [5, 15] },
-    EventMultiplier: { Min: 2, Max: 5 }
+    EventMultiplier: { Min: 2, Max: 5 },
+    // Minigames, single player only (owner, v2.17.0: no EXP in multiplayer): Functions/Ranking/game-exp.js. Points = as they are shown, with the
+    // multiplier of the mods. Quiz = /quick-math + Iochi Mari's /song-guess: the square root of the points, so a right answer is worth about the
+    // same during the whole game, more on a harder difficulty. /game-2048: points / Per2048. Both = about 2 - 10 EXP per minute, chatting gives
+    // more. PerDay = the most one person gets per server and day (UTC+7) from all of them together, about 240 messages (owner's number)
+    Games: { PerDay: 600, Per2048: 150 }
 }
 
 // Penalty codes from /exp-penalty -> EXP multiplier

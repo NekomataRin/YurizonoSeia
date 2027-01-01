@@ -26,7 +26,7 @@ async function SettleGames(client) {
             const channel = (old) ? null : await client.channels.fetch(doc.ChannelID).catch(err => { if (NEVER.includes(err.code)) return null; throw err })
             const user = await client.users.fetch(doc.UserID).catch(() => null) ?? { id: doc.UserID, username: doc.UserID, toString: () => `<@${doc.UserID}>` }
             const member = await channel?.guild?.members.fetch(doc.UserID).catch(() => null)
-            await Settlers[doc.Kind]?.({ user, member }, doc, channel)
+            await Settlers[doc.Kind]?.({ user, member, guild: client.guilds.cache.get(doc.GuildID) }, doc, channel)
         } catch (err) {
             if (!NEVER.includes(err.code)) {
                 Log.Error(`Game ${doc.Key} (${doc.Kind}) not settled, next start tries again:`, err)

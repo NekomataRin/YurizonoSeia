@@ -1,7 +1,7 @@
 const { Cards } = require('../Omikuji/cards')
 const SpecialCases = require('../Howgay/special-cases')
 const { NormalCases, ChadMax, GayMin } = require('../Howgay/config')
-const { Difficulties, MultiList, PerLevel, HarderEvery } = require('../QuickMath/config')
+const { Difficulties, MultiList, HarderEvery } = require('../QuickMath/config')
 const { Mods: MathMods } = require('../QuickMath/mods')
 const { Mods: Mods2048, Multi } = require('../../Functions/Fun/Game-2048/2048-Mods')
 const Emotes = require('./emotes')
@@ -361,12 +361,11 @@ const ClimbFrom = (d, Icon, Stars, vi, en) => {
     const key = d[0].toUpperCase() + d.slice(1), Goal = 1 + HarderEvery * (Difficulties.length - 1 - Difficulties.indexOf(d))
     return { Key: `math-climb-${d}`, Group: 'games', Icon, Stars, vi: [vi, `Từ ${key} tới Asian (level ${Goal})`], en: [en, `From ${key} to Asian (level ${Goal})`], Of: p => p.mathLevel[key] ?? 0, Goal }
 }
-// Mods (v2.9.0): 20 questions survived (MOD_LEVEL), only games that started on Hard or harder (owner: nothing that can be farmed on Easy). A set counts
+// Mods (v2.9.0): 20 questions survived, only games that started on Hard or harder (owner: nothing that can be farmed on Easy). A set counts
 // for each of its mods
-const MOD_LEVEL = 1 + 20 / PerLevel
 const MathSet = (id, Icon, Stars, vi, en, [whatVi, whatEn], Test) => ({
     Key: `math-mod-${id}`, Group: 'games', Icon, Stars, vi: [vi, `${whatVi}, từ Hard: qua 20 câu`], en: [en, `${whatEn}, from Hard: 20 done`],
-    Of: p => Math.max(0, ...p.mathGames.filter(g => Difficulties.indexOf(g.from) >= Difficulties.indexOf('hard') && Test(g)).map(g => g.level)) >= MOD_LEVEL ? 1 : 0, Goal: 1
+    Of: p => Math.max(0, ...p.mathGames.filter(g => Difficulties.indexOf(g.from) >= Difficulties.indexOf('hard') && Test(g)).map(g => g.survived)) >= 20 ? 1 : 0, Goal: 1
 })
 const MathMod = (mod, Icon, Stars, vi, en) => MathSet(mod, Icon, Stars, vi, en, [`Mod ${MathMods[mod].nameVi}`, MathMods[mod].name], g => g.mods.includes(mod))
 

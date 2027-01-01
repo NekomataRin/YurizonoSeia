@@ -10,6 +10,7 @@ const { V2 } = require('../../Utils/container')
 const { DbReady } = require('../../Database/connect')
 const { Colors } = require('../../Assets/Achievements/stamps')
 const { GiveStamps, TellLater, OfMari } = require('./stamp-book')
+const { GiveGameExp, DAY_MS } = require('../Ranking/game-exp')
 
 /*
 New stamps right after a command of Iochi Mari (v2.8.0, owner's idea). She writes a small document in her capped collection StampSignals once
@@ -18,6 +19,10 @@ started), Seia waits there with a live ("tailable") cursor: no asking again and 
 stamps are found after their next command with Seia, like before.
 Stamps are only told to the one who got them (owner's rule), and without a command of her own Seia can't send a private message. So she leaves a
 line with a button in that channel, the stamps show up in private when it's pressed (Events/interactionCreate/new-stamps.js)
+
+A single player /song-guess also gives EXP (v2.17.0, owner's idea, her v2.21.0): its signal has `Game: { Kind: 'quiz', Points (as she shows them, with
+the multiplier of the mods), Easy (a mod that makes it easier) }`. MariAt of Database/Ranking/game-exp.js = no game counts twice, so the games
+that ended while Seia was away (a day at most) are counted at her start
 */
 const RETRY_MS = 60000, OLD_MS = 2 * 60000            // looks for the collection again / a signal older than this is left to their next command
 const NOTE_MS = 3 * 60000                             // how long the line stays when nobody presses it
@@ -37,7 +42,22 @@ function Note(UserID, New, vi) {
     })
 }
 
-async function OnSignal(client, { UserID, GuildID, ChannelID, Hidden, At }) {
+// EXP of one of her games, nothing else of the signal
+async function GiveExp(client, { UserID, GuildID, ChannelID, Game, At }) {
+    const guild = client.guilds.cache.get(GuildID), points = Number(Game?.Points)
+    if (!UserID || !guild || Game?.Kind !== 'quiz' || !(points > 0) || !(Clock.Now() - At < DAY_MS)) return
+    const member = await guild.members.fetch(UserID).catch(() => null)
+    if (!member || member.user.bot) return
+    await GiveGameExp({ guild, user: member.user, member, channel: guild.channels.cache.get(ChannelID) ?? null, Kind: 'quiz', points, easy: !!Game.Easy, MariAt: At, at: At })
+}
+
+// Seia's start: the games that ended while she was away. One after the other, the oldest first (MariAt)
+async function Missed(client, signals) {
+    for (const signal of await signals.find({ At: { $gt: Clock.Now() - DAY_MS }, Game: { $exists: true } }).sort({ $natural: 1 }).toArray()) await GiveExp(client, signal)
+}
+
+async function OnSignal(client, { UserID, GuildID, ChannelID, Hidden, At, Game }) {
+    if (Game) await GiveExp(client, { UserID, GuildID, ChannelID, Game, At }).catch(err => Log.Error('EXP of a game of Iochi Mari:', err))
     const guild = client.guilds.cache.get(GuildID)
     if (!UserID || !guild || Clock.Now() - At > OLD_MS) return
     const { New } = await GiveStamps(GuildID, UserID, ['uses', ...OfMari])
@@ -73,6 +93,7 @@ async function Listen(client) {
             const mongo = mongoose.connection.client
             if (mongo && DbReady()) {
                 const signals = mongo.db(Config.Mari.Database).collection('StampSignals')
+                if (!last) await Missed(client, signals).catch(err => Log.Warn('Games of Iochi Mari from while Seia was away: EXP not given:', err.message))
                 //From the newest one on; after a break from the last one that was seen
                 last ??= (await signals.find({}, { projection: { _id: 1 } }).sort({ $natural: -1 }).limit(1).next())?._id ?? null
                 if (last) {

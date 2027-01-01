@@ -3,6 +3,8 @@ const mongoose = require('mongoose')
 const Config = require('../../Utils/config')
 const Log = require('../../Utils/logger')
 const { DbReady } = require('../../Database/connect')
+// Her levels went from 20 to 10 questions like Seia's, and the difficulty goes up at the same ones
+const { LevelNow } = require('./quick-math')
 
 /*
 What Iochi Mari knows about a user, for the stamp book (v2.5.0): her commands count together with Seia's, and /song-gacha has stamps.
@@ -16,8 +18,6 @@ game, agreed with her side for v2.16.1: 20 before her v2.20.0, 10 since then; mi
 */
 // Her mods that make a game easier (the keys are agreed with her side): such a game counts for no stamp (owner, v2.14.0). She leaves them out of `Guess` too
 const EASY = ['less', 'slow', 'lives', 'hint']
-// The level stamps of the section are written for levels of this many questions
-const PER_LEVEL = 10, LevelOf = ({ Level, PerLevel }) => (PerLevel && Level > 1) ? Math.floor((Level - 1) * PerLevel / PER_LEVEL) + 1 : Level ?? 0
 const Nothing = () => ({ uses: 0, rolls: 0, unique: 0, total: 0, have: {}, of: {}, feats: {}, guess: { right: 0, row: 0, quick: 0, zero: 0, last: 0 }, games: [] })
 let warned = false
 
@@ -38,7 +38,7 @@ async function MariFeed(UserID) {
             uses: Object.values(Uses ?? {}).reduce((n, v) => n + (Number(v) || 0), Number(Before) || 0),
             rolls: Gacha?.Rolls ?? 0, unique: Gacha?.Unique ?? 0, total: Gacha?.Total ?? 0, have: Gacha?.Have ?? {}, of: Gacha?.Of ?? {}, feats: Feats ?? {},
             guess: { right: Guess?.Right ?? 0, row: Guess?.Row ?? 0, quick: Guess?.Quick ?? 0, zero: Guess?.Zero ?? 0, last: Guess?.Last ?? 0 },
-            games: scores.map(s => ({ difficulty: s.Difficulty, mods: (s.Mods) ? s.Mods.split('+') : [], solved: s.Solved ?? 0, level: LevelOf(s) })).filter(g => !g.mods.some(m => EASY.includes(m)))
+            games: scores.map(s => ({ difficulty: s.Difficulty, mods: (s.Mods) ? s.Mods.split('+') : [], solved: s.Solved ?? 0, level: LevelNow(s.Level, s.PerLevel) })).filter(g => !g.mods.some(m => EASY.includes(m)))
         }
     } catch (err) {
         //Once, not after every command

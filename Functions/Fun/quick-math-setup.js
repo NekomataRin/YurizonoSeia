@@ -8,6 +8,7 @@ const { Mods, Order, MAX, PickMods, IsEasy, KeyOf, Points, Names, Times } = requ
 const QuickMathDb = require('../../Database/Fun/quickmath')
 const Log = require('../../Utils/logger')
 const { QuickMathSelectImage } = require('../Images/mods-quick-math')
+const { ScoreNow } = require('./quick-math')
 
 /*
 The setup card of /quick-math (Components V2, like Iochi Mari's /song-guess):
@@ -80,7 +81,7 @@ function SetupCard(interaction, vi, multi, pick, { Best = {}, Picture = null } =
             `▸ **${(pick.mods.length > 1 && !vi) ? 'Mods' : 'Mod'}:** ${Names(pick.mods, vi)}${(pick.mods.length) ? ` • ${vi ? 'hệ số điểm' : 'score'} **${Times(pick.mods)}**` : ''}${(pick.difficulty) ? ` • ${vi ? 'kỷ lục' : 'best'} \`${(best) ? Points(best, pick.mods) : '--'}\`` : ''}`,
             ...pick.out.map(m => `<:SeiaMuted:1244890584276008970> ${vi ? `**${Mods[m].nameVi}** không ghép được với mod vừa chọn nên em bỏ ra rồi nhé.` : `**${Mods[m].name}** doesn't fit with the mod you just picked, so I took it out.`}`),
             ...pick.mods.map(m => `> **${(vi) ? Mods[m].nameVi : Mods[m].name}** \`${Times([m])}\`: ${(vi) ? Mods[m].descVi : Mods[m].desc}`),
-            ...(IsEasy(pick.mods)) ? [vi ? '-# Có mod giảm độ khó nên ván này không lên bảng xếp hạng và không tính vào ấn.' : '-# With a mod that makes it easier, this game counts neither for the leaderboard nor for the stamps.'] : []
+            ...(IsEasy(pick.mods)) ? [vi ? '-# Có mod giảm độ khó nên ván này không lên bảng xếp hạng, không tính vào ấn và không có EXP.' : '-# With a mod that makes it easier, this game counts neither for the leaderboard nor for the stamps, and gives no EXP.'] : []
         )
     }
     return V2({ embeds: [GameEmbed(interaction, pick.difficulty, text.join('\n'))], components: SetupRows(vi, multi, pick), ...(multi) ? {} : { files: (Picture) ? [Picture[0]] : [], attachments: [], ...(Picture) ? { stacked: [Picture[1]] } : {} } })
@@ -88,8 +89,8 @@ function SetupCard(interaction, vi, multi, pick, { Best = {}, Picture = null } =
 
 // The best scores of a player on this server (without the multipliers), {} when the database doesn't answer: the card works without them
 const BestKey = (GameKey, Mods) => `${GameKey} ${Mods ?? ''}`
-const BestOf = (GuildID, UserID) => QuickMathDb.find({ GuildID, UserID, Mode: 'choice' }).select('-_id GameKey Mods Score').lean()
-    .then(list => Object.fromEntries(list.map(d => [BestKey(d.GameKey, d.Mods), d.Score])), err => { Log.Warn('/quick-math: best scores not read:', err.message); return {} })
+const BestOf = (GuildID, UserID) => QuickMathDb.find({ GuildID, UserID, Mode: 'choice' }).select('-_id GameKey Mode Mods Score PerLevel').lean()
+    .then(list => Object.fromEntries(list.map(d => [BestKey(d.GameKey, d.Mods), ScoreNow(d)])), err => { Log.Warn('/quick-math: best scores not read:', err.message); return {} })
 
 // -> { difficulty ('easy'...), mods, time (s), questions }, or null when cancelled / timed out (the card already says so)
 async function SetupGame(interaction, LangKey, multi) {

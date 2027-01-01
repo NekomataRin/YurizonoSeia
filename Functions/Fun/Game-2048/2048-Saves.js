@@ -1,7 +1,8 @@
 const Log = require('../../../Utils/logger')
 const Game2048Db = require('../../../Database/Fun/game-2048')
 const Game2048Best = require('../../../Database/Fun/game-2048-best')
-const { ModsOf } = require('./2048-Mods')
+const { ModsOf, IsEasy, Points } = require('./2048-Mods')
+const { GiveGameExp } = require('../../Ranking/game-exp')
 const { Game2048 } = require('./Game-2048')
 
 /*
@@ -67,7 +68,15 @@ async function LoadSaves(Who) {
     return { Saves, unknown }
 }
 
+// EXP for the points since the last time (owner: a saved game only gives the difference). The game remembers what was counted: save it after this.
+// -> () => GiveGameExp, for Persist
+function RewardOf(Game, { guild, user, member, channel, Key, at }) {
+    const before = Points(Game.expAt, Game.mods), points = Game.points, easy = IsEasy(Game.mods)
+    Game.expAt = Math.max(Game.expAt, Game.score)
+    return () => GiveGameExp({ guild, user, member, channel, Kind: '2048', points, before, easy, Key, at })
+}
+
 // Best scores of the player: set of mods -> raw score
 const BestOf = async ({ guildID, userID }) => Object.fromEntries((await Game2048Best.find({ guildID, userID }).select('-_id mode score').lean()).map(d => [d.mode, d.score]))
 
-module.exports = { MAX_SAVES, SaveBest, ResultOf, FilterOf, WriteSave, FinishSave, LoadSaves, BestOf }
+module.exports = { MAX_SAVES, SaveBest, ResultOf, FilterOf, WriteSave, FinishSave, LoadSaves, RewardOf, BestOf }

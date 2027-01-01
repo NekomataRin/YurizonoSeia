@@ -12,7 +12,8 @@ const QuickMathDb = require('../../Database/Fun/quickmath')
 const Game2048Best = require('../../Database/Fun/game-2048-best')
 const { ModsOf, IsEasy: Easy2048 } = require('./Game-2048/2048-Mods')
 const { ModsOf: MathModsOf, IsEasy: EasyMath, Points: MathPoints } = require('../../Assets/QuickMath/mods')
-const { LevelNow } = require('./quick-math')
+const QM = require('../../Assets/QuickMath/config')
+const { LevelNow, ScoreNow } = require('./quick-math')
 const { DbReady } = require('../../Database/connect')
 const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
 const { SeiaEmbed } = require('../../Utils/embed')
@@ -65,6 +66,8 @@ async function ReadBook(GuildID, UserID) {
 const Sum = (maps) => maps.reduce((all, map) => { for (const [key, n] of Object.entries(map ?? {})) all[key] = (all[key] ?? 0) + n; return all }, {})
 const Best = (list) => list.reduce((all, [key, n]) => ({ ...all, [key]: Math.max(all[key] ?? 0, Number(n) || 0) }), {})
 
+const Survived = (level, per) => Math.max((level || 0) - 1, 0) * (per ?? QM.PerLevel)
+
 // What the user did (Book = ReadBook), for the `Of` of every stamp: on that server for its level + /omikuji, on every server for the
 // Shared groups. Only reads what `groups` need
 async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
@@ -75,7 +78,7 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
         Need('howgay', () => HowgayUser.find({ UserID }).select('-_id SingleMin SingleMax AverageMin AverageMax SingleSpecial AverageSpecial SingleCounts AverageCounts Average Total').lean()),
         Need('omikuji', () => OmikujiUser.findOne(Me).select('-_id Cards Counts').lean()),
         //Both leaderboards: what somebody reached with typed answers still counts
-        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Mods Score Level PerLevel').lean()),
+        Need('games', () => QuickMathDb.find({ UserID }).select('-_id GameKey Mode Mods Score Level PerLevel').lean()),
         Need('game2048', () => Game2048Best.find({ userID: UserID }).select('-_id mode tile').lean()),
         (['uses', ...OfMari].some(g => groups.includes(g))) ? MariFeed(UserID) : null
     ])
@@ -104,10 +107,11 @@ async function ProgressOf(GuildID, UserID, groups, Book, Did = {}) {
             Special: Sum(Gay.flatMap(d => [d.SingleSpecial, d.AverageSpecial]))
         },
         //Points with the multiplier of the mods, like everywhere they are shown (without it a shown 1,520 could miss a goal of 1,500)
-        math: Best(Sums.map(d => [d.GameKey, MathPoints(d.Score, MathModsOf(d.Mods) ?? [])])),
+        math: Best(Sums.map(d => [d.GameKey, MathPoints(ScoreNow(d), MathModsOf(d.Mods) ?? [])])),
         mathLevel: Best(Sums.map(d => [d.GameKey, LevelNow(d.Level, d.PerLevel)])),
-        //The best game of every difficulty + set of mods, and the one that just ended (a higher level with fewer points is possible)
-        mathGames: [...Sums.map(d => ({ from: String(d.GameKey).toLowerCase(), mods: MathModsOf(d.Mods) ?? [], level: LevelNow(d.Level, d.PerLevel) })), ...(Did.Math?.From) ? [{ from: Did.Math.From, mods: Did.Math.Mods, level: Did.Math.Level }] : []],
+        //The best game of every difficulty + set of mods, and the one that just ended (a higher level with fewer points is possible).
+        //survived = questions, whatever a level was when it was played
+        mathGames: [...Sums.map(d => ({ from: String(d.GameKey).toLowerCase(), mods: MathModsOf(d.Mods) ?? [], survived: Survived(d.Level, d.PerLevel) })), ...(Did.Math?.From) ? [{ from: Did.Math.From, mods: Did.Math.Mods, survived: Survived(Did.Math.Level) }] : []],
         //The best game of every set of mods + the ones that just stopped (a bigger tile with fewer points is possible)
         games2048: [...(Games ?? []).map(d => ({ mode: d.mode, mods: ModsOf(d.mode), tile: d.tile || 0 })).filter(g => g.mods && !Easy2048(g.mods)), ...Did.Game2048]
     }

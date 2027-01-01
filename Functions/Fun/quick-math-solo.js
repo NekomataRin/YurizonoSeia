@@ -7,12 +7,13 @@ const Clock = require('../../Utils/clock')
 const { V2 } = require('../../Utils/container')
 const QM = require('../../Assets/QuickMath/config')
 const { Mods, IsEasy, KeyOf, ModsOf, Points, Names, Times, BlitzShare } = require('../../Assets/QuickMath/mods')
-const { SetTime, AnswerPoints, IsLonger, IsHarder } = require('./quick-math')
+const { SetTime, AnswerPoints, IsLonger, IsHarder, ScoreNow } = require('./quick-math')
 const { NextEqt } = require('./quick-math-mods')
 const { Choices, RangeOf } = require('./quick-math-choices')
 const { GameEmbed, Capital } = require('./quick-math-setup')
 const { NEVER, StartGame, SendLate } = require('./running-games')
 const Log = require('../../Utils/logger')
+const { GiveGameExp, ExpLine } = require('../Ranking/game-exp')
 const QuickMathDb = require('../../Database/Fun/quickmath')
 
 const { Difficulties } = QM
@@ -41,7 +42,8 @@ async function SaveBestScore({ GuildID, UserID, GameKey, Level, PerLevel = null,
     if (!(Score > 0)) return false
     const Filter = { GuildID, UserID, GameKey, Mode, Mods }
     const best = await QuickMathDb.findOne(Filter).lean()
-    if (best && Score <= Number(best.Score)) return false
+    //A record from before v2.16.0 counts as what it is worth today: else nobody could beat it anymore
+    if (best && Score <= ScoreNow(best)) return false
     await QuickMathDb.updateOne(Filter, { $set: { Level, PerLevel, Score, Date } }, { upsert: true })
     return true
 }
@@ -50,11 +52,12 @@ const BestLine = (vi, easy) => (easy) ? (vi ? '\n> <a:LYG_Star:10840851891746325
     : vi ? '\n> <a:LYG_Star:1084085189174632538> **Kỷ lục mới!** Xem bảng xếp hạng bằng `/quick-math-top`' : '\n> <a:LYG_Star:1084085189174632538> **New best score!** See the leaderboard with `/quick-math-top`'
 
 // A game that was cut short: closed = Seia was closed, else something broke
-function InterruptedEmbed(interaction, vi, { Difficulty, Level, Question, Score: raw, Mods: set, closed }, NewBest = false) {
+function InterruptedEmbed(interaction, vi, { Difficulty, Level, Question, Score: raw, Mods: set, closed }, NewBest = false, Exp = null) {
+    const Gained = ExpLine(Exp, vi)
     const Key = Capital(Difficulty), mods = ModsOf(set) ?? [], Score = Points(raw, mods), With = (mods.length) ? `\n**${(mods.length > 1 && !vi) ? 'Mods' : 'Mod'}** ${Names(mods, vi)} \`${Times(mods)}\`` : ''
     return GameEmbed(interaction, Difficulty, vi
-        ? `## Ván Bị Gián Đoạn!\n▸ ${interaction.user}\n**Độ Khó** \`${Key}\` | **Level** \`${Level}\` | **Câu** \`${Question}\` | **Điểm** \`${Score}\`${With}\n> ${(closed) ? 'Em bị tắt giữa ván mất rồi, em xin lỗi Sensei...' : 'Có trục trặc nên em không chơi tiếp được, em xin lỗi Sensei...'}\n> Điểm đến lúc đó vẫn được tính, và Sensei mở ván mới được ngay.${(NewBest) ? BestLine(vi, IsEasy(mods)) : ''}`
-        : `## Game Interrupted!\n▸ ${interaction.user}\n**Difficulty** \`${Key}\` | **Level** \`${Level}\` | **Question** \`${Question}\` | **Score** \`${Score}\`${With}\n> ${(closed) ? 'I was closed in the middle of the game, I\'m sorry, Sensei...' : 'Something broke and I couldn\'t go on, I\'m sorry, Sensei...'}\n> Your score so far still counts, and you can start a new game right away.${(NewBest) ? BestLine(vi, IsEasy(mods)) : ''}`)
+        ? `## Ván Bị Gián Đoạn!\n▸ ${interaction.user}\n**Độ Khó** \`${Key}\` | **Level** \`${Level}\` | **Câu** \`${Question}\` | **Điểm** \`${Score}\`${With}\n> ${(closed) ? 'Em bị tắt giữa ván mất rồi, em xin lỗi Sensei...' : 'Có trục trặc nên em không chơi tiếp được, em xin lỗi Sensei...'}\n> Điểm đến lúc đó vẫn được tính, và Sensei mở ván mới được ngay.${(NewBest) ? BestLine(vi, IsEasy(mods)) : ''}${(Gained) ? `\n${Gained}` : ''}`
+        : `## Game Interrupted!\n▸ ${interaction.user}\n**Difficulty** \`${Key}\` | **Level** \`${Level}\` | **Question** \`${Question}\` | **Score** \`${Score}\`${With}\n> ${(closed) ? 'I was closed in the middle of the game, I\'m sorry, Sensei...' : 'Something broke and I couldn\'t go on, I\'m sorry, Sensei...'}\n> Your score so far still counts, and you can start a new game right away.${(NewBest) ? BestLine(vi, IsEasy(mods)) : ''}${(Gained) ? `\n${Gained}` : ''}`)
 }
 
 // The choices in rows: 4 = 2 + 2, 6 = 3 + 3, 8 = 3 + 3 + 2. -> row -> their numbers
@@ -148,14 +151,17 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
     //The last card: on the message of the game, as a new message when that one is gone. -> how to change it later, null when nothing went through
     const Last = async (payload) => (await Show(payload).then(() => true, () => false)) ? Show
         : channel.send(payload).then(m => (p) => m.edit(p), () => null)
-    //What is left once the result was shown: the best score. Nothing went through (no internet): the result too, until it's sent
+    //EXP of this game, never twice (its Key)
+    const Reward = () => GiveGameExp({ guild: interaction.guild, user, member: interaction.member, channel, Kind: 'quiz', points: Worth(score), easy: IsEasy(mods), Key: interaction.id, at: endedAt ?? Clock.Now() })
+    //What is left once the result was shown: the best score + the EXP. Nothing went through (no internet): the result too, until it's sent
     const Finish = (shown, Result) => {
-        let NewBest = false, told = !!shown
+        let NewBest = false, Exp = null, told = !!shown
         return async () => {
             NewBest = await Best() || NewBest
-            if (!told) await Edit(Result(NewBest)).catch(() => SendLate(channel, Result(NewBest)))
+            Exp ??= await Reward()
+            if (!told) await Edit(Result(NewBest, Exp)).catch(() => SendLate(channel, Result(NewBest, Exp)))
             told = true
-            return NewBest
+            return { NewBest, Exp }
         }
     }
     //The game can't go on: the score so far is shown, then saved
@@ -163,12 +169,13 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
         if (over) return
         over = true
         waiting?.(null)
-        const Result = (NewBest) => V2({ embeds: [InterruptedEmbed(interaction, vi, { ...State(), closed }, NewBest)], allowedMentions: { parse: [] } })
+        const Result = (NewBest, Exp) => V2({ embeds: [InterruptedEmbed(interaction, vi, { ...State(), closed }, NewBest, Exp)], allowedMentions: { parse: [] } })
         const shown = await Last(Result())
         //Closed without having said anything: the copy stays, SettleSolo does it at the next start
         if (!shown && closed) return
         const saved = await game.End(Finish(shown, Result))
-        if (saved?.value) await shown?.(Result(true)).catch(() => {})
+        const { NewBest, Exp } = saved?.value ?? {}
+        if (NewBest || ExpLine(Exp, vi)) await shown?.(Result(NewBest, Exp)).catch(() => {})
     }
     const game = StartGame(interaction.id, { Kind: 'solo', GuildID: interaction.guild.id, ChannelID: channel.id, UserID: user.id, LangKey }, () => Interrupted(true))
 
@@ -232,22 +239,24 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
         for (const i of early.splice(0)) waiting?.(i)
     })
 
-    async function GameOver(why, more) {
+    async function GameOver(why, tail) {
         over = true
         const Result = (Note = '') => Card([
             `## ${Line('Trò Chơi Kết Thúc!', 'Game Over!')}`,
             `**${Line('Độ Khó', 'Difficulty')}** \`${OfficialKey}\` | **Level** \`${level}\` | **${Line('Câu', 'Question')}** \`${count + 1}\``,
             `**${Line('Điểm', 'Score')}** \`${Worth(score)}\` | **${Line('Trả lời đúng', 'Right answers')}** \`${correct}/${asked}\``,
             ...WithMods,
-            `> ${why}${more}${Note}`
+            `> ${why}${tail}${Note}`
         ].join('\n'), { of: OriginalDiff })
-        //The result first, the database after: the best score (/quick-math-top) and the cooldown
+        //The result first, the database after: the best score (/quick-math-top), the EXP and the cooldown
+        const Lines = (NewBest, Exp) => `${(NewBest) ? BestLine(vi, IsEasy(mods)) : ''}${(ExpLine(Exp, vi)) ? `\n${ExpLine(Exp, vi)}` : ''}`
         const shown = await Last(Result())
         const [saved] = await Promise.all([
-            game.End(Finish(shown, (NewBest) => Result((NewBest) ? BestLine(vi, IsEasy(mods)) : ''))),
+            game.End(Finish(shown, (NewBest, Exp) => Result(Lines(NewBest, Exp)))),
             SetCooldown(user.id, 'QuickMath', Clock.Now() + QM.Cooldown).catch(err => Log.Error('/quick-math: cooldown not saved:', err))
         ])
-        if (saved?.value) await shown?.(Result(BestLine(vi, IsEasy(mods)))).catch(() => {})
+        const more = (saved?.value) ? Lines(saved.value.NewBest, saved.value.Exp) : ''
+        if (more) await shown?.(Result(more)).catch(() => {})
         if (!saved && score > 0) await shown?.(Result(Line('\n> <:seiaehem:1244128370669650060> Em chưa lưu được điểm này, em sẽ tự thử lại sau nhé.', '\n> <:seiaehem:1244128370669650060> I couldn\'t save this score yet, I\'ll try again by myself.'))).catch(() => {})
     }
 
@@ -378,8 +387,10 @@ async function PlaySolo(interaction, LangKey, OriginalDiff, mods = []) {
 async function SettleSolo(interaction, doc, channel) {
     const { Difficulty, Level, PerLevel, Score } = doc.Data
     const NewBest = await SaveBestScore({ GuildID: doc.GuildID, UserID: doc.UserID, GameKey: Capital(Difficulty), Level, PerLevel, Score, Date: doc.SavedAt, Mode: (doc.MessageID) ? 'choice' : null, Mods: doc.Data.Mods ?? null })
+    const mods = ModsOf(doc.Data.Mods) ?? [], guild = interaction.guild ?? channel?.guild
+    const Exp = (doc.MessageID) ? await GiveGameExp({ guild, user: interaction.user, member: interaction.member, channel, Kind: 'quiz', points: Points(Score, mods), easy: IsEasy(mods), Key: doc.Key, at: doc.SavedAt }) : null
     if (!channel) return
-    const Result = V2({ embeds: [InterruptedEmbed(interaction, (doc.LangKey === 'vi'), { ...doc.Data, closed: true }, NewBest)], allowedMentions: { parse: [] } })
+    const Result = V2({ embeds: [InterruptedEmbed(interaction, (doc.LangKey === 'vi'), { ...doc.Data, closed: true }, NewBest, Exp)], allowedMentions: { parse: [] } })
     if (doc.MessageID) {
         const edited = await channel.messages.edit(doc.MessageID, Result).then(() => true, err => { if (NEVER.includes(err.code)) throw err; return false })
         if (edited || !(Score > 0)) return

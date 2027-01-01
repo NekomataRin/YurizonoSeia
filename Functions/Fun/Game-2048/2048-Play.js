@@ -5,12 +5,14 @@ const { V2 } = require('../../../Utils/container')
 const { NotYours, Answered, Put, TooLate, EditMessage } = require('../../../Utils/buttons')
 const Game2048Db = require('../../../Database/Fun/game-2048')
 const Game2048Best = require('../../../Database/Fun/game-2048-best')
+const wait = require('node:timers/promises').setTimeout
 const Clock = require('../../../Utils/clock')
 const Log = require('../../../Utils/logger')
 const { NEVER, StartGame, Writer, Persist } = require('../running-games')
 const { Game2048Image } = require('../../Images/game-2048')
 const { GameEmbed, Num } = require('./2048-Setup')
-const { SaveBest, ResultOf, FilterOf, WriteSave, FinishSave } = require('./2048-Saves')
+const { SaveBest, ResultOf, FilterOf, WriteSave, FinishSave, RewardOf } = require('./2048-Saves')
+const { ExpLine } = require('../../Ranking/game-exp')
 const { ModsOf, IsEasy } = require('./2048-Mods')
 const { Game2048 } = require('./Game-2048')
 
@@ -27,6 +29,8 @@ One running game of /game-2048 (v2.2.0): a picture of the board + the buttons.
 const IDLE_MS = 180000, COOLDOWN_MS = 20000
 // A press can arrive a bit later than it was made: this long after the end the game still waits for it
 const LATE_MS = 1500
+// The last board waits this long for the EXP of the game, then it is shown without it
+const EXP_MS = 1500
 const BLANK = '1097172753985056859', ARROWS = { up: '1086297338961739896', left: '1086297531379613767', down: '1086297356011585697', right: '1086297678624854077' }
 
 function Buttons(vi, Game, sure) {
@@ -72,7 +76,7 @@ function LiveLines(view, vi, from) {
 }
 
 // What Seia says at the end. kept = the game is saved and can go on
-function EndText(vi, reason, { Game, kept, old, record }) {
+function EndText(vi, reason, { Game, kept, old, record, exp = '' }) {
     const Line = (v, e) => (vi) ? v : e
     const Result = Line(`**${Num(Game.points)}** điểm sau **${Num(Game.moveCount)}** nước, ô lớn nhất là **${Game.MaxTile()}**`, `**${Num(Game.points)}** points after **${Num(Game.moveCount)}** moves, biggest tile **${Game.MaxTile()}**`)
     if (Game.over && (kept || Game.moveCount)) return [
@@ -84,7 +88,8 @@ function EndText(vi, reason, { Game, kept, old, record }) {
         }[Game.lost] ?? ((reason === 'closed') ? Line(`Em bị tắt giữa chừng nên phải khép ván này lại. Sensei được ${Result}.`, `I'm being closed, so this game has to end here. You got ${Result}.`)
             : (reason === 'ended') ? Line(`Em khép ván này lại nha. Sensei được ${Result}.`, `This game ends here. You got ${Result}.`)
                 : Line(`Lâu quá Sensei không bấm gì nên em khép ván này lại. Sensei được ${Result}.`, `You were away for a while, so this game ends here. You got ${Result}.`)),
-        ...(record) ? [`<a:LYG_Star:1084085189174632538> **${Line('Kỷ lục mới!', 'New best score!')}** ${(IsEasy(Game.mods)) ? Line('Điểm cao nhất của Sensei với bộ mod này đó', 'Your highest one with these mods') : Line('Xem bảng xếp hạng bằng `/game-2048-top`', 'See the leaderboard with `/game-2048-top`')}`] : []
+        ...(record) ? [`<a:LYG_Star:1084085189174632538> **${Line('Kỷ lục mới!', 'New best score!')}** ${(IsEasy(Game.mods)) ? Line('Điểm cao nhất của Sensei với bộ mod này đó', 'Your highest one with these mods') : Line('Xem bảng xếp hạng bằng `/game-2048-top`', 'See the leaderboard with `/game-2048-top`')}`] : [],
+        ...(exp) ? [exp] : []
     ].join('\n')
     if (!kept) return Line('Sensei chưa đi nước nào nên em không lưu gì cả.', 'You didn\'t make a move, so I saved nothing.') + ((old) ? Line(' Ván đang lưu trước đó vẫn còn nguyên.', ' Your older saved game is still there.') : '')
     return [
@@ -92,7 +97,8 @@ function EndText(vi, reason, { Game, kept, old, record }) {
             : (reason === 'save') ? Line('Em lưu ván này rồi nha, nghỉ tay xíu đi Sensei!', 'I saved this game. Take a break, Sensei!')
                 : Line('Lâu quá Sensei không bấm gì nên em lưu ván lại rồi.', 'You were away for a while, so I saved the game.'),
         Line('Lần tới Sensei mở `/game-2048` rồi bấm **Chơi tiếp** nhé.', 'Next time, use `/game-2048` and press **Go on**.'),
-        ...(record) ? [`<a:LYG_Star:1084085189174632538> ${Line('Điểm này đang là kỷ lục của Sensei đó, đi tiếp để nâng lên nhé!', 'This is your best score so far. Go on and raise it!')}`] : []
+        ...(record) ? [`<a:LYG_Star:1084085189174632538> ${Line('Điểm này đang là kỷ lục của Sensei đó, đi tiếp để nâng lên nhé!', 'This is your best score so far. Go on and raise it!')}`] : [],
+        ...(exp) ? [exp] : []
     ].join('\n')
 }
 
@@ -223,7 +229,12 @@ async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0,
         if (Game.timed && !Game.over) Game.ended = true
         const record = touched && Game.score > best, kept = touched && !Game.over
         if (Game.On('hidden')) Game.showOnce = true
-        const payload = await Payload(EndText(vi, reason, { Game, kept, old, record }), { color: 'Grey', end: EndOf(Game, kept) })
+        //Seia is being closed: no time to wait, and a game that is kept gives its EXP when it goes on
+        const closing = reason === 'closed', Reward = (touched && !(closing && kept)) ? RewardOf(Game, { guild: interaction.guild, user, member: interaction.member, channel: interaction.channel, Key: interaction.id, at: Clock.Now() }) : null
+        //First the save knows what was counted, then it's given: killed in between = lost, never given twice
+        if (Reward && kept) Saver.Save(Game.Save())
+        const giving = (Reward) ? Persist('Game 2048 EXP', Reward) : null, given = (closing) ? null : await Promise.race([giving, wait(EXP_MS, null, { ref: false })])
+        const payload = await Payload(EndText(vi, reason, { Game, kept, old, record, exp: ExpLine(given?.value, vi) }), { color: 'Grey', end: EndOf(Game, kept) })
         //The result first, the database after
         const shown = await Put(press, Edit, payload).catch(err => void Log.Warn('Game 2048: result not shown:', err.message))
         //Not shown: tried again in the background, else the old buttons stay. Seia is being closed: the copy stays, Settle2048 does it
@@ -235,7 +246,8 @@ async function Play2048(interaction, vi, { Game, message, loaded, old, best = 0,
         else await Saver.Close()
         await Promise.all([
             Persist('Game 2048 best score', () => (kept) ? SaveBest(Who, Result) : FinishSave(Who, Last, Result)),
-            (reason === 'closed') ? Saver.Idle() : SetCooldown(user.id, 'Game2048', Clock.Now() + COOLDOWN_MS).catch(() => {}),
+            (closing) ? Saver.Idle() : SetCooldown(user.id, 'Game2048', Clock.Now() + COOLDOWN_MS).catch(() => {}),
+            giving,
             Closed
         ])
         Did.push(Feats(Game))
@@ -268,7 +280,10 @@ async function Settle2048(interaction, doc, channel) {
         if (Game.timed && !Game.over) Game.ended = true
         const Result = ResultOf(Game, at), kept = !Game.over, best = (channel) ? (await Game2048Best.findOne({ ...Who, mode }).lean())?.score ?? 0 : 0
         if (kept) await SaveBest(Who, Result)
-        else await FinishSave(Who, Game.Save(), Result)
+        else {
+            await RewardOf(Game, { ...interaction, channel, Key: doc.Key, at })()
+            await FinishSave(Who, Game.Save(), Result)
+        }
         if (Game.On('hidden')) Game.showOnce = true
         if (channel) payload = await Painter(interaction, vi, Game, best)(EndText(vi, 'closed', { Game, kept }), { color: 'Grey', end: EndOf(Game, kept) })
     } else payload = V2({
