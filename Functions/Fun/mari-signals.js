@@ -21,7 +21,7 @@ Stamps are only told to the one who got them (owner's rule), and without a comma
 line with a button in that channel, the stamps show up in private when it's pressed (Events/interactionCreate/new-stamps.js)
 
 A single player /song-guess also gives EXP (v2.17.0, owner's idea, her v2.21.0): its signal has `Game: { Kind: 'quiz', Points (as she shows them, with
-the multiplier of the mods), Easy (a mod that makes it easier) }`. MariAt of Database/Ranking/game-exp.js = no game counts twice, so the games
+the multiplier of the mods), Easy (a mod that makes it easier) }`, a draw of /song-gacha `{ Kind: 'gacha', Draws, Stars: { 4, 5, 6 -> cards } }` (v2.18.0). MariAt of Database/Ranking/game-exp.js = no game counts twice, so the games
 that ended while Seia was away (a day at most) are counted at her start
 */
 const RETRY_MS = 60000, OLD_MS = 2 * 60000            // looks for the collection again / a signal older than this is left to their next command
@@ -44,11 +44,11 @@ function Note(UserID, New, vi) {
 
 // EXP of one of her games, nothing else of the signal
 async function GiveExp(client, { UserID, GuildID, ChannelID, Game, At }) {
-    const guild = client.guilds.cache.get(GuildID), points = Number(Game?.Points)
-    if (!UserID || !guild || Game?.Kind !== 'quiz' || !(points > 0) || !(Clock.Now() - At < DAY_MS)) return
+    const guild = client.guilds.cache.get(GuildID), gacha = (Game?.Kind === 'gacha'), points = (gacha) ? Game : Number(Game?.Points)
+    if (!UserID || !guild || !(gacha || (Game?.Kind === 'quiz' && points > 0)) || !(Clock.Now() - At < DAY_MS)) return
     const member = await guild.members.fetch(UserID).catch(() => null)
     if (!member || member.user.bot) return
-    await GiveGameExp({ guild, user: member.user, member, channel: guild.channels.cache.get(ChannelID) ?? null, Kind: 'quiz', points, easy: !!Game.Easy, MariAt: At, at: At })
+    await GiveGameExp({ guild, user: member.user, member, channel: guild.channels.cache.get(ChannelID) ?? null, Kind: Game.Kind, points, easy: !!Game.Easy, MariAt: At, at: At })
 }
 
 // Seia's start: the games that ended while she was away. One after the other, the oldest first (MariAt)

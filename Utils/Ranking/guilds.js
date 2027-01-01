@@ -131,7 +131,9 @@ const Exp = {
     // multiplier of the mods. Quiz = /quick-math + Iochi Mari's /song-guess: the square root of the points, so a right answer is worth about the
     // same during the whole game, more on a harder difficulty. /game-2048: points / Per2048. Both = about 2 - 10 EXP per minute, chatting gives
     // more. PerDay = the most one person gets per server and day (UTC+7) from all of them together, about 240 messages (owner's number)
-    Games: { PerDay: 600, Per2048: 150 }
+    // Gacha = a draw of her /song-gacha (10 cards, v2.18.0, owner: by rarity): Draw for the draw itself + what its cards of 4 - 6 stars add. About 6
+    // per draw, one every 2 minutes: it needs no skill and can be done next to everything else
+    Games: { PerDay: 600, Per2048: 150, Gacha: { Draw: 2, Stars: { 4: 2, 5: 15, 6: 100 } } }
 }
 
 // Penalty codes from /exp-penalty -> EXP multiplier

@@ -37,8 +37,8 @@ module.exports = {
         if (!LangKey) return
         const vi = (LangKey === 'vi')
         const ExpNote = (vi) => (!Guilds[interaction.guild.id]) ? '' : vi
-            ? `<:SeiaSip:1244890166116618340> **EXP:** chơi đơn được thêm EXP theo điểm, tối đa \`${Exp.Games.PerDay}\` mỗi ngày cho mọi minigame, kể cả \`/song-guess\` của Iochi Mari. Ván lưu rồi chơi tiếp chỉ tính phần điểm tăng thêm. Có mod giảm độ khó thì không có EXP`
-            : `<:SeiaSip:1244890166116618340> **EXP:** single player games give EXP for their points, \`${Exp.Games.PerDay}\` a day at most for all minigames, \`/song-guess\` of Iochi Mari included. A saved game that goes on only counts the points it gained. None with a mod that makes it easier`
+            ? `<:SeiaSip:1244890166116618340> **EXP:** chơi đơn được thêm EXP theo điểm, tối đa \`${Exp.Games.PerDay}\` mỗi ngày cho mọi minigame, kể cả \`/song-guess\` và \`/song-gacha\` của Iochi Mari. Ván lưu rồi chơi tiếp chỉ tính phần điểm tăng thêm. Có mod giảm độ khó thì không có EXP`
+            : `<:SeiaSip:1244890166116618340> **EXP:** single player games give EXP for their points, \`${Exp.Games.PerDay}\` a day at most for all minigames, \`/song-guess\` and \`/song-gacha\` of Iochi Mari included. A saved game that goes on only counts the points it gained. None with a mod that makes it easier`
         //The mods as 2 pictures under the text: what they do, and which ones don't go together (v2.14.0). They can't be drawn = the list as text
         const Answer = async (Describe, title, Game) => {
             const Pictures = await ModChartImages({ vi, Game }).catch(err => void Log.Error('/minigames: pictures failed, only the text:', err))

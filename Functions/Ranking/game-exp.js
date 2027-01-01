@@ -7,15 +7,21 @@ const { ExpMultiplier } = require('./exp-event')
 const { GainExp } = require('./gain-exp')
 
 /*
-EXP for minigames (v2.17.0, owner's idea): /quick-math, /game-2048 and Iochi Mari's /song-guess, single player only. Numbers: Exp.Games in
-Utils/Ranking/guilds.js.
+EXP for minigames (v2.17.0, owner's idea): /quick-math, /game-2048, Iochi Mari's /song-guess, single player only, and her /song-gacha (v2.18.0).
+Numbers: Exp.Games in Utils/Ranking/guilds.js.
 - only on servers where chatting gives EXP too, in any channel of them
 - a saved /game-2048 that goes on only gives the difference to the points that were counted before (owner)
 - a game with a mod that makes it easier gives nothing: the EXP is a leaderboard too (owner's rule for those mods)
 - PerDay counts before /exp-event and /exp-penalty, which change the EXP like they do for a message
 */
 const Games = Exp.Games, DAY_MS = 24 * 60 * 60 * 1000
-const Worth = { quiz: (points) => Math.floor(Math.sqrt(Math.max(points, 0))), 2048: (points) => Math.floor(Math.max(points, 0) / Games.Per2048) }
+const Count = (n, most) => Math.min(Math.max(Math.floor(Number(n) || 0), 0), most)
+// gacha: { Draws, Stars: { 4: cards, 5: cards, 6: cards } }, 10 cards a draw
+function OfGacha(draw) {
+    const Draws = Count(draw?.Draws, 10)
+    return Object.entries(Games.Gacha.Stars).reduce((n, [star, exp]) => n + Count(draw?.Stars?.[star], Draws * 10) * exp, Draws * Games.Gacha.Draw)
+}
+const Worth = { gacha: OfGacha, quiz: (points) => Math.floor(Math.sqrt(Math.max(points, 0))), 2048: (points) => Math.floor(Math.max(points, 0) / Games.Per2048) }
 const DayOf = (at) => new Date(at + 7 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
 /*
@@ -44,7 +50,7 @@ async function Reserve(Who, want, { Key, MariAt, at }) {
 }
 
 /*
-Counts one game. Kind = 'quiz' / '2048', points = as shown (with the multiplier of the mods), before = points of it that were counted already.
+Counts one game. Kind = 'quiz' / '2048', points = as shown (with the multiplier of the mods), or 'gacha', points = the draw (OfGacha). before = points of it that were counted already.
 Key = ID of the command (safe to run twice), or MariAt = when the game of Iochi Mari ended. channel = where it was played.
 -> { exp, today, multiplier } | { easy } | null = no EXP on this server. Throws when the database is away: nothing was given then
 */
