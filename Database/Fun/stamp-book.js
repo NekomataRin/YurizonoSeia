@@ -11,6 +11,9 @@ const StampBook = new Schema({
     Uses: { type: Number, default: 0 },
     Stamps: { type: Map, of: Number, default: undefined },
     Checked: Boolean,
+    // Key of a stamp -> the EXP it gave ON THIS SERVER (v2.19.0; a Shared stamp gives it on each one). Missing = not counted here yet: they get
+    // it with their next command here (or it is one that gives nothing)
+    Exp: { type: Map, of: Number, default: undefined },
     // Keys of stamps the user wasn't told about yet: told (only to them) after their next command
     Untold: { type: [String], default: undefined }
 })

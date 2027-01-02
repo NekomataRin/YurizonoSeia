@@ -131,9 +131,12 @@ const Exp = {
     // multiplier of the mods. Quiz = /quick-math + Iochi Mari's /song-guess: the square root of the points, so a right answer is worth about the
     // same during the whole game, more on a harder difficulty. /game-2048: points / Per2048. Both = about 2 - 10 EXP per minute, chatting gives
     // more. PerDay = the most one person gets per server and day (UTC+7) from all of them together, about 240 messages (owner's number)
-    // Gacha = a draw of her /song-gacha (10 cards, v2.18.0, owner: by rarity): Draw for the draw itself + what its cards of 4 - 6 stars add. About 6
-    // per draw, one every 2 minutes: it needs no skill and can be done next to everything else
-    Games: { PerDay: 600, Per2048: 150, Gacha: { Draw: 2, Stars: { 4: 2, 5: 15, 6: 100 } } }
+    // Gacha = a draw of her /song-gacha (10 cards, owner: by rarity): Draw for the draw itself + what its cards of 4 - 6 stars add (the owner's
+    // numbers, v2.19.0). About 11 per draw, one every 2 minutes
+    Games: { PerDay: 600, Per2048: 150, Gacha: { Draw: 3, Stars: { 4: 5, 5: 30, 6: 100 } } },
+    // A stamp of /stamp-book gives EXP by its stars, 1 - 6 (v2.19.0, owner's idea): once per stamp and server, so without a limit per day. All of them
+    // together = 24,200, 12% of the way to level 100. Functions/Fun/stamp-book.js GiveStamps
+    Stamps: [10, 20, 50, 100, 250, 500]
 }
 
 // Penalty codes from /exp-penalty -> EXP multiplier

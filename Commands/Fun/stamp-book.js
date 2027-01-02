@@ -7,6 +7,7 @@ const { OnCooldown } = require('../../Utils/cooldown')
 const { SendRenderedPages } = require('../../Utils/pages')
 const Log = require('../../Utils/logger')
 const { Groups } = require('../../Assets/Achievements/stamps')
+const { Guilds, Exp } = require('../../Utils/Ranking/guilds')
 const { GiveStamps, TellLater, BookOf, VeilBook, OwnersOf, StampLine } = require('../../Functions/Fun/stamp-book')
 const { StampBookImages, StampDetailsImages, BookPages, StampPages, Closed } = require('../../Functions/Images/stamp-book')
 const { NameOf } = require('../../Functions/Images/panels')
@@ -39,7 +40,7 @@ module.exports = {
         //the book is for everybody). Somebody else's is only read, and stays silent about what the one who looks hasn't found (VeilBook)
         const GuildID = interaction.guild.id, own = (user.id === interaction.user.id)
         if (own) {
-            const { New } = await GiveStamps(GuildID, user.id, Groups.map(g => g.Key))
+            const { New } = await GiveStamps(GuildID, user.id, Groups.map(g => g.Key), { Who: { guild: interaction.guild, user, member: interaction.member, channel: interaction.channel }, Elsewhere: false })
             if (New.length) await TellLater(GuildID, user.id, New)
         }
         const [Book, Mine] = await Promise.all([BookOf(GuildID, user.id), (own) ? null : BookOf(GuildID, interaction.user.id)])
@@ -48,7 +49,8 @@ module.exports = {
 
         const Title = `<a:LYG_Star:1084085189174632538> ${vi ? 'Sổ Ấn' : 'Stamp Book'}`
         const Veiled = (stamps.some(s => s.Veil)) ? (vi ? '\n-# Ấn nào Sensei chưa mở thì em che lại, để dành cho Sensei tự khám phá.' : '\n-# I cover the stamps you haven\'t found yourself, so there\'s something left to discover.') : ''
-        const Head = `### ${vi ? 'Người Dùng' : 'User'}: ${user}${Veiled}`
+        const Gives = (Guilds[GuildID]) ? `\n-# ${vi ? 'EXP của mỗi ấn' : 'EXP per stamp'}: ${Exp.Stamps.map((exp, i) => `${i + 1}★ ${exp}`).join(' • ')} ${vi ? '(ấn theo level thì không)' : '(none for the stamps of a level)'}` : ''
+        const Head = `### ${vi ? 'Người Dùng' : 'User'}: ${user}${Gives}${Veiled}`
         const Free = stamps.filter(s => ['exempt', 'away'].includes(s.Why)).length, Count = (list) => `${list.filter(s => s.At).length} / ${list.filter(s => !s.Why).length}`
         const Who = { stamps, vi, name: NameOf(member, user, user.id), avatarUrl: (member ?? user).displayAvatarURL(AvatarSize) }
         const Sections = Groups.filter(g => stamps.some(s => s.Group === g.Key)), Lang = (vi) ? 'vi' : 'en'

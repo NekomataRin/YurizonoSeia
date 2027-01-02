@@ -335,13 +335,19 @@ function drawTile(ctx, x, y, stamp, owners, star, vi) {
 
     P.text(ctx, name, tx, y + 48, { size: 38, min: 26, color: (owned) ? '#ffffff' : P.GREY, maxW, line: 5 })
     //The name in the other language too, the memes have only one
-    P.text(ctx, (hidden || chained || stamp[other][0] === name) ? how : `${how}  ·  ${stamp[other][0]}`, tx, y + 86, { size: 26, min: 16, color: P.GREY, maxW })
+    //... when both can still be read
+    const both = `${how}  ·  ${stamp[other][0]}`
+    ctx.font = `700 20px ${P.FONT}`
+    P.text(ctx, (hidden || chained || stamp.More || stamp[other][0] === name || ctx.measureText(both).width > maxW) ? how : both, tx, y + 86, { size: 26, min: 16, color: P.GREY, maxW })
 
     //What opens a chained one is no riddle: a plain sentence
     const Plain = (text) => text.replace(/^(Gợi ý|Hint): /, '').replace(/^./u, (letter) => letter.toUpperCase())
     const note = (hidden) ? ((!stamp.Hint[lang]) ? '' : (chained) ? Plain(stamp.Hint[lang]) : `${vi ? 'Gợi ý' : 'Hint'}: ${stamp.Hint[lang]}`) : (chained) ? Plain(stamp.Note[lang]) : stamp.Note[lang]
     ctx.font = `400 27px ${P.FONT}`
-    Wrap(ctx, note, maxW, 3).forEach((line, i) => P.text(ctx, line, tx, y + 129 + i * 33, { size: 27, weight: 400, color: (owned) ? '#f0f0f8' : '#a4a7ba' }))
+    //When it was earned again (More): first, what Seia says only when it still fits
+    const again = (stamp.More ?? []).map(m => m[lang]), lines = Wrap(ctx, note, maxW, 3)
+    again.forEach((line, i) => P.text(ctx, line, tx, y + 119 + i * 33, { size: 26, min: 16, color: P.GREY, maxW }))
+    if (again.length + lines.length <= 3) lines.forEach((line, i) => P.text(ctx, line, tx, y + 129 + (again.length + i) * 33, { size: 27, weight: 400, color: (owned) ? '#f0f0f8' : '#a4a7ba' }))
 
     //Bottom line: the day it was given or how far the user is on the left, how many people have it on the right
     const by = y + TILE_H - 19, count = owners[stamp.Key] ?? 0

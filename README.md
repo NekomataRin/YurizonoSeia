@@ -3,13 +3,20 @@ Yep... Back to my original server - Lazy Gang
 
 Nekorin727 - The TRUE Owner Of This Bot
 
-> v2.18.0 (heh.)
+> v2.19.0 (heh.)
 
 ## Artwork
 
 The picture under the changelogs is **わいるどセイア** by [むぎせぱ](https://www.pixiv.net/artworks/130516759) ([Pixiv](https://www.pixiv.net/users/13971232), [X](https://x.com/daisepazon)). All rights belong to the artist: it is only made smaller, used for nothing commercial, and will be taken down if they ask. It isn't covered by the license of this repository.
 
 The icons of `/stamp-book` (`Assets/Achievements/icons.js`) are from [game-icons.net](https://game-icons.net), by Lorc, Delapouite & contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Only their colours are changed.
+
+## Changelog - v2.19.0
+
+- EXP from the Stamp Book: every stamp gives EXP by its stars (10 / 20 / 50 / 100 / 250 / 500), once, apart from the daily EXP of the minigames. A stamp that counts on every server gives it on each of them, the global board gets it once. The stamps you already have count too, with your next command. None for the stamps of a level and for expired ones
+- Stamp Book: 3 new stamps for different cards of Iochi Mari's `/song-gacha` (225, 575, 700). "Complete Works" says how many cards you had, with which version of Iochi Mari and Arcaea, and new songs don't take it away. 249 stamps in all, 223 on All Factor
+- Stamp Book: the effort behind every stamp was measured again, 43 of them have other stars now (20 up, 23 down). Nobody loses a stamp. The secret ones of `/game-2048` say which mod they need, in the hints too
+- EXP from Iochi Mari's `/song-gacha`: 3 per draw (2 before), +5 for a 4-star card (2 before), +30 for a 5-star one (15 before), still +100 for a 6-star one
 
 ## Changelog - v2.18.0
 

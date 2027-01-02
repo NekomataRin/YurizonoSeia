@@ -42,13 +42,21 @@ function Note(UserID, New, vi) {
     })
 }
 
+// Who a signal is about: { guild, user, member, channel } for the EXP, null = not on that server (anymore). Discord doesn't answer = without the
+// member: no EXP is lost because of a slow connection
+async function WhoOf(guild, UserID, ChannelID) {
+    const member = await guild.members.fetch(UserID).catch(err => (err.code === 10007) ? null : undefined)
+    if (member === null || member?.user.bot) return null
+    const user = member?.user ?? guild.client.users.cache.get(UserID) ?? { id: UserID, username: UserID, toString: () => `<@${UserID}>` }
+    return { guild, user, member: member ?? null, channel: guild.channels.cache.get(ChannelID) ?? null }
+}
+
 // EXP of one of her games, nothing else of the signal
 async function GiveExp(client, { UserID, GuildID, ChannelID, Game, At }) {
     const guild = client.guilds.cache.get(GuildID), gacha = (Game?.Kind === 'gacha'), points = (gacha) ? Game : Number(Game?.Points)
     if (!UserID || !guild || !(gacha || (Game?.Kind === 'quiz' && points > 0)) || !(Clock.Now() - At < DAY_MS)) return
-    const member = await guild.members.fetch(UserID).catch(() => null)
-    if (!member || member.user.bot) return
-    await GiveGameExp({ guild, user: member.user, member, channel: guild.channels.cache.get(ChannelID) ?? null, Kind: Game.Kind, points, easy: !!Game.Easy, MariAt: At, at: At })
+    const Who = await WhoOf(guild, UserID, ChannelID)
+    if (Who) await GiveGameExp({ ...Who, Kind: Game.Kind, points, easy: !!Game.Easy, MariAt: At, at: At })
 }
 
 // Seia's start: the games that ended while she was away. One after the other, the oldest first (MariAt)
@@ -60,7 +68,7 @@ async function OnSignal(client, { UserID, GuildID, ChannelID, Hidden, At, Game }
     if (Game) await GiveExp(client, { UserID, GuildID, ChannelID, Game, At }).catch(err => Log.Error('EXP of a game of Iochi Mari:', err))
     const guild = client.guilds.cache.get(GuildID)
     if (!UserID || !guild || Clock.Now() - At > OLD_MS) return
-    const { New } = await GiveStamps(GuildID, UserID, ['uses', ...OfMari])
+    const { New } = await GiveStamps(GuildID, UserID, ['uses', ...OfMari], { Who: await WhoOf(guild, UserID, ChannelID), Elsewhere: false })
     if (!New.length) return
     //Kept until they have seen them, whatever happens to the line below
     await TellLater(GuildID, UserID, New)

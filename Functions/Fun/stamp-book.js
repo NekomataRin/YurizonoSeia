@@ -16,6 +16,8 @@ const QM = require('../../Assets/QuickMath/config')
 const { LevelNow, ScoreNow } = require('./quick-math')
 const { DbReady } = require('../../Database/connect')
 const { FromTotal, GlobalFromTotal } = require('../../Utils/Ranking/lvlcalc')
+const { Guilds, Exp: Rates, Restrictions } = require('../../Utils/Ranking/guilds')
+const { Persist } = require('./running-games')
 const { SeiaEmbed } = require('../../Utils/embed')
 const { IsVi } = require('../../Utils/language')
 const Clock = require('../../Utils/clock')
@@ -51,15 +53,23 @@ const Touches = { 'how-gay': ['howgay'], 'omikuji': ['omikuji'], 'lore': ['omiku
 const LastSeasonOf = (doc) => OmikujiConfig.Key.reduce((n, tier) => n + (doc?.Counts?.[tier] || 0), 0)
 
 // The user's book on a server: its own document + what counts everywhere (Shared) from their documents of the other servers.
-// -> { Checked (this server), Stamps: Key -> when they first got it, Uses: commands on every server, Untold: Keys to tell them about }
+// -> { Checked (this server), Stamps: Key -> when they first got it, Uses: commands on every server, Untold: Keys to tell them about,
+// Exp: Key -> the EXP that stamp gave (here, else on another server), Paid: Keys that were counted here, World: Keys the global board has }
 async function ReadBook(GuildID, UserID) {
-    const Mine = {}, Untold = new Set(), Docs = await StampBook.find({ UserID }).lean()
+    const Mine = {}, Exp = {}, Paid = new Set(), World = new Set(), Untold = new Set(), Docs = await StampBook.find({ UserID }).lean()
     for (const doc of Docs) {
         const Counts = (key) => doc.GuildID === GuildID || Everywhere.has(key)
         for (const [key, at] of Object.entries(doc.Stamps ?? {})) if (Counts(key)) Mine[key] = Math.min(Mine[key] ?? Infinity, at)
+        for (const [key, exp] of Object.entries(doc.Exp ?? {})) {
+            if (!Counts(key)) continue
+            const here = doc.GuildID === GuildID
+            if (here) Paid.add(key)
+            if (here || !Paid.has(key)) Exp[key] = exp
+            if (exp > 0) World.add(key)
+        }
         for (const key of doc.Untold ?? []) if (Counts(key)) Untold.add(key)
     }
-    return { Checked: Docs.some(doc => doc.GuildID === GuildID && doc.Checked), Stamps: Mine, Uses: Docs.reduce((n, doc) => n + (doc.Uses || 0), 0), Untold: [...Untold] }
+    return { Checked: Docs.some(doc => doc.GuildID === GuildID && doc.Checked), Stamps: Mine, Uses: Docs.reduce((n, doc) => n + (doc.Uses || 0), 0), Untold: [...Untold], Exp, Paid, World }
 }
 
 // Several documents (one per server) as one: key -> the numbers added up / the best one
@@ -136,24 +146,61 @@ async function Start(GuildID, UserID) {
 }
 
 /*
-Gives the stamps the user reached. -> { New: stamps given right now, First: it was the first look at them }
+Gives the stamps the user reached. -> { New: stamps given right now, First: it was the first look at them, Exp: what the new ones gave here,
+Earlier: { exp, stamps } = what was given now for stamps they had already, null = nothing }
 groups = what can have changed, own = something they did themselves (only then the first look happens: nobody gets the stamps of their
 whole past because somebody else checked them with /how-gay)
+Who = { guild, user, member?, channel? }: the stamps also give EXP by their stars (owner, v2.19.0); without it none.
+- every stamp in the book gives it once on every server where they use Seia (owner: no server should lose out), the global board gets it once.
+  Also the ones from before that version and the first look (owner: else their work was for nothing): Earlier = what is given for stamps they
+  had already, Elsewhere = false leaves that for later (somebody else did this, or nobody could be told now)
+- `Exp` of the document of a server = what was counted there. With a penalty of 100% nothing is written: they get it once it's lifted
+- nothing for the stamps of a level (EXP would make more EXP) and for the ones that can't be earned anymore (`Limited`: nobody new could get
+  it). Who can't get a stamp here ('exempt', no /omikuji) never comes this far
 */
-async function GiveStamps(GuildID, UserID, groups, { own = true, Book, Did } = {}) {
+const NoExp = (s) => ['level', 'global'].includes(s.Group) || s.Limited
+async function ExpOf(GuildID, UserID, list) {
+    if (!Guilds[GuildID] || !list.length) return {}
+    const Me = await Level.findOne({ GuildID, UserID }).select('-_id restrict').lean(), rate = Restrictions[Me?.restrict] ?? 1
+    return (rate > 0) ? Object.fromEntries(list.map(s => [s.Key, Math.floor(Rates.Stamps[s.Stars - 1] * rate)])) : {}
+}
+// Tried again in the background when the database is away. gain-exp.js needs this file too: only loaded here
+const Pay = ({ guild, user, member, channel }, amount, world) => Persist('EXP of new stamps', async () => {
+    const { GainExp } = require('../Ranking/gain-exp')
+    const After = await GainExp({ guild, user, member: member ?? await guild.members.fetch(user.id).catch(() => null), channel, amount, world, at: Clock.Now() })
+    After().catch(err => Log.Error('EXP of new stamps: level up not told:', err))
+})
+async function GiveStamps(GuildID, UserID, groups, { own = true, Book, Did, Who = null, Elsewhere = own } = {}) {
     Book ??= await ReadBook(GuildID, UserID)
     const First = own && !Book.Checked
     if (First) Book = await Start(GuildID, UserID)
 
-    const Open = StampsFor(GuildID, UserID).filter(s => !s.Why && (First || groups.includes(s.Group)) && !Book.Stamps[s.Key])
-    if (!Open.length) return { New: [], First }
-    const p = await ProgressOf(GuildID, UserID, [...new Set(Open.map(s => s.Group))], Book, Did)
+    const Here = StampsFor(GuildID, UserID).filter(s => !s.Why), Open = Here.filter(s => (First || groups.includes(s.Group)) && !Book.Stamps[s.Key])
+    const p = (Open.length) ? await ProgressOf(GuildID, UserID, [...new Set(Open.map(s => s.Group))], Book, Did) : null
     const Reached = Open.filter(s => s.Of(p) >= GoalFor(s, p))
-    if (!Reached.length) return { New: [], First }
 
-    //Two looks at the same moment: only the one that wrote a stamp first tells the user about it
-    const before = await Write(GuildID, UserID, { $set: Object.fromEntries(Reached.map(s => [`Stamps.${s.Key}`, Clock.Now()])) })
-    return { New: Reached.filter(s => !before?.Stamps?.[s.Key]), First }
+    //EXP: the new ones, and the ones they have that were never counted here
+    const Late = (Who && Elsewhere) ? Here.filter(s => Book.Stamps[s.Key] && !Book.Paid.has(s.Key) && !NoExp(s)) : []
+    const Gives = (Who) ? await ExpOf(GuildID, UserID, [...Reached.filter(s => !NoExp(s)), ...Late]) : {}
+    if (!Reached.length && !Object.keys(Gives).length) return { New: [], First, Exp: 0, Earlier: null }
+
+    //Two looks at the same moment: only the one that wrote a stamp first tells the user about it and gives its EXP
+    const before = await Write(GuildID, UserID, { $set: Object.fromEntries([...Reached.map(s => [`Stamps.${s.Key}`, Clock.Now()]), ...Object.entries(Gives).map(([key, exp]) => [`Exp.${key}`, exp])]) })
+    const New = Reached.filter(s => !before?.Stamps?.[s.Key]), Mine = Late.filter(s => Gives[s.Key] && before?.Exp?.[s.Key] === undefined), Sum = (list) => list.reduce((n, s) => n + (Gives[s.Key] ?? 0), 0)
+    const Exp = Sum(New), Earlier = (Mine.length) ? { exp: Sum(Mine), stamps: Mine.length } : null, all = Exp + (Earlier?.exp ?? 0)
+    if (all) Pay(Who, all, Exp + Sum(Mine.filter(s => !Book.World.has(s.Key))))
+    return { New, First, Exp, Earlier }
+}
+
+// A stamp that says how it was earned (Proof in stamps.js) instead of how to get it. Later times = More lines, never in place of the first (owner).
+// There's room for 3: with more of them the first, the newest, and between them one line with the versions of all the others (owner: every version
+// it was completed in stays readable; the newest 5 of them if it ever gets that far)
+function Proven(s, p) {
+    const [first, ...more] = (s.At && s.Proof && p.mari) ? s.Proof(p) : []
+    if (!first) return s
+    const others = [...new Set(more.slice(0, -1).map(m => m.Version).filter(Boolean))].slice(-5).join(', ')
+    const More = (more.length <= 2) ? more : [...(others) ? [{ vi: `Và ở Arcaea ${others}`, en: `Also on Arcaea ${others}` }] : [], more.at(-1)]
+    return { ...s, vi: [s.vi[0], first.vi], en: [s.en[0], first.en], More }
 }
 
 // Everything /stamp-book shows: every stamp with At (when it was given, null = not yet) and Now (how far they are)
@@ -164,6 +211,7 @@ async function BookOf(GuildID, UserID) {
     const Shut = (s) => !!s?.After && !Book.Stamps[s.After], Locked = (s) => Shut(s) && !Book.Stamps[s.Key] && Shut(All.find(x => x.Key === s.After))
     //Chained = it only waits for the stamp before it: a chain link on the picture, the "?" is for the real secrets (owner, v2.16.0)
     return All.map(s => ({ ...s, Secret: s.Secret || Shut(s), Chained: !s.Secret && Shut(s) && !Book.Stamps[s.Key], Hint: (Locked(s) && s.Hint.vi.includes('em mới cho xem')) ? FarHint : s.Hint, At: Book.Stamps[s.Key] ?? null, ...(s.Why) ? { Now: 0 } : { Goal: GoalFor(s, p), Now: Math.min(s.Of(p), GoalFor(s, p)) } }))
+        .map(s => Proven(s, p))
         .map(s => (s.At || s.Now >= s.Goal) ? s : (s.Limited) ? { ...s, Why: 'over' } : (OfMari.includes(s.Group) && !HasMari(GuildID)) ? { ...s, Why: 'away' } : s)
 }
 
@@ -181,7 +229,7 @@ function VeilBook(Theirs, Mine) {
         if (!s.At) return { ...s, Secret: true, Chained: own.Chained, Hint: own.Hint }
         const Hint = (lang, word, none) => (own.Hint[lang]) ? `${word}: ${own.Hint[lang]}` : none
         return {
-            ...s, Veil: true, Secret: false, Chained: own.Chained,
+            ...s, Veil: true, Secret: false, More: undefined, Chained: own.Chained,
             vi: ['???', 'Sensei chưa mở ấn này'], en: ['???', 'You haven\'t found this one'],
             Note: { vi: Hint('vi', 'Gợi ý', 'Sensei tự đi tìm nhé, em không mách đâu.'), en: Hint('en', 'Hint', 'Look for it yourself, I won\'t tell.') }
         }
@@ -219,13 +267,15 @@ const Told = (GuildID, UserID, keys) => Promise.all([
 
 // "New stamp!" message under a command, only the user sees it (owner's choice, under /stamp-book too: the book itself is public).
 // -> false when it couldn't be shown
-async function Announce(interaction, New, First) {
+// Line about the EXP for stamps they had already: from before v2.19.0, or from another server
+const EarlierLine = ({ exp, stamps: n }, vi) => `<:SeiaSip:1244890166116618340> **+${exp.toLocaleString('en-US')} EXP** ${vi ? `cho **${n}** ấn Sensei đã có sẵn trong sổ` : `for the **${n}** stamp${(n === 1) ? '' : 's'} already in your book`}`
+async function Announce(interaction, New, First, Exp, Earlier) {
     const vi = await IsVi(interaction), best = New.reduce((a, b) => (b.Stars > a.Stars) ? b : a), n = New.length
     const Embed = SeiaEmbed(interaction, Colors[best.Stars - 1])
         .setTitle(`<:seiaheh:1244128244664504392> **${vi ? 'Sổ Ấn - Ấn Mới!' : `Stamp Book - New Stamp${(n === 1) ? '' : 's'}!`}**`)
         .setDescription(`${(First && n > 1)
             ? (vi ? `Em xem lại những gì Sensei đã làm từ trước tới giờ và đóng luôn **${n}** ấn vào sổ rồi đó:` : `I looked back at everything you did so far and put **${n}** stamps in your book, Sensei:`)
-            : (vi ? `Em vừa đóng **${n}** ấn mới vào sổ của Sensei:` : `I just put **${n}** new stamp${(n === 1) ? '' : 's'} in your book, Sensei:`)}\n${StampLines(New, vi)}\n-# ${vi ? 'Xem cả cuốn sổ bằng `/stamp-book`' : 'See the whole book with `/stamp-book`'}`)
+            : (vi ? `Em vừa đóng **${n}** ấn mới vào sổ của Sensei:` : `I just put **${n}** new stamp${(n === 1) ? '' : 's'} in your book, Sensei:`)}\n${StampLines(New, vi)}${(Exp) ? `\n<:SeiaSip:1244890166116618340> **+${Exp.toLocaleString('en-US')} EXP** ${vi ? 'từ ấn mới' : 'from new stamps'}` : ''}${(Earlier) ? `\n${EarlierLine(Earlier, vi)}` : ''}\n-# ${vi ? 'Xem cả cuốn sổ bằng `/stamp-book`' : 'See the whole book with `/stamp-book`'}`)
     const files = []
     try {
         const file = 'stamp.png'
@@ -238,28 +288,31 @@ async function Announce(interaction, New, First) {
     return interaction.followUp({ embeds: [Embed], files, flags: MessageFlags.Ephemeral }).then(() => true, () => false)
 }
 
-// Tells the user about their new stamps + the ones that waited (late = their Keys). Not possible = next time
-async function Tell(interaction, New, late, First = false) {
-    const { guild, user } = interaction, News = [...New, ...Stamps.filter(s => late.includes(s.Key))]
-    if (!News.length) return
-    const told = await Announce(interaction, News, First)
+// Tells the user about their new stamps (Exp = what they gave) + the ones that waited (Late = their book, ReadBook). Not possible = next time
+async function Tell(interaction, { New = [], First = false, Exp = 0, Earlier = null }, Late = null) {
+    const { guild, user } = interaction, late = Late?.Untold ?? [], News = [...New, ...Stamps.filter(s => late.includes(s.Key))]
+    if (!News.length) return (Earlier) ? void await interaction.followUp({ content: EarlierLine(Earlier, await IsVi(interaction)), flags: MessageFlags.Ephemeral }).catch(() => {}) : undefined
+    //One that waited and wasn't counted here before is part of Earlier already
+    const told = await Announce(interaction, News, First, late.reduce((n, key) => n + (Late.Paid.has(key) ? Late.Exp[key] : 0), Exp), Earlier)
     if (told && late.length) await Told(guild.id, user.id, late)
     if (!told && New.length) await TellLater(guild.id, user.id, New)
 }
 
 // The stamps that wait for them (TellLater), under a button they pressed. -> false when there are none (anymore)
 async function TellWaiting(interaction) {
-    const { Untold } = await ReadBook(interaction.guild.id, interaction.user.id)
-    if (!Untold.length) return false
-    await Tell(interaction, [], Untold)
+    const Book = await ReadBook(interaction.guild.id, interaction.user.id)
+    if (!Book.Untold.length) return false
+    await Tell(interaction, {}, Book)
     return true
 }
+
+const WhoOf = ({ guild, user, member, channel }) => ({ guild, user, member, channel })
 
 // Something they did with a button after the command itself was done (the welcome slips of /omikuji): doesn't count as a command.
 // interaction = the one of the button, Did = like interaction.Did
 async function AfterMore(interaction, groups, Did) {
-    const { guild, user } = interaction, { New, First } = await GiveStamps(guild.id, user.id, groups, { Did })
-    await Tell(interaction, New, [], First)
+    const { guild, user } = interaction
+    await Tell(interaction, await GiveStamps(guild.id, user.id, groups, { Did, Who: WhoOf(interaction) }))
 }
 
 /*
@@ -276,14 +329,14 @@ async function AfterCommand(interaction) {
     const { guild, user, commandName } = interaction
     if (!DbReady()) return
     await Write(guild.id, user.id, { $inc: { Uses: 1 } })
-    const Book = await ReadBook(guild.id, user.id), late = Book.Untold
-    const { New, First } = await GiveStamps(guild.id, user.id, ['uses', 'global', ...OfMari, ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did })
-    await Tell(interaction, New, late, First)
+    const Book = await ReadBook(guild.id, user.id)
+    const Given = await GiveStamps(guild.id, user.id, ['uses', 'global', ...OfMari, ...(Touches[commandName] ?? [])], { Book, Did: interaction.Did, Who: WhoOf(interaction) })
+    await Tell(interaction, Given, Book)
 
     //The result of /how-gay belongs to the person who was checked: told after a command of their own
     const target = (commandName === 'how-gay') ? interaction.options.getUser('user') : null
     if (!target || target.id === user.id || target.bot) return
-    const Theirs = await GiveStamps(guild.id, target.id, ['howgay'], { own: false })
+    const Theirs = await GiveStamps(guild.id, target.id, ['howgay'], { own: false, Who: { guild, user: target, channel: interaction.channel } })
     if (Theirs.New.length) await TellLater(guild.id, target.id, Theirs.New)
 }
 

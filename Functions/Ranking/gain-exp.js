@@ -23,17 +23,18 @@ async function AddExp(GuildID, UserID, amount, at) {
 
 /*
 EXP for somebody: a message (Events/messageCreate/msgexp.js) or a minigame (game-exp.js). Server + global, milestone roles, the level up message
-and its stamps. at = Discord's time of what they did, channel = where the message goes when the server has no LevelUpChannel.
+and its stamps. world = how much of it the global board gets (a stamp
+that gave it there already: 0), at = Discord's time of what they did, channel = where the message goes when the server has no LevelUpChannel.
 -> After() = the part behind the numbers (roles, messages), once the EXP is saved. Throws when it isn't saved
 */
-async function GainExp({ guild, user, member, channel = null, amount, at }) {
+async function GainExp({ guild, user, member, channel = null, amount, world: share = amount, at }) {
     const { total } = await AddExp(guild.id, user.id, amount, at)
     //Global EXP: its own number, saved apart from the server's
-    const world = await AddGlobalExp(user.id, guild.id, amount, at)
+    const world = (share > 0) ? await AddGlobalExp(user.id, guild.id, share, at) : null
 
     return async () => {
         const { level } = FromTotal(total), oldLevel = FromTotal(total - amount).level, GuildConfig = Guilds[guild.id]
-        const global = (world === null) ? null : { from: GlobalFromTotal(world - amount).level, to: GlobalFromTotal(world).level }, Broke = !!global && RealmUp(global.from, global.to)
+        const global = (world === null) ? null : { from: GlobalFromTotal(world - share).level, to: GlobalFromTotal(world).level }, Broke = !!global && RealmUp(global.from, global.to)
 
         //Milestone roles (servers with RankRoles)
         const Roles = (member) ? await UpdateRankRoles(member, total) : []
